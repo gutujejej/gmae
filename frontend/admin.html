@@ -58,6 +58,7 @@
             <option value="bingo">Bingo</option>
             <option value="p2p">P2P platform</option>
             <option value="store">Game store</option>
+            <option value="bonuses">Ethio Bonuses</option>
           </select>
         </div>
         <div id="platformWrap" class="hidden">
@@ -65,7 +66,7 @@
           <select id="p2pPlatform"></select>
         </div>
         <div id="storeAdminWrap" class="hidden">
-          <label>Store admin Telegram ID</label>
+          <label id="storeAdminLabel">Store admin Telegram ID</label>
           <input id="storeAdminId" inputmode="numeric" placeholder="e.g. 123456789" autocomplete="off" />
         </div>
       </div>
@@ -273,6 +274,7 @@
           <option value="bingo">Bingo</option>
           <option value="p2p">P2P platform</option>
           <option value="store">Game store</option>
+            <option value="bonuses">Ethio Bonuses</option>
         </select>
       </div>
       <div id="ePlatformWrap" class="hidden">
@@ -280,7 +282,7 @@
         <select id="ePlatform"></select>
       </div>
       <div id="eStoreAdminWrap" class="hidden">
-        <label>Store admin Telegram ID</label>
+        <label id="eStoreAdminLabel">Store admin Telegram ID</label>
         <input id="eStoreAdmin" inputmode="numeric" placeholder="e.g. 123456789" autocomplete="off" />
       </div>
     </div>
@@ -586,6 +588,7 @@
     function botCard(b) {
       if (b.bot_type === 'p2p') return p2pBotCard(b);
       if (b.bot_type === 'store') return storeBotCard(b);
+      if (b.bot_type === 'bonuses') return bonusesBotCard(b);
       const joinInfo = (b.channel || b.group_chat)
         ? `${b.channel ? 'Channel ' + esc(b.channel) : ''}${b.channel && b.group_chat ? ' · ' : ''}${b.group_chat ? 'Group ' + esc(b.group_chat) : ''}<br/>`
         : 'No join requirement<br/>';
@@ -633,7 +636,7 @@
           referral_bonus: Number($('referralBonus').value) || 0,
           bot_type: $('botType').value,
           p2p_platform_id: $('botType').value === 'p2p' ? Number($('p2pPlatform').value) : null,
-          store_admin_telegram_id: $('botType').value === 'store' ? $('storeAdminId').value.trim() : null,
+          store_admin_telegram_id: ['store', 'bonuses'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
         });
         show($('addMsg'), 'Bot added and running.', 'success');
         ['name', 'token', 'channel', 'group', 'continueUrl', 'storeAdminId'].forEach((i) => ($(i).value = ''));
@@ -701,9 +704,9 @@
     $('eCancel').onclick = () => $('editDlg').close();
     $('eSave').onclick = async () => {
       hide($('editMsg'));
-      if ($('eType').value === 'store') {
+      if ($('eType').value === 'store' || $('eType').value === 'bonuses') {
         try {
-          await api(`/api/admin/bots/${editId}`, 'PATCH', { name: $('eName').value.trim(), bot_type: 'store', store_admin_telegram_id: $('eStoreAdmin').value.trim() });
+          await api(`/api/admin/bots/${editId}`, 'PATCH', { name: $('eName').value.trim(), bot_type: $('eType').value, store_admin_telegram_id: $('eStoreAdmin').value.trim() });
           $('editDlg').close();
           loadBots();
         } catch (e) { show($('editMsg'), e.message, 'error'); }
@@ -1033,11 +1036,14 @@
       const p2p = t === 'p2p';
       const noBingo = t !== 'bingo';
       $('platformWrap').classList.toggle('hidden', !p2p);
-      $('storeAdminWrap').classList.toggle('hidden', t !== 'store');
+      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses');
+      $('storeAdminLabel').textContent = t === 'bonuses' ? 'Controller Telegram ID' : 'Store admin Telegram ID';
       $('bonusWrap').classList.toggle('hidden', noBingo);
       $('regFields').classList.toggle('hidden', noBingo);
       $('typeNote').textContent = p2p
         ? 'P2P bots open the Cross P2P Mini App. Their orders go to the platform\'s Telegram ID.'
+        : t === 'bonuses'
+          ? 'Ethio Bonuses bots list tested betting platforms in a Mini App and let admins broadcast. The Telegram account whose ID you enter becomes the controller (full power). The controller adds other admins inside the bot with /addadmin. Only one Ethio Bonuses bot is allowed. Run bonuses.sql in Supabase once.'
         : t === 'store'
           ? 'Store bots open the eFootball store Mini App. The Telegram account whose ID you enter becomes the store admin and gets a Store / Admin switch inside the app. (Ask them to message @userinfobot to see their ID, and to press Start on this bot once.)'
           : 'Bingo bots run the registration bonus, wallet and bingo game.';
@@ -1045,7 +1051,8 @@
     function syncEditType() {
       const t = $('eType').value;
       $('ePlatformWrap').classList.toggle('hidden', t !== 'p2p');
-      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store');
+      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses');
+      $('eStoreAdminLabel').textContent = t === 'bonuses' ? 'Controller Telegram ID' : 'Store admin Telegram ID';
       $('eRegBox').classList.toggle('hidden', t !== 'bingo');
     }
     $('botType').onchange = syncAddType;
@@ -1063,6 +1070,29 @@
               <a href="https://t.me/${b.bot_username}" target="_blank">@${b.bot_username}</a> · Token ${b.token_preview}<br/>
               Store admin ID: <b>${b.store_admin_telegram_id || 'not set'}</b><br/>
               <a href="store-admin.html">Open store admin on computer</a>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn ghost small" onclick="editBot(${b.id})">Edit</button>
+            <button class="btn ghost small" onclick="changeToken(${b.id})">Change token</button>
+            <button class="btn ghost small" onclick="toggle(${b.id}, ${!b.active})">${b.active ? 'Pause' : 'Resume'}</button>
+            <button class="btn danger small" onclick="removeBot(${b.id}, '${esc(b.name).replace(/'/g, "\\'")}')">Delete</button>
+          </div>
+        </div>`;
+    }
+
+    function bonusesBotCard(b) {
+      return `
+        <div class="card bot">
+          <div>
+            <h3>${esc(b.name)}
+              <span class="badge on" style="background:#1d2540;color:#8da2ff">Ethio Bonuses</span>
+              <span class="badge ${b.active ? 'on' : 'off'}">${b.active ? 'Active' : 'Paused'}</span>
+            </h3>
+            <div class="meta">
+              <a href="https://t.me/${b.bot_username}" target="_blank">@${b.bot_username}</a> · Token ${b.token_preview}<br/>
+              Controller ID: <b>${b.store_admin_telegram_id || 'not set'}</b><br/>
+              Platforms and broadcasts are managed inside the bot with /help.
             </div>
           </div>
           <div class="actions">
