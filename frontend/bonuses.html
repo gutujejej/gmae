@@ -585,5 +585,22 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
   load();
 })();
 </script>
+<script>
+/* Admins (people in the bot's admin list) get an "Admin" button that opens the dashboard. */
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg || !tg.initData) return;
+  fetch('https://gmae-production-13bb.up.railway.app/api/bonuses/admin/me', { headers: { Authorization: 'tma ' + tg.initData } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (m) {
+      if (!m || !m.role) return;
+      var a = document.createElement('a');
+      a.href = '/bonuses-admin';
+      a.textContent = 'Admin';
+      a.style.cssText = 'position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;background:#FFCE2E;color:#3A2C00;font:700 14px/1 system-ui,sans-serif;padding:12px 18px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+      document.body.appendChild(a);
+    }).catch(function () {});
+})();
+</script>
 </body>
 </html>
