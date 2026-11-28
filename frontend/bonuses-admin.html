@@ -205,7 +205,6 @@ textarea{min-height:120px;resize:vertical}
       $('t-overview').innerHTML =
         '<div class="grid">' +
         stat(fmt(u.total), 'Total users') + stat(fmt(u.today), 'New today') +
-        stat(fmt(u.new), 'New (in this bot)') + stat(fmt(u.existing), 'Existing') +
         stat(fmt(u.reachable), 'Reachable') + stat(fmt(u.blocked), 'Blocked the bot') +
         '</div><h2 style="margin-top:18px">Platforms</h2><div class="grid">' +
         stat(fmt(p.visible), 'Visible in the app') + stat(fmt(p.verified), 'Verified') +
@@ -352,7 +351,7 @@ textarea{min-height:120px;resize:vertical}
       $('bcList').innerHTML = list.length ? list.map(function (b) {
         var st = STATUS[b.status] || [b.status, ''];
         var when = new Date(b.scheduled_at).toLocaleString();
-        var res = b.status === 'sent' ? ' · Delivered ' + fmt(b.sent_count) + ' · Failed ' + fmt(b.failed_count) : '';
+        var res = b.status === 'sent' ? ' · Delivered ' + fmt(b.delivered) + ' · Failed ' + fmt(b.failed_count) : '';
         var acts = (isController() && b.status === 'pending')
           ? '<div class="acts"><button class="btn gold small" data-d="1" data-id="' + b.id + '">Approve</button><button class="btn danger small" data-d="0" data-id="' + b.id + '">Reject</button></div>' : '';
         return '<div class="card"><div class="row"><div class="grow"><div class="name">#' + b.id + ' ' + esc((b.text || '').slice(0, 80)) + '</div>' +
