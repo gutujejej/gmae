@@ -277,6 +277,7 @@ function attachHandlers(entry) {
   bot.onText(/\/start(?:\s+(\S+))?/, async (msg, match) => {
     try {
       // P2P bots have no registration bonus: they just open the Cross P2P Mini App.
+      if (row().bot_type === 'bonuses') return;
       if (row().bot_type === 'p2p') return p2p.handleStart(bot, row(), msg);
       if (row().bot_type === 'store') return store.handleStart(bot, row(), msg);
       const referredByCode = (match && match[1] || '').trim().toUpperCase() || null;
@@ -313,6 +314,7 @@ function attachHandlers(entry) {
     const text = walletBot.normalizeLabel((msg.text || '').trim());
     const r = row();
 
+    if (r.bot_type === 'bonuses') return;
     // P2P bots only point people to the Mini App.
     if (r.bot_type === 'p2p') {
       if (text && !text.startsWith('/')) p2p.handleStart(bot, r, msg).catch(console.error);
@@ -400,6 +402,7 @@ function attachHandlers(entry) {
   });
 
   bot.on('callback_query', async (q) => {
+    if (row().bot_type === 'bonuses') return;
     const chatId = q.message.chat.id;
     const messageId = q.message.message_id;
     try {
@@ -502,12 +505,13 @@ function attachHandlers(entry) {
 async function startBot(row) {
   const bot = new TelegramBot(row.token); // webhook mode
   const entry = { row, bot };
-  attachHandlers(entry);
+  if (row.bot_type !== 'bonuses') attachHandlers(entry); // Ethio Bonuses bots are answered by bonuses.js
   await bot.setWebHook(`${PUBLIC_URL}/telegram/webhook/${row.id}`, {
     secret_token: WEBHOOK_SECRET,
     allowed_updates: ['message', 'callback_query', 'my_chat_member'],
   });
   registry.set(row.id, entry);
+  if (row.bot_type === 'bonuses' && bonuses) await bonuses.onStart(row);
 }
 
 async function stopBot(id) {
@@ -521,12 +525,19 @@ async function stopBot(id) {
 /* Telegram webhook (one route, many bots)                             */
 /* ------------------------------------------------------------------ */
 let channels = { handleMyChatMember: async () => {} }; // replaced once mounted below
+let bonuses = null; // Ethio Bonuses bots (bonuses.js), mounted below
 app.post('/telegram/webhook/:id', (req, res) => {
   if (req.get('X-Telegram-Bot-Api-Secret-Token') !== WEBHOOK_SECRET) {
     return res.sendStatus(401);
   }
   const entry = registry.get(Number(req.params.id));
   if (!entry) return res.sendStatus(404);
+  // Ethio Bonuses bots are handled by bonuses.js
+  if (entry.row.bot_type === 'bonuses') {
+    res.sendStatus(200);
+    if (bonuses) bonuses.handleUpdate(entry.row, req.body || {}).catch((e) => console.error('[bonuses] update error:', e.message));
+    return;
+  }
   if (req.body && req.body.my_chat_member) {
     channels.handleMyChatMember(entry.row.id, req.body.my_chat_member);
   }
@@ -575,6 +586,7 @@ require('./partners')(app, db, { miniAuth, leagues: sportsApi.LEAGUES, paytable:
 require('./jb-index')(app, db, { publicUrl: PUBLIC_URL, frontendUrl: FRONTEND_URL }); // Join & Earn platform (own tables jb_*, own admins, routes /jb/*)
 const p2p = require('./p2p')(app, db, { requireAdmin, miniAuth, MINIAPP_BASE });
 const store = require('./store')(app, db, { requireAdmin, miniAuth, MINIAPP_BASE });
+bonuses = require('./bonuses')(app, db, { frontendUrl: MINIAPP_BASE }); // Ethio Bonuses bot type (own tables eb_*)
 channels = require('./channels')(app, db, {
   requireAdmin,
   getEntry: (id) => registry.get(Number(id)),
@@ -664,7 +676,7 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
   }
 
   // A bot is either Bingo (default) or P2P. A P2P bot must belong to one platform.
-  const botType = bot_type === 'p2p' ? 'p2p' : bot_type === 'store' ? 'store' : 'bingo';
+  const botType = bot_type === 'p2p' ? 'p2p' : bot_type === 'store' ? 'store' : bot_type === 'bonuses' ? 'bonuses' : 'bingo';
   let platformId = null;
   if (botType === 'p2p') {
     platformId = Number(p2p_platform_id);
@@ -680,6 +692,15 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
     if (!Number.isSafeInteger(storeAdminId) || storeAdminId <= 0) {
       return res.status(400).json({ error: 'Enter the store admin\'s numeric Telegram ID' });
     }
+  }
+  // An Ethio Bonuses bot has one controller admin (same field as the store admin). Only one such bot is allowed.
+  if (botType === 'bonuses') {
+    storeAdminId = Number(store_admin_telegram_id);
+    if (!Number.isSafeInteger(storeAdminId) || storeAdminId <= 0) {
+      return res.status(400).json({ error: 'Enter the controller\'s numeric Telegram ID' });
+    }
+    const { data: have } = await db.from('bots').select('id').eq('bot_type', 'bonuses').limit(1);
+    if (have && have.length) return res.status(409).json({ error: 'An Ethio Bonuses bot already exists. Edit it or use Change token.' });
   }
   if (continue_url && !/^https:\/\/\S+$/i.test(continue_url)) {
     return res.status(400).json({ error: 'Continue redirect must be a valid https:// URL' });
@@ -755,7 +776,7 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     }
   }
   if ('bot_type' in patch) {
-    patch.bot_type = patch.bot_type === 'p2p' ? 'p2p' : patch.bot_type === 'store' ? 'store' : 'bingo';
+    patch.bot_type = patch.bot_type === 'p2p' ? 'p2p' : patch.bot_type === 'store' ? 'store' : patch.bot_type === 'bonuses' ? 'bonuses' : 'bingo';
     if (patch.bot_type !== 'p2p') patch.p2p_platform_id = null;
     else {
       const pid = Number(patch.p2p_platform_id);
@@ -813,7 +834,16 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
 
   const entry = registry.get(id);
-  if (data.active && entry) entry.row = data;                 // live update
+  // Switching to or from Ethio Bonuses needs a fresh start (different handlers).
+  if (data.active && entry && (entry.row.bot_type === 'bonuses') !== (data.bot_type === 'bonuses')) {
+    await stopBot(id);
+    await startBot(data).catch(console.error);
+    return res.json(publicBot(data));
+  }
+  if (data.active && entry) {
+    entry.row = data;                                         // live update
+    if (data.bot_type === 'bonuses' && bonuses) bonuses.onStart(data).catch(() => {});
+  }
   if (data.active && !entry) await startBot(data).catch(console.error);
   if (!data.active && entry) await stopBot(id);
 
@@ -1027,7 +1057,7 @@ app.post('/api/mini/:botId/click', async (req, res) => {
 });
 
 app.get('/api/public', async (_req, res) => {
-  const { data: bots } = await db.from('bots').select('id,name,bot_username,bonus').eq('active', true).not('bot_type', 'in', '(p2p,store)').order('id');
+  const { data: bots } = await db.from('bots').select('id,name,bot_username,bonus').eq('active', true).not('bot_type', 'in', '(p2p,store,bonuses)').order('id');
   const { data: users } = await db.from('bot_users').select('bonus_given');
   res.json({
     bots: bots || [],

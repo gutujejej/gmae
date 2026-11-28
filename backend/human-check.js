@@ -150,7 +150,7 @@ module.exports = function humanCheck(app, db, { requireAdmin }) {
 
   async function intercept(entry, u) {
     const row = entry.row;
-    if (['p2p', 'store'].includes(row.bot_type)) return false;
+    if (['p2p', 'store', 'bonuses'].includes(row.bot_type)) return false;
     const st = await settings(row.id);
     if (u.message) {
       const msg = u.message, uid = msg.from && msg.from.id;
@@ -221,7 +221,7 @@ module.exports = function humanCheck(app, db, { requireAdmin }) {
       if (req.method === 'OPTIONS') return next();
       if (/^\/(gadmin|gate)(\/|$)/.test(req.path)) return next();       // admin tools and the gate's own check
       const entry = registry.get(Number(req.params.botId));
-      if (!entry || ['p2p', 'store'].includes(entry.row.bot_type)) return next();
+      if (!entry || ['p2p', 'store', 'bonuses'].includes(entry.row.bot_type)) return next();
       const st = await settings(entry.row.id);
       if (!st.gate || !st.links.length) return next();
       const user = verifyInit((req.get('Authorization') || '').replace(/^tma\s+/i, ''), entry.row.token);
