@@ -6,7 +6,9 @@
 // - Own tables: eb_*  (run bonuses.sql once in the Supabase SQL Editor).
 // - The mini app page is frontend/bonuses.html (opens at https://<your site>/bonuses).
 // - Scheduled broadcasts are sent by a timer inside this server. No cron, no extra service.
+const crypto = require('crypto');
 const { Telegraf, Markup } = require('telegraf');
+const { checkInitData } = require('./jb-auth');
 
 let supabase = null;
 const db = () => supabase;
@@ -29,6 +31,7 @@ function parseEat(text) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 const miniAppUrl = () => (frontendBase ? `${frontendBase}/bonuses` : '');
+const adminUrl = () => (frontendBase ? `${frontendBase}/bonuses-admin` : '');
 
 // ------------------------------------------------------------------ the list the mini app shows
 // Kept for 30 seconds so a busy channel does not hit the database every time.
@@ -172,6 +175,7 @@ function register(bot) {
   // ---------------------------------------------------------------- admin commands
   bot.command('help', guard(ANY_ADMIN, async (ctx, role) => {
     const lines = [
+      '/admin - open the admin dashboard',
       '/stats - user numbers',
       '/broadcast - send or schedule a message (text or photo)',
       '/adduser <telegram_id> - add a user manually',
@@ -193,6 +197,12 @@ function register(bot) {
       lines.push('', 'Your broadcasts and platforms need the controller approval.');
     }
     await ctx.reply(lines.join('\n'));
+  }));
+
+  bot.command('admin', guard(ANY_ADMIN, async (ctx) => {
+    const url = adminUrl();
+    if (!url.startsWith('https://')) return ctx.reply('The dashboard is not available: FRONTEND_URL must be an https address.');
+    await ctx.reply('Open the admin dashboard:', Markup.inlineKeyboard([[Markup.button.webApp('Open dashboard', url)]]));
   }));
 
   bot.command('stats', guard(ANY_ADMIN, async (ctx) => {
@@ -739,6 +749,251 @@ async function work() {
   }
 }
 
+
+// ------------------------------------------------------------------ admin dashboard (frontend/bonuses-admin.html)
+const LOGO_BUCKET = 'platform-logos';
+const MAX_IMG_BYTES = 1.5 * 1024 * 1024;
+const LOGO_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+
+function sniffImage(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return { ext: 'jpg' };
+  if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { ext: 'png' };
+  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return { ext: 'webp' };
+  return null;
+}
+function decodeImage(input) {
+  const raw = String(input || '');
+  const m = /^data:image\/[a-z0-9.+-]+;base64,(.+)$/is.exec(raw);
+  const b64 = (m ? m[1] : raw).replace(/\s/g, '');
+  if (!b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) throw new HttpError(400, 'Upload a valid image.');
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.length > MAX_IMG_BYTES) throw new HttpError(413, 'That image is too large. Choose a smaller one.');
+  const img = sniffImage(buf);
+  if (!img) throw new HttpError(400, 'Images must be JPG, PNG or WebP.');
+  return { buf, ...img };
+}
+
+// Saves a logo in the public "platform-logos" bucket (created on first use) and returns its public address.
+async function saveLogo(input) {
+  const img = decodeImage(input);
+  const path = `${crypto.randomUUID()}.${img.ext}`;
+  const store = () => db().storage.from(LOGO_BUCKET).upload(path, img.buf, { contentType: LOGO_TYPES[img.ext], upsert: false });
+  let up = await store();
+  if (up.error && /not found/i.test(up.error.message || '')) {
+    await db().storage.createBucket(LOGO_BUCKET, { public: true });
+    up = await store();
+  }
+  if (up.error) throw up.error;
+  return db().storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+async function dropLogo(url) {
+  const part = String(url || '').split(`/${LOGO_BUCKET}/`)[1];
+  if (part) await db().storage.from(LOGO_BUCKET).remove([decodeURIComponent(part)]).catch(() => {});
+}
+
+const clip = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+function cleanPlatform(b, { create }) {
+  const out = {};
+  if (create || 'name' in b) {
+    out.name = clip(b.name, 60);
+    if (!out.name) throw new HttpError(400, 'Enter the platform name.');
+  }
+  if (create || 'link' in b) {
+    out.link = clip(b.link, 500);
+    if (!isHttp(out.link)) throw new HttpError(400, 'The link must start with https:// (or http://).');
+  }
+  if ('bonus' in b) out.bonus = clip(b.bonus, 120) || null;
+  if ('tagline' in b) out.tagline = clip(b.tagline, 80) || null;
+  if ('color' in b) {
+    const c = clip(b.color, 7);
+    if (c && !isColor(c)) throw new HttpError(400, 'The color must look like #1E9B45');
+    out.color = c || null;
+  }
+  return out;
+}
+
+async function notifyControllers(telegram, text, kb) {
+  for (const id of await getControllerIds()) {
+    try { await telegram.sendMessage(id, text, { ...kb, link_preview_options: { is_disabled: true } }); }
+    catch (e) { console.warn('[bonuses] could not notify controller', id, e.message); }
+  }
+}
+
+function mountAdmin(app) {
+  // Every call must come from Telegram (signed by the bot) and from a person listed in eb_admins.
+  function route(method, path, roles, handler) {
+    app[method](`/api/bonuses/admin${path}`, async (req, res) => {
+      try {
+        res.set('Cache-Control', 'no-store');
+        const row = await activeBotRow();
+        if (!row) throw new HttpError(503, 'The Ethio Bonuses bot is not running.');
+        const user = checkInitData((req.get('Authorization') || '').replace(/^tma\s+/i, ''), row.token);
+        if (!user) throw new HttpError(401, 'Open this page from the bot inside Telegram.');
+        const role = await getRole(user.id);
+        if (!role || !roles.includes(role)) throw new HttpError(403, 'You are not an admin of this bot.');
+        await handler(req, res, { user, role, row, telegram: botFor(row.token).telegram });
+      } catch (err) {
+        if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+        console.error('[bonuses] admin error:', err.message || err);
+        res.status(500).json({ error: 'Something went wrong. Please try again.' });
+      }
+    });
+  }
+  const id = (req) => {
+    const n = Number(req.params.id);
+    if (!Number.isSafeInteger(n) || n <= 0) throw new HttpError(400, 'Bad id.');
+    return n;
+  };
+
+  route('get', '/me', ANY_ADMIN, async (_req, res, { user, role }) => {
+    res.json({ id: user.id, name: user.first_name || user.username || 'Admin', role });
+  });
+
+  route('get', '/overview', ANY_ADMIN, async (_req, res, { role }) => {
+    const base = await getBase();
+    const fresh = await countUsers();
+    const blocked = await countUsers((q) => q.eq('is_blocked', true));
+    const eatNow = new Date(Date.now() + EAT_OFFSET_MS);
+    const todayStart = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate()) - EAT_OFFSET_MS);
+    const today = await countUsers((q) => q.gte('joined_at', todayStart.toISOString()));
+    const pl = (await db().from('eb_platforms').select('is_active,is_verified')).data || [];
+    const pend = role === 'controller'
+      ? ((await db().from('eb_broadcasts').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count || 0) : 0;
+    res.json({
+      users: { total: base + fresh, existing: base, new: fresh, today, blocked, reachable: fresh - blocked },
+      platforms: { total: pl.length, visible: pl.filter((p) => p.is_active).length, verified: pl.filter((p) => p.is_verified).length, hidden: pl.filter((p) => !p.is_active).length },
+      pending_broadcasts: pend,
+    });
+  });
+
+  // ---- platforms
+  route('get', '/platforms', ANY_ADMIN, async (_req, res) => {
+    const { data, error } = await db().from('eb_platforms').select('*').order('id', { ascending: false });
+    if (error) throw error;
+    res.json(data);
+  });
+
+  route('post', '/platforms', ANY_ADMIN, async (req, res, { user, role, telegram }) => {
+    const b = req.body || {};
+    const row = cleanPlatform(b, { create: true });
+    if (b.logo) row.logo_url = await saveLogo(b.logo);
+    row.is_active = role === 'controller';
+    const { data, error } = await db().from('eb_platforms').insert(row).select().single();
+    if (error) { await dropLogo(row.logo_url); throw error; }
+    platformCache.at = 0;
+    if (!data.is_active) {
+      const kb = Markup.inlineKeyboard([[
+        Markup.button.callback('Approve', `papp:${data.id}:${user.id}`),
+        Markup.button.callback('Reject', `prej:${data.id}:${user.id}`),
+      ]]);
+      notifyControllers(telegram, `Platform request #${data.id} from admin ${user.id}\nName: ${data.name}\nLink: ${data.link}\nBonus: ${data.bonus || 'none'}`, kb).catch(() => {});
+    }
+    res.status(201).json(data);
+  });
+
+  route('patch', '/platforms/:id', CONTROLLER, async (req, res) => {
+    const pid = id(req);
+    const b = req.body || {};
+    const cur = (await db().from('eb_platforms').select('*').eq('id', pid).maybeSingle()).data;
+    if (!cur) throw new HttpError(404, 'Platform not found.');
+    const patch = cleanPlatform(b, { create: false });
+    if ('is_active' in b) patch.is_active = !!b.is_active;
+    if ('is_verified' in b) {
+      patch.is_verified = !!b.is_verified;
+      if (patch.is_verified) { patch.last_tested = todayEat(); patch.test_note = clip(b.test_note, 300) || null; }
+    } else if ('test_note' in b) patch.test_note = clip(b.test_note, 300) || null;
+    if (b.remove_logo) patch.logo_url = null;
+    if (b.logo) patch.logo_url = await saveLogo(b.logo);
+    if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to change.');
+    const { data, error } = await db().from('eb_platforms').update(patch).eq('id', pid).select().single();
+    if (error) { if (b.logo) await dropLogo(patch.logo_url); throw error; }
+    if ('logo_url' in patch && cur.logo_url && cur.logo_url !== patch.logo_url) await dropLogo(cur.logo_url);
+    platformCache.at = 0;
+    res.json(data);
+  });
+
+  route('delete', '/platforms/:id', CONTROLLER, async (req, res) => {
+    const { data, error } = await db().from('eb_platforms').delete().eq('id', id(req)).select();
+    if (error) throw error;
+    if (data.length) await dropLogo(data[0].logo_url);
+    platformCache.at = 0;
+    res.json({ ok: true });
+  });
+
+  // ---- admins (controller only)
+  route('get', '/admins', CONTROLLER, async (_req, res) => {
+    const { data, error } = await db().from('eb_admins').select('telegram_id,role,added_at').order('added_at');
+    if (error) throw error;
+    res.json(data);
+  });
+
+  route('post', '/admins', CONTROLLER, async (req, res) => {
+    const tg = Number((req.body || {}).telegram_id);
+    const role = (req.body || {}).role;
+    if (!Number.isSafeInteger(tg) || tg <= 0) throw new HttpError(400, 'Enter the numeric Telegram ID.');
+    if (!['controller', 'normal'].includes(role)) throw new HttpError(400, 'Choose controller or normal.');
+    const { error } = await db().from('eb_admins').upsert({ telegram_id: tg, role }, { onConflict: 'telegram_id' });
+    if (error) throw error;
+    res.json({ ok: true });
+  });
+
+  route('delete', '/admins/:id', CONTROLLER, async (req, res, { user }) => {
+    const tg = id(req);
+    if (tg === user.id) throw new HttpError(400, 'You cannot remove yourself.');
+    const { error } = await db().from('eb_admins').delete().eq('telegram_id', tg);
+    if (error) throw error;
+    res.json({ ok: true });
+  });
+
+  // ---- broadcasts
+  route('get', '/broadcasts', ANY_ADMIN, async (_req, res, { user, role }) => {
+    let q = db().from('eb_broadcasts').select('id,text,status,created_by,scheduled_at,sent_count,failed_count,photo_file_id').order('id', { ascending: false }).limit(15);
+    if (role !== 'controller') q = q.eq('created_by', user.id);
+    const { data, error } = await q;
+    if (error) throw error;
+    res.json(data.map((b) => ({ ...b, has_photo: !!b.photo_file_id, photo_file_id: undefined })));
+  });
+
+  route('post', '/broadcasts', ANY_ADMIN, async (req, res, { user, role, telegram }) => {
+    const b = req.body || {};
+    const text = String(b.text || '').trim();
+    if (!text) throw new HttpError(400, 'Write the message.');
+    if (text.length > 4096) throw new HttpError(400, 'The message is too long (maximum 4096 characters).');
+    let when = new Date();
+    if (b.when) {
+      when = new Date(b.when);
+      if (Number.isNaN(when.getTime())) throw new HttpError(400, 'The time is not valid.');
+      if (when.getTime() < Date.now() - 60000) throw new HttpError(400, 'That time is in the past.');
+    }
+    const status = role === 'controller' ? 'scheduled' : 'pending';
+    const { data, error } = await db().from('eb_broadcasts')
+      .insert({ text, created_by: user.id, status, scheduled_at: when.toISOString() }).select().single();
+    if (error) throw error;
+    if (status === 'scheduled') {
+      res.status(201).json(data);
+      work();
+      return;
+    }
+    const kb = Markup.inlineKeyboard([[Markup.button.callback('Approve', `appr:${data.id}`), Markup.button.callback('Reject', `rej:${data.id}`)]]);
+    notifyControllers(telegram, `Request #${data.id} from admin ${user.id}\nSend at: ${toEat(when)} (Ethiopia time)\n\n${text}`, kb).catch(() => {});
+    res.status(201).json(data);
+  });
+
+  route('post', '/broadcasts/:id/decision', CONTROLLER, async (req, res, { user, telegram }) => {
+    const approve = !!(req.body || {}).approve;
+    const { data, error } = await db().from('eb_broadcasts')
+      .update({ status: approve ? 'scheduled' : 'rejected', approved_by: user.id })
+      .eq('id', id(req)).eq('status', 'pending').select();
+    if (error) throw error;
+    if (!data.length) throw new HttpError(409, 'This request was already handled.');
+    telegram.sendMessage(data[0].created_by, `Your broadcast #${data[0].id} was ${approve ? 'approved' : 'rejected'}.`).catch(() => {});
+    res.json({ ok: true });
+    if (approve) work();
+  });
+}
+
 // ------------------------------------------------------------------ plug into server.js
 module.exports = function attachBonuses(app, client, { frontendUrl }) {
   supabase = client;
@@ -755,6 +1010,7 @@ module.exports = function attachBonuses(app, client, { frontendUrl }) {
     }
   });
 
+  mountAdmin(app);
   setInterval(work, 30000);
 
   return {

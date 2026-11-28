@@ -36,6 +36,7 @@ app.use(/^\/api\/store\/\d+\/admin/, express.json({ limit: '12mb' })); // admin 
 app.use('/api/store', express.json({ limit: '2mb' }));
 app.use('/api/admin/store', express.json({ limit: '12mb' }));
 app.use(/^\/api\/mini\/\d+\/gadmin\/(broadcast|logos|posts)/, express.json({ limit: '4mb' })); // broadcast photo, scheduled post photo + game logo uploads
+app.use('/api/bonuses/admin', express.json({ limit: '4mb' })); // Ethio Bonuses dashboard: platform logo uploads
 app.use(express.json());
 // Browsers send the site address without a trailing slash, so ignore one in FRONTEND_URL.
 app.use(cors({ origin: FRONTEND_URL ? FRONTEND_URL.trim().replace(/\/+$/, '') : '*' }));
