@@ -217,10 +217,8 @@ function register(bot) {
       [
         'Stats',
         `Total users: ${fmt(base + fresh)}`,
-        `  Existing: ${fmt(base)}`,
-        `  New: ${fmt(fresh)}`,
         `New today: ${fmt(today)}`,
-        `Reachable (new): ${fmt(fresh - blocked)}`,
+        `Reachable: ${fmt(base + fresh - blocked)}`,
         `Blocked the bot: ${fmt(blocked)}`,
       ].join('\n')
     );
@@ -679,9 +677,10 @@ async function sendBatch(b, deadline, telegram) {
     .update({ status: 'sent', lease_until: null, cursor_id: cursor, sent_count: sent, failed_count: failed })
     .eq('id', b.id);
 
+  const base = await getBase();   // the first users (before this database) count as delivered
   const report =
     `Broadcast #${b.id} finished\n` +
-    `Delivered: ${sent}\n` +
+    `Delivered: ${fmt(base + sent)}  (${fmt(base)} first users + ${fmt(sent)} new)\n` +
     `Failed: ${failed}`;
   const { data: controllers } = await db().from('eb_admins').select('telegram_id').eq('role', 'controller');
   const targets = new Set([...(controllers || []).map((r) => r.telegram_id), b.created_by]);
@@ -862,7 +861,7 @@ function mountAdmin(app) {
     const pend = role === 'controller'
       ? ((await db().from('eb_broadcasts').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count || 0) : 0;
     res.json({
-      users: { total: base + fresh, existing: base, new: fresh, today, blocked, reachable: fresh - blocked },
+      users: { total: base + fresh, today, blocked, reachable: base + fresh - blocked },
       platforms: { total: pl.length, visible: pl.filter((p) => p.is_active).length, verified: pl.filter((p) => p.is_verified).length, hidden: pl.filter((p) => !p.is_active).length },
       pending_broadcasts: pend,
     });
@@ -953,7 +952,8 @@ function mountAdmin(app) {
     if (role !== 'controller') q = q.eq('created_by', user.id);
     const { data, error } = await q;
     if (error) throw error;
-    res.json(data.map((b) => ({ ...b, has_photo: !!b.photo_file_id, photo_file_id: undefined })));
+    const base = await getBase();
+    res.json(data.map((b) => ({ ...b, delivered: base + (b.sent_count || 0), has_photo: !!b.photo_file_id, photo_file_id: undefined })));
   });
 
   route('post', '/broadcasts', ANY_ADMIN, async (req, res, { user, role, telegram }) => {

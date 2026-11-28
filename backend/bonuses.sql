@@ -19,12 +19,12 @@ begin
   end loop;
 end $$;
 
--- Settings (the 32,000 users who joined before this database existed are counted here)
+-- Settings (the 32,474 first users who joined before this database existed are counted here)
 create table if not exists public.eb_settings (
   key   text primary key,
   value text not null
 );
-insert into public.eb_settings (key, value) values ('base_users', '32000')
+insert into public.eb_settings (key, value) values ('base_users', '32474')
 on conflict (key) do nothing;
 
 -- People who pressed Start (or were added by an admin)
