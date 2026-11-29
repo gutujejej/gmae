@@ -587,7 +587,9 @@ require('./partners')(app, db, { miniAuth, leagues: sportsApi.LEAGUES, paytable:
 require('./jb-index')(app, db, { publicUrl: PUBLIC_URL, frontendUrl: FRONTEND_URL }); // Join & Earn platform (own tables jb_*, own admins, routes /jb/*)
 const p2p = require('./p2p')(app, db, { requireAdmin, miniAuth, MINIAPP_BASE });
 const store = require('./store')(app, db, { requireAdmin, miniAuth, MINIAPP_BASE });
+const packages = require('./bonus-packages')(app, db, { frontendUrl: MINIAPP_BASE }); // Ethio Bonuses paid partner packages (own tables eb_pk_*); mounted first so its gate runs before the bonuses routes
 bonuses = require('./bonuses')(app, db, { frontendUrl: MINIAPP_BASE }); // Ethio Bonuses bot type (own tables eb_*)
+bonuses = packages.wrap(bonuses); // paid-package commands answer first, everything else goes to bonuses.js unchanged
 channels = require('./channels')(app, db, {
   requireAdmin,
   getEntry: (id) => registry.get(Number(id)),
