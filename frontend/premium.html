@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Ethio Bonuses Premium</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --pitch:#0D3B2C; --flood:#FFCE2E; --flood-ink:#3A2C00;
+  --bg:#EEF3F0; --surface:#FFFFFF; --chip:#E1EAE5;
+  --ink:#0B1B15; --muted:#587066; --line:#D3DFD8;
+  --btn:#0B1B15; --btn-ink:#FFFFFF;
+  --ok:#0B7A55; --warn:#8A5A00; --bad:#B3261E; --focus:#17694B;
+  --track:#D9E4DE; --fill:#0D3B2C;
+  --err-bg:#FDE7E5; --err-ink:#8C1D18; --ok-bg:#DDF4E9; --ok-ink:#0B5E40;
+  --display:"Trebuchet MS",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --pitch:#0A2A1F; --bg:#0A1712; --surface:#11241C; --chip:#17302A;
+    --ink:#E9F2ED; --muted:#8FA89C; --line:#1F3A2E;
+    --btn:#FFFFFF; --btn-ink:#0B1B15;
+    --ok:#7FE3B0; --warn:#F5D36A; --bad:#FF9A90; --focus:#FFCE2E;
+    --track:#1B3429; --fill:#FFCE2E;
+    --err-bg:#3A1815; --err-ink:#FFB4AC; --ok-bg:#12372A; --ok-ink:#9AEAC4;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{font-family:var(--body);color:var(--ink);background:var(--bg);min-height:100vh;font-size:15px;line-height:1.45;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.wrap{width:min(640px,100%);margin:0 auto;padding:0 16px}
+header{background:var(--pitch);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 14px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-family:var(--display);font-weight:800;font-size:22px}
+h1 small{display:block;font-family:var(--body);font-weight:600;font-size:12px;opacity:.8;margin-top:1px}
+.who{font-size:12px;opacity:.85;text-align:right}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--chip);color:var(--muted)}
+.badge.ok{color:var(--ok)} .badge.warn{color:var(--warn)} .badge.bad{color:var(--bad)}
+.badge.role{background:var(--flood);color:var(--flood-ink)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:12px 16px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+nav button{flex:0 0 auto;padding:9px 16px;border-radius:999px;background:var(--chip);font-weight:700;font-size:14px;color:var(--muted)}
+nav button[aria-selected="true"]{background:var(--flood);color:var(--flood-ink)}
+section{padding-top:16px}
+h2{font-family:var(--display);font-size:18px;font-weight:800;margin:4px 0 10px}
+h3{font-size:15px;font-weight:800;margin-bottom:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat b{display:block;font-family:var(--display);font-size:24px;font-weight:800;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.list{display:grid;gap:10px;margin-top:10px}
+.row{display:flex;gap:12px;align-items:center}
+.grow{flex:1;min-width:0}
+.name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font-size:12.5px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btn{padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-weight:700;font-size:14px}
+.btn.block{display:block;width:100%}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.gold{background:var(--flood);color:var(--flood-ink)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.btn.small{padding:6px 11px;font-size:13px}
+.btn[disabled]{opacity:.5}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+input,textarea,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+textarea{min-height:110px;resize:vertical}
+.hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.msg{padding:10px 12px;border-radius:12px;font-size:14px;margin-bottom:12px}
+.msg.err{background:var(--err-bg);color:var(--err-ink)} .msg.ok{background:var(--ok-bg);color:var(--ok-ink)} .msg.info{background:var(--chip);color:var(--ink)}
+.sheet{position:fixed;inset:0;background:rgba(5,25,18,.66);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet>div{background:var(--bg);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+.hero{background:var(--pitch);color:#fff;border:0}
+.hero .meta{color:rgba(255,255,255,.78)}
+.hero h2{margin:0 0 2px;font-size:20px}
+.bar{height:8px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:6px}
+.hero .bar{background:rgba(255,255,255,.2)}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--fill)}
+.hero .bar i{background:var(--flood)}
+.use{margin-top:12px}
+.use .top{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.plan{display:grid;gap:8px}
+.plan .price{font-family:var(--display);font-weight:800;font-size:30px;line-height:1}
+.plan .price small{font-family:var(--body);font-size:14px;font-weight:600;color:var(--muted);margin-left:4px}
+.plan ul{list-style:none;display:grid;gap:4px;font-size:14px}
+.plan li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--flood);margin-right:9px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:90px;padding:11px;border-radius:12px;background:var(--chip);font-weight:700;border:2px solid transparent}
+.seg button[aria-pressed="true"]{border-color:var(--focus);background:var(--surface)}
+.acct{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+.acct b{font-family:var(--display);font-size:22px;letter-spacing:.02em;word-break:break-all}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sw:last-child{border-bottom:0}
+.sw p{font-size:12.5px;color:var(--muted)}
+.tg{flex:0 0 auto;width:48px;height:28px;border-radius:99px;background:var(--chip);position:relative;transition:background .15s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.tg.on{background:var(--ok)} .tg.on::after{transform:translateX(20px)}
+.lock{text-align:center;padding:26px 16px}
+.lock p{color:var(--muted);margin:6px 0 14px}
+.empty{color:var(--muted);text-align:center;padding:18px}
+.pre{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:6px;max-height:5.6em;overflow:hidden}
+.steps{display:grid;gap:8px;margin-top:8px;font-size:14px}
+.steps div{display:flex;gap:10px}
+.steps b{flex:0 0 24px;height:24px;border-radius:50%;background:var(--flood);color:var(--flood-ink);display:grid;place-items:center;font-size:13px}
+.pic{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-top:8px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600}
+.chk input{width:auto}
+#blocked{padding:40px 16px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Ethio Bonuses<small>Premium</small></h1>
+  <div class="who"><div id="who"></div><span class="badge role" id="roleBadge" hidden></span></div>
+</div></header>
+
+<div id="blocked" class="wrap" hidden></div>
+
+<div id="app" hidden>
+  <nav id="tabs" aria-label="Sections"></nav>
+  <div class="wrap">
+    <div id="flash" role="status" aria-live="polite" style="padding-top:12px"></div>
+    <section id="view"></section>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden><div id="sheetBody"></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var API = 'https://gmae-production-13bb.up.railway.app/api/premium';
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+  var initData = (tg && tg.initData) || '';
+  var me = null, tab = '', ov = null, imageData = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var money = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+  var eat = function (iso) { return new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().replace('T', ' ').slice(0, 16); };
+  var eatNow = function () { return new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 16); };
+  var unl = function (n) { return me && Number(n) >= me.unlimited_at; };
+  var cnt = function (n) { return unl(n) ? 'Unlimited' : money(n); };
+  var pct = function (a, b) { return b > 0 && !unl(b) ? Math.min(100, Math.round(a / b * 100)) : 0; };
+
+  function api(path, method, body) {
+    return fetch(API + path, {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'tma ' + initData },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
+        return j;
+      });
+    });
+  }
+  var flashT;
+  function flash(text, kind) {
+    $('flash').innerHTML = '<div class="msg ' + (kind || 'info') + '">' + esc(text) + '</div>';
+    clearTimeout(flashT); flashT = setTimeout(function () { $('flash').innerHTML = ''; }, 7000);
+    window.scrollTo(0, 0);
+  }
+  function fail(e) { flash(e.message || 'Something went wrong.', 'err'); }
+  function busy(b, on) { if (b) b.disabled = !!on; }
+  function openSheet(html) { $('sheetBody').innerHTML = html; $('sheet').hidden = false; }
+  function closeSheet() { $('sheet').hidden = true; $('sheetBody').innerHTML = ''; }
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
+  function copy(text, done) {
+    try { navigator.clipboard.writeText(text).then(done, fb); } catch (e) { fb(); }
+    function fb() { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(t); done(); }
+  }
+  function openTg(url) { if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank'); }
+  function on(root, sel, fn) { [].forEach.call(root.querySelectorAll(sel), function (el) { el.onclick = function () { fn(el); }; }); }
+  function toggleHtml(id, label, hint, isOn) {
+    return '<div class="sw"><div><b>' + label + '</b><p>' + hint + '</p></div><button class="tg' + (isOn ? ' on' : '') + '" id="' + id + '" role="switch" aria-checked="' + !!isOn + '" aria-label="' + label + '"></button></div>';
+  }
+
+  // ------------------------------------------------------------------ tabs
+  var TABS = {
+    none: [['premium', 'Premium'], ['help', 'How to buy']],
+    normal: [['premium', 'Premium'], ['post', 'Post'], ['channels', 'Groups & channels'], ['help', 'How to buy']],
+    controller: [['pay', 'Payments'], ['plans', 'Packages'], ['methods', 'Payment methods'], ['partners', 'Partners'], ['settings', 'Settings']]
+  };
+  function roleKey() { return me.role === 'controller' ? 'controller' : me.role ? 'normal' : 'none'; }
+  function drawTabs() {
+    $('tabs').innerHTML = TABS[roleKey()].map(function (t) { return '<button role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('');
+  }
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); });
+  var VIEWS = {};
+  function show(name) {
+    tab = name; drawTabs();
+    $('view').innerHTML = '<div class="empty">Loading...</div>';
+    Promise.resolve(VIEWS[name]()).catch(function (e) { $('view').innerHTML = ''; fail(e); });
+  }
+  function refreshMe() { return api('/me').then(function (m) { me = m; return m; }); }
+
+  // ================================================================== BUYER / PARTNER
+  function usageBar(label, used, max) {
+    return '<div class="use"><div class="top"><span>' + label + '</span><span>' + money(used) + (unl(max) ? ' (unlimited)' : ' of ' + money(max)) + '</span></div>' +
+      (unl(max) ? '' : '<div class="bar"><i style="width:' + pct(used, max) + '%"></i></div>') + '</div>';
+  }
+  function supportLink() {
+    return me.support ? '<button class="btn ghost small" id="goSup">Ask @' + esc(me.support) + '</button>' : '';
+  }
+  VIEWS.premium = function () {
+    return refreshMe().then(function (m) {
+      var h = '';
+      if (m.current) {
+        var c = m.current;
+        h += '<div class="card hero"><span class="badge role">Premium admin</span><h2 style="margin-top:8px">' + esc(c.plan_name) + '</h2>' +
+          '<div class="meta">Active until ' + esc(eat(c.ends_at)) + ' (Ethiopia time)</div>' +
+          usageBar('Posts', m.posts_used, c.max_posts) + usageBar('Groups & channels', m.listings_used, 1e9) + '</div>';
+        m.queued.forEach(function (q) { h += '<div class="msg info" style="margin-top:10px">' + esc(q.plan_name) + ' starts ' + esc(eat(q.starts_at)) + ' (renewal)</div>'; });
+        h += '<h2 style="margin-top:18px">Renew or upgrade</h2>';
+      } else {
+        h += '<div class="card hero"><h2>Become a premium admin</h2><div class="meta">Post to all users without waiting for approval, send pictures with text, and show your group or channel with your support username.</div></div>';
+        h += '<h2 style="margin-top:18px">Choose a package</h2>';
+      }
+      if (m.pending_payments) h += '<div class="msg info">Your payment is waiting for the controller. You will be admin as soon as it is approved.</div>';
+      if (!m.plans.length) h += '<div class="empty">No packages are on sale right now.</div>';
+      h += '<div class="list">';
+      m.plans.forEach(function (p) {
+        h += '<div class="card plan"><h3>' + esc(p.name) + '</h3><div class="price">' + money(p.price) + '<small>ETB / ' + p.days + ' days</small></div><ul>' +
+          '<li>' + (unl(p.max_posts) ? 'Unlimited posts' : money(p.max_posts) + ' posts') + ' to all users</li>' +
+          '<li>Send pictures with text</li><li>No waiting for approval</li><li>Add your group and channel with support</li></ul>' +
+          '<button class="btn gold block" data-buy="' + esc(p.code) + '">Buy ' + esc(p.name) + '</button></div>';
+      });
+      h += '</div>';
+      $('view').innerHTML = h;
+      on($('view'), '[data-buy]', function (b) { buySheet(b.dataset.buy); });
+    });
+  };
+
+  function buySheet(code) {
+    var p = me.plans.filter(function (x) { return x.code === code; })[0];
+    if (!p) return;
+    if (!me.methods.length) { openSheet('<h2>Payment is not ready</h2><p class="meta">The owner has not added a payment method yet. Please try again later' + (me.support ? ' or write to @' + esc(me.support) : '') + '.</p><button class="btn block ghost" style="margin-top:12px" id="shut">Close</button>'); $('shut').onclick = closeSheet; return; }
+    var method = me.methods[0].id;
+    function draw(keep) {
+      var m = me.methods.filter(function (x) { return x.id === method; })[0];
+      openSheet(
+        '<h2>' + esc(p.name) + ' - ' + money(p.price) + ' ETB</h2>' +
+        '<div class="steps"><div><b>1</b><span>Choose how you pay</span></div></div>' +
+        '<div class="seg" id="seg" style="margin-top:8px">' + me.methods.map(function (x) { return '<button data-m="' + esc(x.id) + '" aria-pressed="' + (x.id === method) + '">' + esc(x.label) + '</button>'; }).join('') + '</div>' +
+        '<div class="steps" style="margin-top:12px"><div><b>2</b><span>Send exactly <b style="all:unset;font-weight:800">' + money(p.price) + ' ETB</b> to this account</span></div></div>' +
+        '<div class="acct"><div><b>' + esc(m.account) + '</b>' + (m.holder ? '<div class="meta">' + esc(m.holder) + '</div>' : '') + '</div><button class="btn small ghost" id="cp">Copy</button></div>' +
+        (m.note ? '<div class="hint">' + esc(m.note) + '</div>' : '') +
+        '<div class="steps" style="margin-top:12px"><div><b>3</b><span>Paste the transaction number (or the whole SMS)</span></div></div>' +
+        '<textarea id="ref" style="min-height:80px;margin-top:8px" placeholder="Example: DJE9T39EU9"></textarea>' +
+        '<div class="hint">' + (m.kind === 'other' ? 'The owner checks this payment by hand.' : 'We check the amount and the receiver automatically. If it is correct you become a premium admin right away.') + '</div>' +
+        '<div id="sheetMsg" style="margin-top:10px"></div>' +
+        '<button class="btn gold block" id="go" style="margin-top:10px">Verify my payment</button>' +
+        '<button class="btn ghost block" id="shut" style="margin-top:8px">Cancel</button>'
+      );
+      if (keep) $('ref').value = keep;
+      $('seg').onclick = function (e) { var b = e.target.closest('[data-m]'); if (b) { var k = $('ref').value; method = b.dataset.m; draw(k); } };
+      $('cp').onclick = function () { copy(m.account, function () { $('cp').textContent = 'Copied'; }); };
+      $('shut').onclick = closeSheet;
+      $('go').onclick = function () {
+        var ref = $('ref').value.trim();
+        if (!ref) { $('sheetMsg').innerHTML = '<div class="msg err">Paste the transaction number first.</div>'; return; }
+        busy($('go'), true); $('go').textContent = 'Checking your payment...';
+        api('/pay', 'POST', { plan: code, method: method, reference: ref }).then(function (r) {
+          closeSheet();
+          if (r.state === 'active') { flash('Payment confirmed. You are now a premium admin!', 'ok'); return refreshMe().then(function () { show('post'); }); }
+          flash('We could not confirm it automatically. The controller will check it, and you become admin when it is approved.', 'info');
+          show('premium');
+        }).catch(function (e) { busy($('go'), false); $('go').textContent = 'Verify my payment'; $('sheetMsg').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+      };
+    }
+    draw();
+  }
+
+  function lockCard(text) {
+    return '<div class="card lock"><h2>Premium only</h2><p>' + esc(text) + '</p><button class="btn gold" id="goPkg">See packages</button></div>';
+  }
+
+  // ---- post
+  function readImage(file) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function () { rej(new Error('Could not read that picture.')); };
+      img.src = url;
+    });
+  }
+  VIEWS.post = function () {
+    return Promise.all([refreshMe(), api('/posts')]).then(function (r) {
+      var m = r[0], posts = r[1], h = '';
+      imageData = null;
+      if (!m.current) { $('view').innerHTML = lockCard('Buy a package to post to all users.'); $('goPkg').onclick = function () { show('premium'); }; return; }
+      h += '<div class="card"><h2>New post</h2>' +
+        '<label for="ptext">Message</label><textarea id="ptext" maxlength="4096" placeholder="Write your message"></textarea><div class="hint"><span id="pcount">0</span> characters. With a picture the limit is 1024.</div>' +
+        '<label>Picture (optional)</label><input type="file" id="pfile" accept="image/*"><img id="ppreview" class="pic" alt="" hidden><button class="btn ghost small" id="prm" style="margin-top:8px" hidden>Remove picture</button>' +
+        '<label>When</label><div class="seg" id="pseg"><button data-w="now" aria-pressed="true">Send now</button><button data-w="later" aria-pressed="false">Schedule</button></div>' +
+        '<div id="pwhenBox" hidden><label for="pwhen">Date and time (Ethiopia time)</label><input type="datetime-local" id="pwhen" min="' + eatNow() + '"></div>' +
+        '<div class="hint" style="margin-top:10px">' + (m.review ? 'The controller approves posts before they go out.' : 'Your post goes out without waiting for approval.') + '</div>' +
+        '<button class="btn gold block" id="psend" style="margin-top:12px">Send post</button></div>';
+      h += '<h2 style="margin-top:18px">Your posts</h2>';
+      if (!posts.length) h += '<div class="empty">No posts yet.</div>';
+      h += '<div class="list">';
+      posts.forEach(function (p) {
+        var st = { scheduled: ['Scheduled', 'warn'], pending: ['Waiting approval', 'warn'], sending: ['Sending', 'warn'], sent: ['Sent', 'ok'], rejected: ['Cancelled', 'bad'] }[p.status] || [p.status, ''];
+        h += '<div class="card"><div class="row"><div class="grow"><b>#' + p.id + '</b> <span class="badge ' + st[1] + '">' + st[0] + '</span>' + (p.has_photo ? ' <span class="badge">Picture</span>' : '') +
+          '<div class="meta">' + esc(eat(p.scheduled_at)) + (p.status === 'sent' ? ' - delivered to ' + money(p.sent_count) : '') + '</div></div>' +
+          (p.status === 'scheduled' || p.status === 'pending' ? '<button class="btn small danger" data-cancel="' + p.id + '">Cancel</button>' : '') + '</div>' +
+          (p.text ? '<div class="pre">' + esc(p.text) + '</div>' : '') + '</div>';
+      });
+      h += '</div>';
+      $('view').innerHTML = h;
+      var when = 'now';
+      $('ptext').oninput = function () { $('pcount').textContent = $('ptext').value.length; };
+      $('pseg').onclick = function (e) { var b = e.target.closest('[data-w]'); if (!b) return; when = b.dataset.w; [].forEach.call($('pseg').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('pwhenBox').hidden = when !== 'later'; };
+      $('pfile').onchange = function () {
+        var f = $('pfile').files[0]; if (!f) return;
+        readImage(f).then(function (d) { imageData = d; $('ppreview').src = d; $('ppreview').hidden = false; $('prm').hidden = false; }).catch(fail);
+      };
+      $('prm').onclick = function () { imageData = null; $('pfile').value = ''; $('ppreview').hidden = true; $('prm').hidden = true; };
+      $('psend').onclick = function () {
+        var body = { text: $('ptext').value };
+        if (imageData) body.photo = imageData;
+        if (when === 'later') { if (!$('pwhen').value) return flash('Choose the date and time.', 'err'); body.when = $('pwhen').value.replace('T', ' '); }
+        busy($('psend'), true); $('psend').textContent = 'Sending...';
+        api('/posts', 'POST', body).then(function (r) {
+          flash(r.review ? 'Sent to the controller for approval.' : (when === 'later' ? 'Post scheduled.' : 'Post is going out now.'), 'ok'); show('post');
+        }).catch(function (e) { busy($('psend'), false); $('psend').textContent = 'Send post'; fail(e); });
+      };
+      on($('view'), '[data-cancel]', function (b) { if (!confirm('Cancel this post?')) return; api('/posts/' + b.dataset.cancel, 'DELETE').then(function () { flash('Post cancelled.', 'ok'); show('post'); }).catch(fail); });
+    });
+  };
+
+  // ---- groups and channels
+  VIEWS.channels = function () {
+    return Promise.all([refreshMe(), api('/listings')]).then(function (r) {
+      var m = r[0], list = r[1], h = '';
+      if (!m.current) { $('view').innerHTML = lockCard('Buy a package to list your group or channel.'); $('goPkg').onclick = function () { show('premium'); }; return; }
+      var kind = 'channel';
+      h += '<div class="card"><h2>Add your group or channel</h2><div class="hint">It is shown to everyone in the Ethio Bonuses app while your package is active.</div>' +
+        '<label>Type</label><div class="seg" id="kseg"><button data-k="channel" aria-pressed="true">Channel</button><button data-k="group" aria-pressed="false">Group</button></div>' +
+        '<label for="ct">Name</label><input id="ct" maxlength="60" placeholder="My betting tips">' +
+        '<label for="cl">Telegram link</label><input id="cl" inputmode="url" placeholder="https://t.me/mychannel or @mychannel">' +
+        '<label for="cs">Support username</label><input id="cs" placeholder="@mysupport"><div class="hint">People write to this account for help.</div>' +
+        '<label for="ch">How to buy / join</label><textarea id="ch" maxlength="600" style="min-height:80px" placeholder="Example: Send 200 birr by Telebirr to 09..., then send the screenshot to my support."></textarea>' +
+        '<button class="btn gold block" id="cadd" style="margin-top:12px">Add</button></div>';
+      h += '<h2 style="margin-top:18px">Yours</h2>';
+      if (!list.length) h += '<div class="empty">Nothing added yet.</div>';
+      h += '<div class="list">';
+      list.forEach(function (l) {
+        h += '<div class="card"><div class="row"><div class="grow"><div class="name">' + esc(l.title) + '</div><div class="meta">' + (l.kind === 'group' ? 'Group' : 'Channel') + (l.support_username ? ' - support @' + esc(l.support_username) : '') + '</div></div>' +
+          '<span class="badge ' + (l.is_active ? 'ok' : '') + '">' + (l.is_active ? 'Visible' : 'Hidden') + '</span></div>' +
+          (l.how_to_buy ? '<div class="pre">' + esc(l.how_to_buy) + '</div>' : '') +
+          '<div class="acts"><button class="btn small ghost" data-vis="' + l.id + '" data-to="' + (!l.is_active) + '">' + (l.is_active ? 'Hide' : 'Show') + '</button><button class="btn small danger" data-del="' + l.id + '">Remove</button></div></div>';
+      });
+      h += '</div>';
+      $('view').innerHTML = h;
+      $('kseg').onclick = function (e) { var b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; [].forEach.call($('kseg').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); };
+      $('cadd').onclick = function () {
+        busy($('cadd'), true);
+        api('/listings', 'POST', { kind: kind, title: $('ct').value, link: $('cl').value, support_username: $('cs').value, how_to_buy: $('ch').value })
+          .then(function () { flash('Added. It is now visible in the app.', 'ok'); show('channels'); }).catch(function (e) { busy($('cadd'), false); fail(e); });
+      };
+      on($('view'), '[data-vis]', function (b) { api('/listings/' + b.dataset.vis, 'PATCH', { is_active: b.dataset.to === 'true' }).then(function () { show('channels'); }).catch(fail); });
+      on($('view'), '[data-del]', function (b) { if (!confirm('Remove this?')) return; api('/listings/' + b.dataset.del, 'DELETE').then(function () { flash('Removed.', 'ok'); show('channels'); }).catch(fail); });
+    });
+  };
+
+  VIEWS.help = function () {
+    return refreshMe().then(function (m) {
+      $('view').innerHTML = '<div class="card"><h2>How to buy</h2><div class="steps">' +
+        '<div><b>1</b><span>Open the <b style="all:unset;font-weight:800">Premium</b> tab and tap Buy on a package.</span></div>' +
+        '<div><b>2</b><span>Choose a payment method and send the money to the account shown.</span></div>' +
+        '<div><b>3</b><span>Paste the transaction number (or the whole SMS) and tap Verify.</span></div>' +
+        '<div><b>4</b><span>When it is confirmed you are a premium admin. Use the Post tab to send messages and pictures, and the Groups tab to add your group or channel.</span></div></div>' +
+        (m.how_to_buy ? '<div class="pre" style="max-height:none;margin-top:12px">' + esc(m.how_to_buy) + '</div>' : '') +
+        (m.support ? '<div class="acts"><button class="btn ghost" id="goSup">Need help? Write to @' + esc(m.support) + '</button></div>' : '') + '</div>';
+      if ($('goSup')) $('goSup').onclick = function () { openTg('https://t.me/' + m.support); };
+    });
+  };
+
+  // ================================================================== CONTROLLER
+  function loadOv() { return api('/manage/overview').then(function (o) { ov = o; return o; }); }
+  function unlText() { return ov && ov.unlimited_at; }
+  function isU(n) { return Number(n) >= unlText(); }
+
+  VIEWS.pay = function () {
+    return loadOv().then(function (o) {
+      var h = '<div class="grid"><div class="card stat"><b>' + money(o.stats.revenue_30d) + '</b><span>ETB last 30 days</span></div><div class="card stat"><b>' + money(o.stats.revenue_total) + '</b><span>ETB all time</span></div>' +
+        '<div class="card stat"><b>' + o.stats.active_partners + '</b><span>Active premium admins</span></div><div class="card stat"><b>' + o.stats.pending + '</b><span>Payments to check</span></div></div>';
+      h += '<h2 style="margin-top:18px">Payments to check</h2>';
+      if (!o.pending.length) h += '<div class="empty">Nothing waiting.</div>';
+      h += '<div class="list">';
+      o.pending.forEach(function (p) {
+        h += '<div class="card"><div class="row"><div class="grow"><b>' + esc(p.plan_name) + ' - ' + money(p.amount) + ' ETB</b><div class="meta">User ' + esc(p.admin_id) + ' - ' + esc(p.method) + '</div></div></div>' +
+          '<div class="meta" style="margin-top:6px">Transaction: <b>' + esc(p.reference) + '</b></div>' + (p.note ? '<div class="meta">' + esc(p.note) + '</div>' : '') +
+          '<div class="acts"><button class="btn small gold" data-pa="' + p.id + '">Approve</button><button class="btn small danger" data-pr="' + p.id + '">Reject</button></div></div>';
+      });
+      h += '</div>';
+      $('view').innerHTML = h;
+      function decide(id, approve) { api('/manage/payments/' + id + '/decision', 'POST', { approve: approve }).then(function () { flash(approve ? 'Approved. The buyer is now admin.' : 'Rejected.', 'ok'); show('pay'); }).catch(fail); }
+      on($('view'), '[data-pa]', function (b) { decide(b.dataset.pa, true); });
+      on($('view'), '[data-pr]', function (b) { if (confirm('Reject this payment?')) decide(b.dataset.pr, false); });
+    });
+  };
+
+  // ---- packages
+  function planSheet(p) {
+    var isNew = !p;
+    p = p || { name: '', days: 30, price: '', max_posts: 1e6, max_platforms: 1e6, is_active: true };
+    var upost = isU(p.max_posts), uplat = isU(p.max_platforms);
+    openSheet('<h2>' + (isNew ? 'New package' : 'Edit package') + '</h2>' +
+      '<label for="pn">Name</label><input id="pn" maxlength="40" value="' + esc(p.name) + '" placeholder="Premium monthly">' +
+      '<div class="grid"><div><label for="pd">Days</label><input id="pd" inputmode="numeric" value="' + esc(p.days) + '"></div><div><label for="pp">Price (ETB)</label><input id="pp" inputmode="decimal" value="' + esc(p.price) + '"></div></div>' +
+      '<label class="chk"><input type="checkbox" id="pup"' + (upost ? ' checked' : '') + '> Unlimited posts</label>' +
+      '<div id="pmpWrap"' + (upost ? ' hidden' : '') + '><label for="pmp">Number of posts</label><input id="pmp" inputmode="numeric" value="' + (upost ? 30 : esc(p.max_posts)) + '"></div>' +
+      '<label class="chk"><input type="checkbox" id="pul"' + (uplat ? ' checked' : '') + '> Unlimited platforms</label>' +
+      '<div id="pmlWrap"' + (uplat ? ' hidden' : '') + '><label for="pml">Number of platforms</label><input id="pml" inputmode="numeric" value="' + (uplat ? 3 : esc(p.max_platforms)) + '"></div>' +
+      '<div class="hint">New buyers get the new values. Packages already paid keep what they were sold.</div>' +
+      '<div id="sheetMsg" style="margin-top:10px"></div>' +
+      '<button class="btn gold block" id="psave" style="margin-top:10px">Save</button><button class="btn ghost block" id="shut" style="margin-top:8px">Cancel</button>');
+    $('pup').onchange = function () { $('pmpWrap').hidden = $('pup').checked; };
+    $('pul').onchange = function () { $('pmlWrap').hidden = $('pul').checked; };
+    $('shut').onclick = closeSheet;
+    $('psave').onclick = function () {
+      var body = { name: $('pn').value, days: $('pd').value, price: $('pp').value, unlimited_posts: $('pup').checked, unlimited_platforms: $('pul').checked };
+      if (!body.unlimited_posts) body.max_posts = $('pmp').value;
+      if (!body.unlimited_platforms) body.max_platforms = $('pml').value;
+      busy($('psave'), true);
+      api(isNew ? '/manage/plans' : '/manage/plans/' + encodeURIComponent(p.code), isNew ? 'POST' : 'PATCH', body)
+        .then(function () { closeSheet(); flash('Saved.', 'ok'); show('plans'); })
+        .catch(function (e) { busy($('psave'), false); $('sheetMsg').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+    };
+  }
+  VIEWS.plans = function () {
+    return loadOv().then(function (o) {
+      var h = '<div class="row" style="justify-content:space-between"><h2 style="margin:0">Packages</h2><button class="btn gold small" id="padd">+ Add package</button></div><div class="list">';
+      if (!o.plans.length) h += '<div class="empty">No packages yet. Add one.</div>';
+      o.plans.forEach(function (p) {
+        h += '<div class="card"><div class="row"><div class="grow"><b>' + esc(p.name) + '</b> <span class="badge ' + (p.is_active ? 'ok' : 'bad') + '">' + (p.is_active ? 'On sale' : 'Hidden') + '</span>' +
+          '<div class="meta">' + money(p.price) + ' ETB - ' + p.days + ' days - ' + (isU(p.max_posts) ? 'unlimited' : money(p.max_posts)) + ' posts - ' + (isU(p.max_platforms) ? 'unlimited' : money(p.max_platforms)) + ' platforms</div></div></div>' +
+          '<div class="acts"><button class="btn small ghost" data-edit="' + esc(p.code) + '">Edit</button><button class="btn small ghost" data-flip="' + esc(p.code) + '" data-to="' + (!p.is_active) + '">' + (p.is_active ? 'Hide' : 'Put on sale') + '</button><button class="btn small danger" data-rm="' + esc(p.code) + '">Delete</button></div></div>';
+      });
+      h += '</div>';
+      $('view').innerHTML = h;
+      $('padd').onclick = function () { planSheet(null); };
+      on($('view'), '[data-edit]', function (b) { planSheet(ov.plans.filter(function (x) { return x.code === b.dataset.edit; })[0]); });
+      on($('view'), '[data-flip]', function (b) { api('/manage/plans/' + encodeURIComponent(b.dataset.flip), 'PATCH', { is_active: b.dataset.to === 'true' }).then(function () { show('plans'); }).catch(fail); });
+      on($('view'), '[data-rm]', function (b) { if (!confirm('Delete this package? If it was already sold it is only hidden.')) return; api('/manage/plans/' + encodeURIComponent(b.dataset.rm), 'DELETE').then(function (r) { flash(r.hidden ? 'It was already sold once, so it is hidden instead.' : 'Deleted.', 'ok'); show('plans'); }).catch(fail); });
+    });
+  };
+
+  // ---- payment methods
+  function methodSheet(m) {
+    var isNew = !m;
+    m = m || { kind: 'telebirr', label: 'Telebirr', account: '', holder: '', note: '' };
+    openSheet('<h2>' + (isNew ? 'Add payment method' : 'Edit payment method') + '</h2>' +
+      (isNew ? '<label>Type</label><div class="seg" id="mk"><button data-k="telebirr" aria-pressed="true">Telebirr</button><button data-k="cbe" aria-pressed="false">CBE</button><button data-k="other" aria-pressed="false">Other bank</button></div><div class="hint" id="mkh"></div>' : '') +
+      '<label for="ml">Name buyers see</label><input id="ml" maxlength="30" value="' + esc(m.label) + '" placeholder="Telebirr, Awash Bank...">' +
+      '<label for="ma">Account or phone number</label><input id="ma" inputmode="numeric" value="' + esc(m.account) + '">' +
+      '<label for="mh">Account holder name (optional)</label><input id="mh" maxlength="60" value="' + esc(m.holder || '') + '">' +
+      '<label for="mn">Note for buyers (optional)</label><input id="mn" maxlength="120" value="' + esc(m.note || '') + '">' +
+      '<div id="sheetMsg" style="margin-top:10px"></div>' +
+      '<button class="btn gold block" id="msave" style="margin-top:10px">Save</button><button class="btn ghost block" id="shut" style="margin-top:8px">Cancel</button>');
+    var kind = m.kind;
+    function hint() { if ($('mkh')) $('mkh').textContent = kind === 'other' ? 'Other banks are not checked automatically. You approve each payment by hand.' : 'Checked automatically with verify.et. Digits only.'; }
+    hint();
+    if ($('mk')) $('mk').onclick = function (e) {
+      var b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k;
+      [].forEach.call($('mk').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      if (kind !== 'other') $('ml').value = kind === 'cbe' ? 'CBE' : 'Telebirr';
+      else if (/^(Telebirr|CBE)$/.test($('ml').value)) $('ml').value = '';
+      hint();
+    };
+    $('shut').onclick = closeSheet;
+    $('msave').onclick = function () {
+      var body = { label: $('ml').value, account: $('ma').value, holder: $('mh').value, note: $('mn').value };
+      if (isNew) body.kind = kind;
+      busy($('msave'), true);
+      api(isNew ? '/manage/methods' : '/manage/methods/' + m.id, isNew ? 'POST' : 'PATCH', body)
+        .then(function () { closeSheet(); flash('Saved. Buyers see it now.', 'ok'); show('methods'); })
+        .catch(function (e) { busy($('msave'), false); $('sheetMsg').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+    };
+  }
+  VIEWS.methods = function () {
+    return loadOv().then(function (o) {
+      var h = '<div class="row" style="justify-content:space-between"><h2 style="margin:0">Payment methods</h2><button class="btn gold small" id="madd">+ Add</button></div>';
+      h += '<div class="hint" style="margin:6px 0 0">Buyers pick one of these when they pay. Telebirr and CBE are verified automatically.</div><div class="list">';
+      if (!o.methods.length && o.legacy_methods.length) h += '<div class="msg info">Using the accounts saved earlier with /setpay: ' + o.legacy_methods.map(function (m) { return esc(m.label) + ' ' + esc(m.account); }).join(', ') + '. Add a method here to replace them.</div>';
+      if (!o.methods.length && !o.legacy_methods.length) h += '<div class="empty">No payment method yet. Add one so buyers can pay.</div>';
+      o.methods.forEach(function (m) {
+        h += '<div class="card"><div class="row"><div class="grow"><b>' + esc(m.label) + '</b> <span class="badge">' + (m.kind === 'other' ? 'Manual check' : 'Auto check') + '</span> <span class="badge ' + (m.is_active ? 'ok' : 'bad') + '">' + (m.is_active ? 'On' : 'Off') + '</span>' +
+          '<div class="meta">' + esc(m.account) + (m.holder ? ' - ' + esc(m.holder) : '') + '</div></div></div>' +
+          '<div class="acts"><button class="btn small ghost" data-edit="' + m.id + '">Edit</button><button class="btn small ghost" data-flip="' + m.id + '" data-to="' + (!m.is_active) + '">' + (m.is_active ? 'Turn off' : 'Turn on') + '</button><button class="btn small danger" data-rm="' + m.id + '">Delete</button></div></div>';
+      });
+      h += '</div>';
+      $('view').innerHTML = h;
+      $('madd').onclick = function () { methodSheet(null); };
+      on($('view'), '[data-edit]', function (b) { methodSheet(ov.methods.filter(function (x) { return String(x.id) === b.dataset.edit; })[0]); });
+      on($('view'), '[data-flip]', function (b) { api('/manage/methods/' + b.dataset.flip, 'PATCH', { is_active: b.dataset.to === 'true' }).then(function () { show('methods'); }).catch(fail); });
+      on($('view'), '[data-rm]', function (b) { if (!confirm('Delete this payment method?')) return; api('/manage/methods/' + b.dataset.rm, 'DELETE').then(function () { flash('Deleted.', 'ok'); show('methods'); }).catch(fail); });
+    });
+  };
+
+  VIEWS.partners = function () {
+    return loadOv().then(function (o) {
+      var h = '<h2>Active premium admins</h2>';
+      if (!o.partners.length) h += '<div class="empty">None yet.</div>';
+      h += '<div class="list">';
+      o.partners.forEach(function (p) {
+        h += '<div class="card"><div class="row"><div class="grow"><b>' + esc(p.admin_id) + '</b><div class="meta">' + esc(p.plan_name) + ' until ' + esc(eat(p.ends_at)) + ' - posts ' + money(p.posts_used) + '/' + (isU(p.max_posts) ? 'unlimited' : money(p.max_posts)) + '</div></div>' +
+          '<button class="btn small danger" data-rv="' + esc(p.admin_id) + '">End</button></div></div>';
+      });
+      h += '</div><h2 style="margin-top:18px">Give a package</h2><div class="card">' +
+        '<label for="gid">Telegram ID</label><input id="gid" inputmode="numeric" placeholder="123456789">' +
+        '<label for="gpl">Package</label><select id="gpl">' + o.plans.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + ' - ' + money(p.price) + ' ETB</option>'; }).join('') + '</select>' +
+        '<label for="gam">Amount paid (for your records, optional)</label><input id="gam" inputmode="decimal" placeholder="0">' +
+        '<button class="btn gold block" id="ggo" style="margin-top:12px">Give package</button></div>';
+      $('view').innerHTML = h;
+      $('ggo').onclick = function () {
+        busy($('ggo'), true);
+        api('/manage/grant', 'POST', { telegram_id: $('gid').value.trim(), plan: $('gpl').value, amount: $('gam').value.trim() || 0 })
+          .then(function () { flash('Done. They are premium admins now.', 'ok'); show('partners'); }).catch(function (e) { busy($('ggo'), false); fail(e); });
+      };
+      on($('view'), '[data-rv]', function (b) { if (!confirm('End all packages of ' + b.dataset.rv + ' now?')) return; api('/manage/revoke', 'POST', { telegram_id: b.dataset.rv }).then(function () { flash('Ended.', 'ok'); show('partners'); }).catch(fail); });
+    });
+  };
+
+  VIEWS.settings = function () {
+    return loadOv().then(function (o) {
+      var s = o.settings;
+      $('view').innerHTML =
+        '<div class="card"><h2>Posting rules</h2>' +
+        toggleHtml('t-review', 'Approve premium posts first', 'Off: premium admins post without asking you. On: each post waits for your Approve.', s.review) +
+        toggleHtml('t-gate', 'Free admins need a package', 'On: a normal admin without a package cannot use /broadcast or /addplatform.', s.gate) + '</div>' +
+        '<div class="card" style="margin-top:12px"><h2>Sales bot and support</h2>' +
+        '<label for="so">Your support username</label><input id="so" value="' + esc(s.sales_owner ? '@' + s.sales_owner : '') + '" placeholder="@yourusername"><div class="hint">Shown to buyers, and the sales bot gives it when a customer asks for a person.</div>' +
+        '<label for="sg">First message (greeting)</label><textarea id="sg" style="min-height:70px" maxlength="800" placeholder="Hello and welcome! Here is what we offer.">' + esc(s.sales_greeting) + '</textarea>' +
+        '<label for="sh">How to buy (extra notes)</label><textarea id="sh" style="min-height:90px" maxlength="1500" placeholder="Anything buyers should know before they pay.">' + esc(s.sales_howto) + '</textarea>' +
+        toggleHtml('t-ai', 'AI assistant', 'The sales bot answers questions like a person. Needs ANTHROPIC_API_KEY on the server; without it simple replies are used.', s.sales_ai) +
+        '<button class="btn gold block" id="ssave" style="margin-top:12px">Save</button></div>';
+      function flip(id, key) {
+        $(id).onclick = function () {
+          var next = !$(id).classList.contains('on'), body = {}; body[key] = next;
+          api('/manage/settings', 'PATCH', body).then(function () { $(id).classList.toggle('on', next); $(id).setAttribute('aria-checked', String(next)); }).catch(fail);
+        };
+      }
+      flip('t-review', 'review'); flip('t-gate', 'gate'); flip('t-ai', 'sales_ai');
+      $('ssave').onclick = function () {
+        busy($('ssave'), true);
+        api('/manage/settings', 'PATCH', { sales_owner: $('so').value, sales_greeting: $('sg').value, sales_howto: $('sh').value })
+          .then(function () { busy($('ssave'), false); flash('Saved.', 'ok'); }).catch(function (e) { busy($('ssave'), false); fail(e); });
+      };
+    });
+  };
+
+  // ------------------------------------------------------------------ start
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('#goSup');
+    if (g && me && me.support) openTg('https://t.me/' + me.support);
+  });
+  function block(text) { $('blocked').hidden = false; $('blocked').textContent = text; }
+  if (!initData) { block('Open this page from the bot inside Telegram.'); return; }
+  refreshMe().then(function (m) {
+    $('app').hidden = false;
+    $('who').textContent = m.name;
+    $('roleBadge').hidden = false;
+    $('roleBadge').textContent = m.role === 'controller' ? 'Controller' : m.role ? 'Premium admin' : 'Guest';
+    show(m.role === 'controller' ? 'pay' : 'premium');
+  }).catch(function (e) { block(e.message); });
+})();
+</script>
+</body>
+</html>

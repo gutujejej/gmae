@@ -59,6 +59,7 @@
             <option value="p2p">P2P platform</option>
             <option value="store">Game store</option>
             <option value="bonuses">Ethio Bonuses</option>
+            <option value="sales">Subscription sales bot</option>
           </select>
         </div>
         <div id="platformWrap" class="hidden">
@@ -275,6 +276,7 @@
           <option value="p2p">P2P platform</option>
           <option value="store">Game store</option>
             <option value="bonuses">Ethio Bonuses</option>
+            <option value="sales">Subscription sales bot</option>
         </select>
       </div>
       <div id="ePlatformWrap" class="hidden">
@@ -589,6 +591,7 @@
       if (b.bot_type === 'p2p') return p2pBotCard(b);
       if (b.bot_type === 'store') return storeBotCard(b);
       if (b.bot_type === 'bonuses') return bonusesBotCard(b);
+      if (b.bot_type === 'sales') return salesBotCard(b);
       const joinInfo = (b.channel || b.group_chat)
         ? `${b.channel ? 'Channel ' + esc(b.channel) : ''}${b.channel && b.group_chat ? ' · ' : ''}${b.group_chat ? 'Group ' + esc(b.group_chat) : ''}<br/>`
         : 'No join requirement<br/>';
@@ -636,7 +639,7 @@
           referral_bonus: Number($('referralBonus').value) || 0,
           bot_type: $('botType').value,
           p2p_platform_id: $('botType').value === 'p2p' ? Number($('p2pPlatform').value) : null,
-          store_admin_telegram_id: ['store', 'bonuses'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
+          store_admin_telegram_id: ['store', 'bonuses', 'sales'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
         });
         show($('addMsg'), 'Bot added and running.', 'success');
         ['name', 'token', 'channel', 'group', 'continueUrl', 'storeAdminId'].forEach((i) => ($(i).value = ''));
@@ -704,7 +707,7 @@
     $('eCancel').onclick = () => $('editDlg').close();
     $('eSave').onclick = async () => {
       hide($('editMsg'));
-      if ($('eType').value === 'store' || $('eType').value === 'bonuses') {
+      if (['store', 'bonuses', 'sales'].includes($('eType').value)) {
         try {
           await api(`/api/admin/bots/${editId}`, 'PATCH', { name: $('eName').value.trim(), bot_type: $('eType').value, store_admin_telegram_id: $('eStoreAdmin').value.trim() });
           $('editDlg').close();
@@ -1036,12 +1039,14 @@
       const p2p = t === 'p2p';
       const noBingo = t !== 'bingo';
       $('platformWrap').classList.toggle('hidden', !p2p);
-      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses');
-      $('storeAdminLabel').textContent = t === 'bonuses' ? 'Controller Telegram ID' : 'Store admin Telegram ID';
+      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales');
+      $('storeAdminLabel').textContent = t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional, gets a ping when a customer asks for a person)' : 'Store admin Telegram ID';
       $('bonusWrap').classList.toggle('hidden', noBingo);
       $('regFields').classList.toggle('hidden', noBingo);
       $('typeNote').textContent = p2p
         ? 'P2P bots open the Cross P2P Mini App. Their orders go to the platform\'s Telegram ID.'
+        : t === 'sales'
+          ? 'The subscription sales bot sends your premium packages and answers customers like an assistant. Connect it to your personal account in Telegram: Settings > Business > Chatbots (needs Telegram Premium), and turn on Business Mode for this bot in BotFather. Set the packages, payment methods and your support username on the Premium page.'
         : t === 'bonuses'
           ? 'Ethio Bonuses bots list tested betting platforms in a Mini App and let admins broadcast. The Telegram account whose ID you enter becomes the controller (full power). The controller adds other admins inside the bot with /addadmin. Only one Ethio Bonuses bot is allowed. Run bonuses.sql in Supabase once.'
         : t === 'store'
@@ -1051,8 +1056,8 @@
     function syncEditType() {
       const t = $('eType').value;
       $('ePlatformWrap').classList.toggle('hidden', t !== 'p2p');
-      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses');
-      $('eStoreAdminLabel').textContent = t === 'bonuses' ? 'Controller Telegram ID' : 'Store admin Telegram ID';
+      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales');
+      $('eStoreAdminLabel').textContent = t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional)' : 'Store admin Telegram ID';
       $('eRegBox').classList.toggle('hidden', t !== 'bingo');
     }
     $('botType').onchange = syncAddType;
@@ -1070,6 +1075,29 @@
               <a href="https://t.me/${b.bot_username}" target="_blank">@${b.bot_username}</a> · Token ${b.token_preview}<br/>
               Store admin ID: <b>${b.store_admin_telegram_id || 'not set'}</b><br/>
               <a href="store-admin.html">Open store admin on computer</a>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn ghost small" onclick="editBot(${b.id})">Edit</button>
+            <button class="btn ghost small" onclick="changeToken(${b.id})">Change token</button>
+            <button class="btn ghost small" onclick="toggle(${b.id}, ${!b.active})">${b.active ? 'Pause' : 'Resume'}</button>
+            <button class="btn danger small" onclick="removeBot(${b.id}, '${esc(b.name).replace(/'/g, "\\'")}')">Delete</button>
+          </div>
+        </div>`;
+    }
+
+    function salesBotCard(b) {
+      return `
+        <div class="card bot">
+          <div>
+            <h3>${esc(b.name)}
+              <span class="badge on" style="background:#2a1d40;color:#c9a2ff">Subscription sales</span>
+              <span class="badge ${b.active ? 'on' : 'off'}">${b.active ? 'Active' : 'Paused'}</span>
+            </h3>
+            <div class="meta">
+              <a href="https://t.me/${b.bot_username}" target="_blank">@${b.bot_username}</a> · Token ${b.token_preview}<br/>
+              Controller ID: <b>${b.store_admin_telegram_id || 'not set (optional)'}</b><br/>
+              Connect it to your personal account: Telegram Settings &gt; Business &gt; Chatbots. Packages and payments are set on the Premium page.
             </div>
           </div>
           <div class="actions">

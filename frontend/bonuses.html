@@ -236,6 +236,8 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
   <div id="list"></div>
 
+  <div id="lists" hidden></div>
+
   <p class="foot">A platform is marked Verified only after a real deposit and a real withdrawal were tested. Check the test date before you play. 18+ only. Betting involves risk, so only use money you can afford to lose.</p>
 </main>
 
@@ -600,6 +602,48 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
       a.style.cssText = 'position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;background:#FFCE2E;color:#3A2C00;font:700 14px/1 system-ui,sans-serif;padding:12px 18px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)';
       document.body.appendChild(a);
     }).catch(function () {});
+})();
+</script>
+<script>
+/* Premium: groups and channels listed by premium admins (with support and how to buy) + a Premium button for everyone. */
+(function () {
+  var API = 'https://gmae-production-13bb.up.railway.app';
+  var tg = window.Telegram && window.Telegram.WebApp;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function open(url) { if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//i.test(url)) tg.openTelegramLink(url); else window.open(url, '_blank'); }
+  var st = document.createElement('style');
+  st.textContent = '#lists{margin:22px 16px 0}#lists h2{font-size:17px;font-weight:800;margin:0 0 10px}' +
+    '.lcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}' +
+    '.lcard b{display:block;font-size:15px}.lcard small{color:var(--muted);font-size:12.5px}' +
+    '.lcard p{margin-top:8px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}' +
+    '.lbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}' +
+    '.lbtns button{padding:9px 14px;border-radius:12px;background:var(--btn);color:var(--btn-ink);font:700 13.5px/1 inherit;border:0;cursor:pointer}' +
+    '.lbtns button.g{background:var(--chip);color:var(--ink)}';
+  document.head.appendChild(st);
+
+  fetch(API + '/api/bonuses/listings', { headers: { Accept: 'application/json' } })
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (rows) {
+      if (!Array.isArray(rows) || !rows.length) return;
+      var box = document.getElementById('lists');
+      box.innerHTML = '<h2>Groups and channels</h2>' + rows.map(function (l, i) {
+        return '<div class="lcard"><b>' + esc(l.title) + '</b><small>' + (l.kind === 'group' ? 'Group' : 'Channel') + '</small>' +
+          (l.how_to_buy ? '<p>' + esc(l.how_to_buy) + '</p>' : '') +
+          '<div class="lbtns"><button data-j="' + i + '">Open ' + (l.kind === 'group' ? 'group' : 'channel') + '</button>' +
+          (l.support_username ? '<button class="g" data-s="' + i + '">Support @' + esc(l.support_username) + '</button>' : '') + '</div></div>';
+      }).join('');
+      box.hidden = false;
+      box.addEventListener('click', function (e) {
+        var j = e.target.closest('[data-j]'), s = e.target.closest('[data-s]');
+        if (j) open(rows[Number(j.dataset.j)].link);
+        if (s) open('https://t.me/' + rows[Number(s.dataset.s)].support_username);
+      });
+    }).catch(function () {});
+
+  var a = document.createElement('a');
+  a.href = '/premium'; a.textContent = 'Premium';
+  a.style.cssText = 'position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;background:#0D3B2C;color:#fff;font:700 14px/1 system-ui,sans-serif;padding:12px 18px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+  document.body.appendChild(a);
 })();
 </script>
 </body>
