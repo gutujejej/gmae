@@ -41,6 +41,9 @@ function parseEat(text) {
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+03:00`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+const UNLIMITED = 1000000; // a plan with max_posts / max_platforms at or above this is shown and treated as "Unlimited"
+const isUnl = (n) => Number(n) >= UNLIMITED;
+const cap = (n, word) => (isUnl(n) ? `unlimited ${word}s` : plural(n, word));
 const clip = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const isHttps = (u) => /^https:\/\//i.test(u);
 const isColor = (c) => /^#[0-9a-f]{6}$/i.test(c);
@@ -80,10 +83,18 @@ async function getPlans() {
 async function getPlan(code) { return (await getPlans()).find((p) => p.code === code) || null; }
 const planName = async (code) => ((await getPlan(code)) || { name: code }).name;
 
-function payMethods(S) {
+// Payment methods the controller added on the Premium page (table eb_pk_methods). If that table is empty or not
+// created yet, the old /setpay Telebirr / CBE accounts still work.
+//   kind telebirr / cbe -> checked automatically with verify.et;  kind other -> the controller approves by hand
+async function payMethods(S) {
+  S = S || await getSettings();
+  const { data, error } = await db.from('eb_pk_methods').select('*').eq('is_active', true).order('sort').order('id');
+  if (!error && data && data.length) {
+    return data.map((m) => ({ id: `m${m.id}`, kind: m.kind, label: m.label, account: m.account, holder: m.holder || S.pay_holder || '', note: m.note || '' }));
+  }
   const out = [];
-  if (S.pay_telebirr) out.push({ id: 'telebirr', label: 'Telebirr', account: S.pay_telebirr, holder: S.pay_holder || '' });
-  if (S.pay_cbe) out.push({ id: 'cbe', label: 'CBE', account: S.pay_cbe, holder: S.pay_holder || '' });
+  if (S.pay_telebirr) out.push({ id: 'telebirr', kind: 'telebirr', label: 'Telebirr', account: S.pay_telebirr, holder: S.pay_holder || '', note: '' });
+  if (S.pay_cbe) out.push({ id: 'cbe', kind: 'cbe', label: 'CBE', account: S.pay_cbe, holder: S.pay_holder || '', note: '' });
   return out;
 }
 
@@ -174,7 +185,7 @@ async function grantSub(adminId, plan, paymentId) {
 }
 
 function describeSub(s, name) {
-  return `${name || s.plan_code} package until ${toEat(s.ends_at)} (Ethiopia time): ${plural(s.max_posts, 'scheduled post')} and ${plural(s.max_platforms, 'platform')}.`;
+  return `${name || s.plan_code} package until ${toEat(s.ends_at)} (Ethiopia time): ${cap(s.max_posts, 'scheduled post')} and ${cap(s.max_platforms, 'platform')}.`;
 }
 
 // ------------------------------------------------------------------ payments
@@ -186,8 +197,7 @@ async function submitPayment({ adminId, planCode, method, input, telegram }) {
   try {
     const plan = await getPlan(planCode);
     if (!plan || !plan.is_active) throw new HttpError(400, 'That package is not available.');
-    const S = await getSettings();
-    const m = payMethods(S).find((x) => x.id === method);
+    const m = (await payMethods()).find((x) => x.id === method);
     if (!m) throw new HttpError(400, 'That payment method is not available.');
 
     const raw = String(input || '').trim();
@@ -195,11 +205,12 @@ async function submitPayment({ adminId, planCode, method, input, telegram }) {
     let reference = null;
     if (/^[A-Za-z0-9]{6,20}$/.test(raw)) reference = raw.toUpperCase();
     else reference = parseReceiptText(raw).reference;
+    if (!reference && m.kind === 'other' && /^[A-Za-z0-9][A-Za-z0-9 _\-\/]{3,59}$/.test(raw)) reference = raw.toUpperCase(); // other banks: any reference, the controller checks it
     if (!reference) throw new HttpError(400, 'I could not find a transaction number. Send only the number, or paste the whole SMS.');
 
     // Claim the number first: it can never pay for two packages.
     const ins = await db.from('eb_pk_payments')
-      .insert({ admin_id: adminId, plan_code: plan.code, amount: plan.price, method, reference, status: 'pending' })
+      .insert({ admin_id: adminId, plan_code: plan.code, amount: plan.price, method: m.kind === 'other' ? 'manual' : m.kind, reference, status: 'pending' })
       .select().single();
     if (ins.error) {
       if (ins.error.code === '23505') throw new HttpError(409, 'That transaction number was already used.');
@@ -207,9 +218,10 @@ async function submitPayment({ adminId, planCode, method, input, telegram }) {
     }
     const pay = ins.data;
 
-    const result = await verifyPayment({
-      method, reference, receiver: m.account, expectedAmount: plan.price, idemKey: `pk-${pay.id}-${method}-${reference}`,
-    });
+    const result = m.kind === 'other'
+      ? { state: 'unverified', reason: 'Other bank: the controller must check it by hand.' }
+      : await verifyPayment({ method: m.kind, reference, receiver: m.account, expectedAmount: plan.price, idemKey: `pk-${pay.id}-${m.kind}-${reference}` });
+    const via = `Paid with ${m.label} (${m.account}). `;
 
     if (result.state === 'verified') {
       await db.from('eb_pk_payments').update({ verify_state: 'verified', verify_note: null }).eq('id', pay.id);
@@ -220,15 +232,24 @@ async function submitPayment({ adminId, planCode, method, input, telegram }) {
       await db.from('eb_pk_payments').update({ status: 'rejected', verify_state: 'failed', verify_note: String(result.reason || '').slice(0, 300) }).eq('id', pay.id);
       return { state: 'failed', message: result.reason || 'The payment could not be confirmed.', plan };
     }
-    await db.from('eb_pk_payments').update({ verify_state: 'unverified', verify_note: String(result.reason || '').slice(0, 300) }).eq('id', pay.id);
+    await db.from('eb_pk_payments').update({ verify_state: 'unverified', verify_note: (via + String(result.reason || '')).slice(0, 300) }).eq('id', pay.id);
     notifyControllers(telegram,
-      `Package payment #${pay.id} needs review\nAdmin: ${adminId}\nPackage: ${plan.name} (${fmt(plan.price)} ETB)\nMethod: ${m.label}\nTransaction: ${reference}\nWhy: ${result.reason || 'not checked'}`,
+      `Package payment #${pay.id} needs review\nAdmin: ${adminId}\nPackage: ${plan.name} (${fmt(plan.price)} ETB)\nMethod: ${m.label} (${m.account})\nTransaction: ${reference}\nWhy: ${result.reason || 'not checked'}`,
       Markup.inlineKeyboard([[Markup.button.callback('Approve', `pk:pa:${pay.id}`), Markup.button.callback('Reject', `pk:pr:${pay.id}`)]])
     ).catch(() => {});
     return { state: 'pending', plan };
   } finally {
     paying.delete(adminId);
   }
+}
+
+// Whoever pays becomes a normal admin of the bot (never touches an existing controller).
+async function ensurePartner(adminId) {
+  const role = await getRole(adminId);
+  if (role) return role;
+  const { error } = await db.from('eb_admins').upsert({ telegram_id: adminId, role: 'normal' }, { onConflict: 'telegram_id', ignoreDuplicates: true });
+  if (error) throw error;
+  return 'normal';
 }
 
 // Approves a waiting payment and starts the package. Safe to call twice: only the first call does anything.
@@ -242,6 +263,7 @@ async function approvePayment(paymentId, decidedBy, telegram, { silent } = {}) {
   const plan = await getPlan(pay.plan_code);
   let sub;
   try {
+    await ensurePartner(pay.admin_id);
     sub = await grantSub(pay.admin_id, plan, pay.id);
   } catch (e) {
     await db.from('eb_pk_payments').update({ status: 'pending', decided_by: null, decided_at: null }).eq('id', paymentId);
@@ -267,8 +289,8 @@ async function rejectPayment(paymentId, decidedBy, telegram) {
 async function grantManual(adminId, planCode, amount, byId, telegram) {
   const plan = await getPlan(planCode);
   if (!plan) throw new HttpError(400, 'Unknown package.');
-  const role = await getRole(adminId);
-  if (role !== 'normal') throw new HttpError(400, 'That Telegram ID is not a normal admin. Add it first with /addadmin <id> normal.');
+  const role = await ensurePartner(adminId);
+  if (role !== 'normal') throw new HttpError(400, 'That Telegram ID is the controller and does not need a package.');
   const { data: pay, error } = await db.from('eb_pk_payments').insert({
     admin_id: adminId, plan_code: plan.code, amount: Number(amount) || 0, method: 'manual',
     reference: `MANUAL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
@@ -312,7 +334,7 @@ async function createPost(adminId, { text, photo, when }, telegram) {
 
   const sub = await subAt(adminId, at);
   if (!sub) throw new HttpError(402, 'Your package does not cover that time. Choose a time inside your package, or buy or renew one with /packages.');
-  if ((await postsUsed(sub.id)) >= sub.max_posts) throw new HttpError(409, `You used all ${sub.max_posts} posts of this package.`);
+  if (!isUnl(sub.max_posts) && (await postsUsed(sub.id)) >= sub.max_posts) throw new HttpError(409, `You used all ${sub.max_posts} posts of this package.`);
 
   const review = (await getSettings()).review === 'on';
   const { data: b, error } = await db.from('eb_broadcasts').insert({
@@ -330,7 +352,7 @@ async function createPost(adminId, { text, photo, when }, telegram) {
       : Markup.inlineKeyboard([[Markup.button.callback('Cancel this post', `pk:cp:${b.id}`)]]);
     notifyControllers(telegram, head, kb).catch(() => {});
   }
-  return { ...b, review, left: sub.max_posts - (await postsUsed(sub.id)) };
+  return { ...b, review, left: isUnl(sub.max_posts) ? null : sub.max_posts - (await postsUsed(sub.id)) };
 }
 
 // Partners cancel their own; the controller can cancel any (adminId = null).
@@ -362,7 +384,7 @@ async function listPosts(adminId) {
 async function createPlatform(adminId, b, telegram) {
   const sub = await subAt(adminId, new Date());
   if (!sub) throw new HttpError(402, 'Adding a platform needs an active package. Send /packages to buy one.');
-  if ((await platformsUsed(adminId)) >= sub.max_platforms) {
+  if (!isUnl(sub.max_platforms) && (await platformsUsed(adminId)) >= sub.max_platforms) {
     throw new HttpError(409, `Your package allows ${plural(sub.max_platforms, 'platform')}. Remove one first, or buy a bigger package.`);
   }
   const row = { name: clip(b.name, 60), link: clip(b.link, 500) };
@@ -545,8 +567,8 @@ async function statusText(adminId) {
     'Your package',
     `Plan: ${await planName(c.plan_code)}`,
     `Active until: ${toEat(c.ends_at)} (Ethiopia time)`,
-    `Posts: ${st.posts_used} of ${c.max_posts} used`,
-    `Platforms: ${st.platforms_used} of ${c.max_platforms} used`,
+    `Posts: ${isUnl(c.max_posts) ? `${st.posts_used} sent (unlimited)` : `${st.posts_used} of ${c.max_posts} used`}`,
+    `Platforms: ${isUnl(c.max_platforms) ? `${st.platforms_used} added (unlimited)` : `${st.platforms_used} of ${c.max_platforms} used`}`,
   ];
   for (const q of st.queued) lines.push(`Queued: ${await planName(q.plan_code)} starts ${toEat(q.starts_at)} (Ethiopia time).`);
   return lines.join('\n');
@@ -558,7 +580,7 @@ function register(bot) {
     const plans = (await getPlans()).filter((p) => p.is_active);
     const lines = ['Partner packages', 'Post to every user of the bot and list your betting platform in the app.', ''];
     for (const p of plans) {
-      lines.push(`${p.name}: ${fmt(p.price)} ETB for ${p.days} days. Up to ${plural(p.max_posts, 'scheduled post')} and ${plural(p.max_platforms, 'platform')}.`);
+      lines.push(`${p.name}: ${fmt(p.price)} ETB for ${p.days} days. ${isUnl(p.max_posts) ? 'Unlimited' : 'Up to ' + p.max_posts} scheduled posts and ${isUnl(p.max_platforms) ? 'unlimited' : 'up to ' + p.max_platforms} platforms.`);
     }
     if (role === 'controller') {
       lines.push('', 'You are the controller, you do not need a package. Send /pkhelp for the controller commands.');
@@ -600,19 +622,19 @@ function register(bot) {
       if ((await getRole(ctx.from.id)) !== 'normal') return;
       const plan = await getPlan(ctx.match[1]);
       if (!plan || !plan.is_active) return ctx.reply('That package is not available.');
-      const methods = payMethods(await getSettings());
+      const methods = await payMethods();
       if (!methods.length) return ctx.reply('Payment accounts are not set up yet. Please contact the controller.');
       const rows = methods.map((m) => [Markup.button.callback(m.label, `pk:pay:${plan.code}:${m.id}`)]);
       await ctx.reply(`${plan.name} package: ${fmt(plan.price)} ETB for ${plan.days} days.\nHow will you pay?`, Markup.inlineKeyboard(rows));
     } catch (err) { console.error('[packages]', err); }
   });
 
-  bot.action(/^pk:pay:([a-z0-9_-]+):(telebirr|cbe)$/, async (ctx) => {
+  bot.action(/^pk:pay:([a-z0-9_-]+):([a-z0-9]+)$/, async (ctx) => {
     try {
       await ctx.answerCbQuery();
       if ((await getRole(ctx.from.id)) !== 'normal') return;
       const plan = await getPlan(ctx.match[1]);
-      const m = payMethods(await getSettings()).find((x) => x.id === ctx.match[2]);
+      const m = (await payMethods()).find((x) => x.id === ctx.match[2]);
       if (!plan || !plan.is_active || !m) return ctx.reply('That option is not available.');
       await saveDraft(ctx.from.id, { step: 'ref', plan_code: plan.code, method: m.id });
       const lines = [`Send exactly ${fmt(plan.price)} ETB by ${m.label} to:`, '', m.account];
@@ -634,9 +656,9 @@ function register(bot) {
   bot.command('schedulepost', guard(NORMAL, async (ctx) => {
     const st = await statusOf(ctx.from.id);
     if (!st.current) throw new HttpError(402, 'You need an active package to schedule posts. Send /packages.');
-    if (st.posts_used >= st.current.max_posts) throw new HttpError(409, `You used all ${st.current.max_posts} posts of this package.`);
+    if (!isUnl(st.current.max_posts) && st.posts_used >= st.current.max_posts) throw new HttpError(409, `You used all ${st.current.max_posts} posts of this package.`);
     await saveDraft(ctx.from.id, { step: 'content' });
-    await ctx.reply(`Send the post now: plain text, or a photo with a caption.\nIt goes to every user of the bot. You have ${st.current.max_posts - st.posts_used} post${st.current.max_posts - st.posts_used === 1 ? '' : 's'} left.\nSend /cancel to stop.`);
+    await ctx.reply(`Send the post now: plain text, or a photo with a caption.\nIt goes to every user of the bot. ${isUnl(st.current.max_posts) ? 'Your package has unlimited posts.' : `You have ${st.current.max_posts - st.posts_used} post${st.current.max_posts - st.posts_used === 1 ? '' : 's'} left.`}\nSend /cancel to stop.`);
   }));
 
   bot.action(/^pk:when:(now|later)$/, async (ctx) => {
@@ -664,7 +686,7 @@ function register(bot) {
       const lines = b.review
         ? [`Post #${b.id} was sent to the controller for approval. Planned time: ${at} (Ethiopia time).`]
         : [`Post #${b.id} is scheduled for ${at} (Ethiopia time).`];
-      lines.push(`Posts left in this package: ${b.left}. Send /schedulepost for another.`);
+      lines.push(b.left == null ? 'Your package has unlimited posts. Send /schedulepost for another.' : `Posts left in this package: ${b.left}. Send /schedulepost for another.`);
       await ctx.telegram.sendMessage(ctx.from.id, lines.join('\n'));
     } catch (err) {
       if (err instanceof HttpError) {
@@ -859,7 +881,7 @@ function register(bot) {
     if (error) throw error;
     if (!data.length) return ctx.reply('No active packages.');
     const lines = [];
-    for (const s of data) lines.push(`${s.admin_id} - ${await planName(s.plan_code)} until ${toEat(s.ends_at)}, posts ${await postsUsed(s.id)}/${s.max_posts}`);
+    for (const s of data) lines.push(`${s.admin_id} - ${await planName(s.plan_code)} until ${toEat(s.ends_at)}, posts ${await postsUsed(s.id)}/${isUnl(s.max_posts) ? 'unlimited' : s.max_posts}`);
     await ctx.reply(lines.join('\n').slice(0, 4000));
   }));
 
@@ -962,7 +984,7 @@ function mountApi(app) {
       gate: S.gate === 'on',
       review: S.review === 'on',
       plans: plans.map((p) => ({ code: p.code, name: p.name, days: p.days, price: p.price, max_posts: p.max_posts, max_platforms: p.max_platforms })),
-      methods: payMethods(S),
+      methods: await payMethods(S),
       current: st.current ? { ...st.current, plan_name: nameOf(st.current.plan_code) } : null,
       queued: st.queued.map((q) => ({ ...q, plan_name: nameOf(q.plan_code) })),
       posts_used: st.posts_used,
@@ -1071,7 +1093,7 @@ function mountApi(app) {
       if (!Number.isFinite(n) || n < 0 || n > max) throw new HttpError(400, `Check the value of ${k}.`);
       patch[col] = col === 'price' ? n : Math.round(n);
     };
-    whole('price', 'price', 1e7); whole('max_posts', 'max_posts', 1000); whole('max_platforms', 'max_platforms', 100);
+    whole('price', 'price', 1e7); whole('max_posts', 'max_posts', UNLIMITED); whole('max_platforms', 'max_platforms', UNLIMITED);
     if ('is_active' in b) patch.is_active = !!b.is_active;
     if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to change.');
     const { error } = await db.from('eb_pk_plans').update(patch).eq('code', plan.code);
@@ -1128,5 +1150,14 @@ module.exports = function attachPackages(app, client, { frontendUrl } = {}) {
   mountApi(app);
   setInterval(tick, 60000);
   setTimeout(tick, 15000);
-  return { wrap };
+  return {
+    wrap,
+    // used by premium.js (the Premium mini app page) so there is one set of rules for packages and payments
+    internals: {
+      UNLIMITED, isUnl, HttpError, getSettings, setSetting, getPlans, getPlan, plansCacheReset: () => { plansCache.at = 0; },
+      payMethods, getRole, controllerIds, activeBotRow, botFor, statusOf, subAt, postsUsed, platformsUsed,
+      submitPayment, approvePayment, rejectPayment, grantManual, revokeAdmin, createPost, cancelPost, listPosts,
+      createPlatform, listPlatforms, removePlatform, notifyControllers, ensurePartner, toEat, parseEat, fmt, DAY_MS,
+    },
+  };
 };
