@@ -382,6 +382,7 @@
 
 </div>
 </main>
+<script src="join-gate.js"></script>
 <script>
 (() => {
 'use strict';
@@ -406,6 +407,7 @@ async function api(path, method = 'GET', body) {
   catch (e) { throw new Error(e && e.name === 'AbortError' ? 'The server is taking too long to answer. Please try again.' : 'Could not reach the server. Check your internet connection.'); }
   finally { clearTimeout(timer); }
   const data = await res.json().catch(() => ({}));
+  if (res.status === 403 && data && data.code === 'JOIN_REQUIRED' && window.JoinGate) JoinGate.show(data.channels || [], data.missing || []);
   if (!res.ok) { const err = new Error(data.error || 'Something went wrong.'); err.status = res.status; err.data = data; throw err; }
   return data;
 }

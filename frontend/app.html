@@ -44,7 +44,8 @@
     </div>
   </div>
 
-  <script>
+  <script src="join-gate.js"></script>
+<script>
     // Set this to your backend URL (same as index.html / admin.html)
     const API_URL = 'https://gmae-production-13bb.up.railway.app';
 
@@ -65,7 +66,8 @@
         body: body ? JSON.stringify(body) : undefined,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+      if (res.status === 403 && data && data.code === 'JOIN_REQUIRED' && window.JoinGate) JoinGate.show(data.channels || [], data.missing || []);
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
       return data;
     }
 

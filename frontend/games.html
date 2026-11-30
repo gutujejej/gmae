@@ -648,6 +648,7 @@ textarea{resize:none}
   </div>
 </div>
 
+<script src="join-gate.js"></script>
 <script>
 const API_URL = 'https://gmae-production-13bb.up.railway.app'; // same backend as the other pages
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -672,30 +673,13 @@ async function api(path, method = 'GET', body) {
     throw new Error(e && e.name === 'AbortError' ? 'The server is taking too long to answer. Please try again.' : 'Could not reach the server. Check your internet connection.');
   } finally { clearTimeout(timer); }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 403 && data.code === 'JOIN_REQUIRED') { showJoinGate(data.channels || []); throw new Error(data.error || 'Please join our channels first.'); }
+  if (res.status === 403 && data.code === 'JOIN_REQUIRED') { showJoinGate(data.channels || [], data.missing || []); throw new Error(data.error || 'Please join our channels first.'); }
   if (!res.ok) throw new Error(data.error || 'Something went wrong.');
   return data;
 }
 
 /* The admin can require some channels to be joined before the games open. The server enforces it; this is the screen people see. */
-function showJoinGate(channels) {
-  if (document.getElementById('joinGate')) return;
-  const d = document.createElement('div'); d.id = 'joinGate';
-  d.innerHTML = `<div class="jgbox"><h2>Join to play · ለመጫወት ይቀላቀሉ</h2>
-    <p>Join our channels, then tap the button below to open the games.<br>ቻናሎቻችንን ይቀላቀሉ፣ ከዚያ ከታች ያለውን ቁልፍ ይጫኑ።</p>
-    ${channels.map((c) => `<a class="jgbtn" href="${esc(c.url)}" data-tgl="1">${esc(c.label)}</a>`).join('')}
-    <button class="btn go" id="jgCheck" style="margin-top:14px">I joined · ተቀላቅያለሁ</button><div id="jgMsg" class="muted" style="margin-top:10px"></div></div>`;
-  document.body.appendChild(d);
-  d.onclick = (e) => { const a = e.target.closest('[data-tgl]'); if (!a) return; e.preventDefault(); if (tg.openTelegramLink) tg.openTelegramLink(a.href); else window.open(a.href, '_blank'); };
-  document.getElementById('jgCheck').onclick = async () => {
-    const m = document.getElementById('jgMsg'); m.textContent = '…';
-    try {
-      const r = await api(`/api/mini/${BOT}/gate`);
-      if (r.ok) location.reload();
-      else m.textContent = `You have not joined yet: ${(r.missing || []).join(', ')}`;
-    } catch (e) { m.textContent = e.message; }
-  };
-}
+function showJoinGate(channels, missing) { if (window.JoinGate) JoinGate.show(channels, missing); }   // the screen and the leave check live in join-gate.js
 function toast(text) {
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = text;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
