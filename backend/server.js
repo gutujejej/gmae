@@ -36,6 +36,7 @@ app.use(/^\/api\/store\/\d+\/admin/, express.json({ limit: '12mb' })); // admin 
 app.use('/api/store', express.json({ limit: '2mb' }));
 app.use('/api/admin/store', express.json({ limit: '12mb' }));
 app.use(/^\/api\/mini\/\d+\/gadmin\/(broadcast|logos|posts)/, express.json({ limit: '4mb' })); // broadcast photo, scheduled post photo + game logo uploads
+app.use('/api/admin/daily-coupon/logo', express.json({ limit: '4mb' })); // daily coupon: bot logo upload
 app.use('/api/bonuses/admin', express.json({ limit: '4mb' })); // Ethio Bonuses dashboard: platform logo uploads
 app.use('/api/premium', express.json({ limit: '8mb' })); // Premium page: a post image arrives as base64
 app.use(express.json());
@@ -595,6 +596,8 @@ require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + adm
 require('./game-admin')(app, db, { miniAuth, MINIAPP_BASE, presence }); // per-bot admins: stats, settings, coupons, broadcast
 require('./human-check')(app, db, { requireAdmin }); // Protection screen: human check, join check and the games join gate (tables bot_guard_settings, human_checks)
 require('./scheduled-posts')(app, db, { miniAuth, MINIAPP_BASE }); // scheduled / automatic posts (Admin > Posts)
+require('./invite-contest')(app, db, { requireAdmin, miniAuth, registry: { get: (id) => (app.get('botRegistry') ? app.get('botRegistry').get(id) : undefined) } }); // invitation contest: leaderboard, prizes, milestones (needs invite-contest.sql)
+require('./daily-coupon')(app, db, { requireAdmin, MINIAPP_BASE }); // daily coupon picture posted 04:00 PM, reminders until 10:00 PM (needs daily-coupon.sql)
 const kenoApi = require('./keno')(app, db, { miniAuth });      // Fast Keno
 const sportsApi = require('./sports')(app, db, { miniAuth });    // sports betting (needs game-admin loaded first)
 require('./partners')(app, db, { miniAuth, leagues: sportsApi.LEAGUES, paytable: kenoApi.PAYTABLE, port: PORT }); // partner API (sports, Aviator, Keno)
