@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Invite contest admin</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0B1020; --panel:#121A2E; --panel2:#18223A; --line:#26334F;
+  --ink:#EEF2F8; --muted:#9AA8C0; --faint:#6B7A97;
+  --gold:#FBBF24; --gold-ink:#241800; --green:#34D399; --red:#FB7185; --focus:#FBBF24;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;padding:0 0 calc(40px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.wrap{width:min(760px,100%);margin:0 auto;padding:0 14px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) 0 12px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:18px;font-weight:800}
+h2{font-size:16px;font-weight:800;margin-bottom:4px}
+.sub{color:var(--muted);font-size:13px}
+a{color:var(--gold)}
+main{padding-top:14px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:12px 0 5px}
+input,select{width:100%;min-height:42px;padding:0 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:12px;font-weight:700;background:var(--panel2);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:var(--gold-ink);border:0}
+.btn.danger{color:var(--red);border-color:rgba(251,113,133,.5);background:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn.block{display:flex;width:100%}
+.btn[disabled]{opacity:.5}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.badge{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.badge.live{color:var(--green);background:rgba(52,211,153,.12)}
+.badge.ended{color:var(--gold);background:rgba(251,191,36,.12)}
+.badge.paid{color:var(--green)}
+.row{display:grid;grid-template-columns:1fr 1fr 1.3fr auto;gap:8px;align-items:end;margin-top:8px}
+.row.ms{grid-template-columns:1fr 1.2fr 1.3fr auto}
+.row label{margin-top:0}
+.msg{padding:10px 12px;border-radius:12px;margin-bottom:2px}
+.msg.err{background:rgba(251,113,133,.14);color:#FFC2CB}
+.msg.ok{background:rgba(52,211,153,.14);color:#A7F3D0}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+th{color:var(--muted);text-align:left;font-weight:700;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:8px 4px;border-bottom:1px solid rgba(38,51,79,.6)}
+td.n,th.n{text-align:right}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.tg{width:48px;height:28px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);position:relative;flex:0 0 auto}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.tg.on{background:#0B7A55}.tg.on::after{transform:translateX(20px)}
+.pool{font-weight:800;color:var(--gold)}
+.hint{font-size:12.5px;color:var(--faint);margin-top:6px}
+@media (max-width:520px){.row,.row.ms{grid-template-columns:1fr 1fr}.row .btn,.row.ms .btn{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Invite contest</h1><a href="/admin">Back to Bot Manager</a></div></header>
+<div class="wrap">
+  <main>
+    <div id="flash"></div>
+    <div class="card" id="pick">
+      <h2>Bot</h2>
+      <div class="sub">One contest runs at a time per bot. Players open it from the page <b>/leaderboard?b=BOT_ID</b>.</div>
+      <label for="bot">Choose a bot</label>
+      <select id="bot"></select>
+      <div class="hint" id="pageLink"></div>
+    </div>
+    <div id="list"></div>
+    <div id="form"></div>
+    <div id="top"></div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API_URL = 'https://gmae-production-13bb.up.railway.app';
+  var token = localStorage.getItem('admin_token');
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var etb = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+  var eat = function (iso) { return new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().replace('T', ' ').slice(0, 16); };
+  var toInput = function (iso) { return new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().slice(0, 16); };
+  var fromInput = function (v) { return new Date(v + ':00+03:00').toISOString(); };
+
+  var botId = null, contests = [], draft = null;
+
+  function api(path, method, body) {
+    return fetch(API_URL + path, {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401) { localStorage.removeItem('admin_token'); throw new Error('Your admin session ended. Log in again on the Bot Manager page.'); }
+        if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+        return j;
+      });
+    });
+  }
+  function flash(t, ok) {
+    $('flash').innerHTML = '<div class="msg ' + (ok ? 'ok' : 'err') + '" role="status">' + esc(t) + '</div>';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    clearTimeout(flash.t); flash.t = setTimeout(function () { $('flash').innerHTML = ''; }, 6000);
+  }
+  var fail = function (e) { flash(e.message || 'Something went wrong.', false); };
+
+  /* ---------------- contest list ---------------- */
+  function loadContests() {
+    $('list').innerHTML = ''; $('form').innerHTML = ''; $('top').innerHTML = '';
+    $('pageLink').textContent = 'Players open: /leaderboard?b=' + botId;
+    return api('/api/admin/contest?bot_id=' + botId).then(function (r) { contests = r; drawList(); }).catch(fail);
+  }
+  function drawList() {
+    var h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Contests</h2><button class="btn gold sm" id="new" type="button">New contest</button></div>';
+    if (!contests.length) h += '<div class="sub" style="margin-top:8px">No contest yet. Create the first one.</div>';
+    contests.forEach(function (c) {
+      var st = c.paid_at ? '<span class="badge paid">Prizes paid</span>' : '<span class="badge ' + c.status + '">' + c.status + '</span>';
+      h += '<div style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(c.title) + '</b>' + st + '</div>' +
+        '<div class="sub">' + esc(eat(c.starts_at)) + ' to ' + esc(eat(c.ends_at)) + ' (Ethiopia time)' + (c.is_active ? '' : ' - turned off') + '</div>' +
+        '<div class="sub">Prize pool <span class="pool">' + etb(c.pool) + ' ETB</span> - ' + c.milestones.length + ' milestones</div>' +
+        '<div class="acts"><button class="btn sm" data-edit="' + c.id + '" type="button">' + (c.paid_at ? 'View' : 'Edit') + '</button>' +
+        '<button class="btn sm" data-top="' + c.id + '" type="button">Top 30</button>' +
+        (c.status === 'ended' && !c.paid_at ? '<button class="btn gold sm" data-pay="' + c.id + '" type="button">Pay prizes</button>' : '') +
+        '<button class="btn danger sm" data-del="' + c.id + '" type="button">Delete</button></div></div>';
+    });
+    $('list').innerHTML = h + '</div>';
+    $('new').onclick = function () { openForm(null); };
+    [].forEach.call($('list').querySelectorAll('[data-edit]'), function (b) { b.onclick = function () { openForm(find(b.dataset.edit)); }; });
+    [].forEach.call($('list').querySelectorAll('[data-top]'), function (b) { b.onclick = function () { showTop(find(b.dataset.top)); }; });
+    [].forEach.call($('list').querySelectorAll('[data-pay]'), function (b) { b.onclick = function () { payPrizes(find(b.dataset.pay)); }; });
+    [].forEach.call($('list').querySelectorAll('[data-del]'), function (b) {
+      b.onclick = function () {
+        if (!confirm('Delete this contest? This cannot be undone.')) return;
+        api('/api/admin/contest/delete', 'POST', { id: Number(b.dataset.del) }).then(function () { flash('Deleted.', true); loadContests(); }).catch(fail);
+      };
+    });
+  }
+  function find(id) { return contests.filter(function (c) { return String(c.id) === String(id); })[0]; }
+
+  /* ---------------- form ---------------- */
+  var EXAMPLE = {
+    prizes: [{ rank_from: 1, rank_to: 1, amount: 5000 }, { rank_from: 2, rank_to: 2, amount: 3000 }, { rank_from: 3, rank_to: 3, amount: 2000 }, { rank_from: 4, rank_to: 5, amount: 1000 }, { rank_from: 6, rank_to: 10, amount: 500 }],
+    milestones: [{ target: 5, reward: 25, label: 'Starter' }, { target: 10, reward: 70, label: '' }, { target: 25, reward: 200, label: '' }, { target: 50, reward: 500, label: 'Elite' }, { target: 100, reward: 1200, label: 'Legend' }]
+  };
+  function openForm(c) {
+    var locked = !!(c && c.paid_at);
+    var start = c ? toInput(c.starts_at) : toInput(new Date(Date.now() + 3600e3).toISOString());
+    var end = c ? toInput(c.ends_at) : toInput(new Date(Date.now() + 7 * 864e5).toISOString());
+    draft = { id: c ? c.id : null, active: c ? c.is_active : true,
+      prizes: c ? c.prizes.map(function (p) { return { rank_from: p.rank_from, rank_to: p.rank_to, amount: p.amount }; }) : [],
+      milestones: c ? c.milestones.map(function (m) { return { target: m.target, reward: m.reward, label: m.label }; }) : [] };
+    $('form').innerHTML = '<div class="card"><h2>' + (c ? (locked ? 'Contest (prizes paid, read only)' : 'Edit contest') : 'New contest') + '</h2>' +
+      '<label for="f-title">Title</label><input id="f-title" maxlength="60" value="' + esc(c ? c.title : 'Invite and win') + '">' +
+      '<div class="grid2"><div><label for="f-start">Starts (Ethiopia time)</label><input id="f-start" type="datetime-local" value="' + start + '"></div>' +
+      '<div><label for="f-end">Ends (Ethiopia time)</label><input id="f-end" type="datetime-local" value="' + end + '"></div></div>' +
+      '<label for="f-min">Minimum valid invites to win a rank prize</label><input id="f-min" inputmode="numeric" value="' + (c ? c.min_invites_for_prize : 1) + '">' +
+      '<div class="sw"><div><b>Show to players</b><div class="hint" style="margin:0">Turn off to hide the contest without deleting it.</div></div><button type="button" class="tg ' + (draft.active ? 'on' : '') + '" id="f-act" role="switch" aria-checked="' + draft.active + '" aria-label="Show to players"></button></div>' +
+      '<h2 style="margin-top:18px">Rank prizes (ETB)</h2><div class="hint" style="margin:0 0 4px">First place is the person with the most valid invites. Use one row for several places, for example 4 to 5.</div><div id="prizes"></div>' +
+      '<div class="acts"><button class="btn sm" id="addP" type="button">Add prize row</button></div><div class="hint">Total prize pool: <span class="pool" id="pool">0 ETB</span></div>' +
+      '<h2 style="margin-top:18px">Milestones (ETB)</h2><div class="hint" style="margin:0 0 4px">Every player who reaches the number can claim the reward, not only the winners.</div><div id="mss"></div>' +
+      '<div class="acts"><button class="btn sm" id="addM" type="button">Add milestone</button><button class="btn sm" id="ex" type="button">Fill with an example</button></div>' +
+      '<div class="acts"><button class="btn gold" id="save" type="button"' + (locked ? ' disabled' : '') + '>Save contest</button><button class="btn" id="cancel" type="button">Close</button></div></div>';
+    drawRows();
+    $('f-act').onclick = function () { draft.active = !draft.active; $('f-act').classList.toggle('on', draft.active); $('f-act').setAttribute('aria-checked', String(draft.active)); };
+    $('addP').onclick = function () { readRows(); var last = draft.prizes[draft.prizes.length - 1]; var n = last ? last.rank_to + 1 : 1; draft.prizes.push({ rank_from: n, rank_to: n, amount: '' }); drawRows(); };
+    $('addM').onclick = function () { readRows(); var last = draft.milestones[draft.milestones.length - 1]; draft.milestones.push({ target: last ? Number(last.target) + 5 : 5, reward: '', label: '' }); drawRows(); };
+    $('ex').onclick = function () { draft.prizes = JSON.parse(JSON.stringify(EXAMPLE.prizes)); draft.milestones = JSON.parse(JSON.stringify(EXAMPLE.milestones)); drawRows(); };
+    $('cancel').onclick = function () { $('form').innerHTML = ''; };
+    $('save').onclick = save;
+    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function drawRows() {
+    $('prizes').innerHTML = draft.prizes.map(function (p, i) {
+      return '<div class="row"><div><label>From place</label><input data-p="' + i + '" data-k="rank_from" inputmode="numeric" value="' + esc(p.rank_from) + '"></div>' +
+        '<div><label>To place</label><input data-p="' + i + '" data-k="rank_to" inputmode="numeric" value="' + esc(p.rank_to) + '"></div>' +
+        '<div><label>ETB each</label><input data-p="' + i + '" data-k="amount" inputmode="decimal" value="' + esc(p.amount) + '"></div>' +
+        '<button class="btn danger sm" data-rp="' + i + '" type="button" aria-label="Remove prize row">Remove</button></div>';
+    }).join('') || '<div class="hint">No rank prizes. Players can still win milestone rewards.</div>';
+    $('mss').innerHTML = draft.milestones.map(function (m, i) {
+      return '<div class="row ms"><div><label>Valid invites</label><input data-m="' + i + '" data-k="target" inputmode="numeric" value="' + esc(m.target) + '"></div>' +
+        '<div><label>Reward ETB</label><input data-m="' + i + '" data-k="reward" inputmode="decimal" value="' + esc(m.reward) + '"></div>' +
+        '<div><label>Name (optional)</label><input data-m="' + i + '" data-k="label" maxlength="40" value="' + esc(m.label || '') + '"></div>' +
+        '<button class="btn danger sm" data-rm="' + i + '" type="button" aria-label="Remove milestone">Remove</button></div>';
+    }).join('') || '<div class="hint">No milestones.</div>';
+    [].forEach.call($('form').querySelectorAll('[data-rp]'), function (b) { b.onclick = function () { readRows(); draft.prizes.splice(Number(b.dataset.rp), 1); drawRows(); }; });
+    [].forEach.call($('form').querySelectorAll('[data-rm]'), function (b) { b.onclick = function () { readRows(); draft.milestones.splice(Number(b.dataset.rm), 1); drawRows(); }; });
+    [].forEach.call($('form').querySelectorAll('input[data-k]'), function (el) { el.oninput = function () { readRows(); pool(); }; });
+    pool();
+  }
+  function readRows() {
+    [].forEach.call($('form').querySelectorAll('input[data-p]'), function (el) { draft.prizes[Number(el.dataset.p)][el.dataset.k] = el.value; });
+    [].forEach.call($('form').querySelectorAll('input[data-m]'), function (el) { draft.milestones[Number(el.dataset.m)][el.dataset.k] = el.value; });
+  }
+  function pool() {
+    var t = draft.prizes.reduce(function (n, p) { var a = Number(p.amount) || 0, f = Number(p.rank_from) || 0, to = Number(p.rank_to) || 0; return n + (to >= f && f > 0 ? a * (to - f + 1) : 0); }, 0);
+    $('pool').textContent = etb(t) + ' ETB';
+  }
+  function save() {
+    readRows();
+    if (!$('f-start').value || !$('f-end').value) { flash('Choose the start and end time.', false); return; }
+    var body = {
+      bot_id: botId, id: draft.id, title: $('f-title').value, starts_at: fromInput($('f-start').value), ends_at: fromInput($('f-end').value),
+      min_invites_for_prize: Number($('f-min').value) || 1, is_active: draft.active,
+      prizes: draft.prizes.map(function (p) { return { rank_from: Number(p.rank_from), rank_to: Number(p.rank_to), amount: Number(p.amount) }; }),
+      milestones: draft.milestones.map(function (m) { return { target: Number(m.target), reward: Number(m.reward), label: m.label }; })
+    };
+    var b = $('save'); b.disabled = true;
+    api('/api/admin/contest', 'PUT', body).then(function () { flash('Saved.', true); loadContests(); })
+      .catch(function (e) { b.disabled = false; fail(e); });
+  }
+
+  /* ---------------- top 30 and payout ---------------- */
+  function showTop(c) {
+    api('/api/admin/contest/top?id=' + c.id).then(function (rows) {
+      var h = '<div class="card"><h2>Top 30: ' + esc(c.title) + '</h2><div class="sub">Check this before paying. "Waiting" are friends who joined but have not claimed their bonus yet, so they do not count.</div>';
+      if (!rows.length) h += '<div class="sub" style="margin-top:8px">No valid invites yet.</div>';
+      else {
+        h += '<table><tr><th>#</th><th>Person</th><th class="n">Valid</th><th class="n">Waiting</th><th class="n">Prize</th></tr>';
+        rows.forEach(function (r) {
+          h += '<tr><td>' + r.rank + '</td><td>' + esc(r.first_name || '') + (r.username ? ' @' + esc(r.username) : '') + '<div class="hint" style="margin:0">ID ' + r.telegram_id + '</div></td>' +
+            '<td class="n"><b>' + r.valid + '</b></td><td class="n">' + Math.max(0, r.invited - r.valid) + '</td><td class="n">' + (r.prize ? etb(r.prize) : '-') + '</td></tr>';
+        });
+        h += '</table>';
+      }
+      $('top').innerHTML = h + '</div>';
+      $('top').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).catch(fail);
+  }
+  function payPrizes(c) {
+    if (!confirm('Pay the rank prizes of "' + c.title + '" now (' + etb(c.pool) + ' ETB if every prize place is filled)? Each winner gets the amount in their bonus balance. This can only be done once.')) return;
+    api('/api/admin/contest/pay-prizes', 'POST', { id: c.id }).then(function (r) {
+      flash('Paid ' + r.paid + ' winner' + (r.paid === 1 ? '' : 's') + ', ' + etb(r.total) + ' ETB in total. They were notified in the bot.', true);
+      loadContests();
+    }).catch(fail);
+  }
+
+  /* ---------------- start ---------------- */
+  if (!token) {
+    $('pick').innerHTML = '<h2>Please log in first</h2><div class="sub">Open the <a href="/admin">Bot Manager</a>, log in, then come back to this page.</div>';
+    return;
+  }
+  api('/api/admin/bots').then(function (bots) {
+    if (!bots.length) { $('pick').innerHTML = '<h2>No bots yet</h2>'; return; }
+    $('bot').innerHTML = bots.map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + (b.bot_username ? ' (@' + esc(b.bot_username) + ')' : '') + '</option>'; }).join('');
+    botId = Number($('bot').value);
+    $('bot').onchange = function () { botId = Number($('bot').value); loadContests(); };
+    loadContests();
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>

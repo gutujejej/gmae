@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Daily coupon admin</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0B1020; --panel:#121A2E; --panel2:#18223A; --line:#26334F;
+  --ink:#EEF2F8; --muted:#9AA8C0; --faint:#6B7A97;
+  --gold:#FBBF24; --gold-ink:#241800; --green:#34D399; --red:#FB7185; --focus:#FBBF24;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;padding:0 0 calc(40px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.wrap{width:min(760px,100%);margin:0 auto;padding:0 14px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) 0 12px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:18px;font-weight:800}
+h2{font-size:16px;font-weight:800;margin-bottom:4px}
+.sub{color:var(--muted);font-size:13px}
+a{color:var(--gold)}
+main{padding-top:14px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:12px 0 5px}
+input,select{width:100%;min-height:42px;padding:0 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:12px;font-weight:700;background:var(--panel2);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:var(--gold-ink);border:0}
+.btn.danger{color:var(--red);border-color:rgba(251,113,133,.5);background:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn.block{display:flex;width:100%}
+.btn[disabled]{opacity:.5}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.badge{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.badge.live{color:var(--green);background:rgba(52,211,153,.12)}
+.badge.ended{color:var(--gold);background:rgba(251,191,36,.12)}
+.badge.paid{color:var(--green)}
+.row{display:grid;grid-template-columns:1fr 1fr 1.3fr auto;gap:8px;align-items:end;margin-top:8px}
+.row.ms{grid-template-columns:1fr 1.2fr 1.3fr auto}
+.row label{margin-top:0}
+.msg{padding:10px 12px;border-radius:12px;margin-bottom:2px}
+.msg.err{background:rgba(251,113,133,.14);color:#FFC2CB}
+.msg.ok{background:rgba(52,211,153,.14);color:#A7F3D0}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+th{color:var(--muted);text-align:left;font-weight:700;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:8px 4px;border-bottom:1px solid rgba(38,51,79,.6)}
+td.n,th.n{text-align:right}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.tg{width:48px;height:28px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);position:relative;flex:0 0 auto}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.tg.on{background:#0B7A55}.tg.on::after{transform:translateX(20px)}
+.pool{font-weight:800;color:var(--gold)}
+.hint{font-size:12.5px;color:var(--faint);margin-top:6px}
+@media (max-width:520px){.row,.row.ms{grid-template-columns:1fr 1fr}.row .btn,.row.ms .btn{grid-column:1/-1}}
+</style>
+<style>.msg{padding:10px 12px;border-radius:12px;font-weight:700}.msg.ok{background:rgba(52,211,153,.14);color:var(--green)}.msg.err{background:rgba(251,113,133,.14);color:var(--red)}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Daily coupon</h1><a href="/admin">Back to Bot Manager</a></div></header>
+<div class="wrap"><main>
+<div id="flash"></div>
+<div class="card" id="pick"><h2>Choose a bot</h2><select id="bot"></select></div>
+<div class="card" id="form" hidden>
+  <h2>Settings</h2>
+  <div class="sub">Every day the bot makes a new coupon code and posts a new picture with your logo and the code. Later posts go only to people who have not claimed it. Times are Ethiopia time.</div>
+  <label for="enabled">Daily coupon</label>
+  <select id="enabled"><option value="1">On</option><option value="0">Off</option></select>
+  <div class="grid2">
+    <div><label for="first">First post (hour, 0-23)</label><input id="first" type="number" min="0" max="23" inputmode="numeric"></div>
+    <div><label for="last">Last repost (hour, 0-23)</label><input id="last" type="number" min="0" max="23" inputmode="numeric"></div>
+    <div><label for="rep">Repost every (hours)</label><input id="rep" type="number" min="1" max="12" inputmode="numeric"></div>
+    <div><label for="exp">Coupon stops working at (hour)</label><input id="exp" type="number" min="1" max="24" inputmode="numeric"></div>
+    <div><label for="amount">Amount (ETB)</label><input id="amount" type="number" min="1" inputmode="decimal"></div>
+    <div><label for="max">Max people per day</label><input id="max" type="number" min="1" inputmode="numeric"></div>
+    <div><label for="dep">Minimum lifetime deposit (ETB)</label><input id="dep" type="number" min="0" inputmode="decimal"></div>
+    <div><label for="wallet">Credit goes to</label><select id="wallet"><option value="bingo">Games wallet</option><option value="aviator">Aviator bonus</option></select></div>
+  </div>
+  <label for="brand">Brand text (used when there is no logo, max 10 letters)</label>
+  <input id="brand" maxlength="10">
+  <div class="acts"><button class="btn gold" id="save" type="button">Save</button></div>
+  <div class="sub" id="slots" style="margin-top:10px"></div>
+</div>
+<div class="card" id="logoCard" hidden>
+  <h2>Logo</h2>
+  <div class="sub" id="logoState"></div>
+  <label for="logo">PNG file (under 1.5 MB, transparent background looks best)</label>
+  <input id="logo" type="file" accept="image/png">
+  <div class="acts"><button class="btn danger sm" id="rmLogo" type="button">Remove logo</button></div>
+</div>
+<div class="card" id="testCard" hidden>
+  <h2>Test</h2>
+  <label for="tg">Your Telegram ID (send /start to the bot first)</label>
+  <input id="tg" inputmode="numeric">
+  <div class="acts"><button class="btn" id="preview" type="button">Send me a sample picture</button><button class="btn gold" id="runNow" type="button">Start today's coupon now</button></div>
+  <div class="sub" style="margin-top:8px">"Start today's coupon now" posts to every user of the bot right away, then the normal reminders follow. It only works if today's coupon was not created yet.</div>
+</div>
+<div class="card" id="runsCard" hidden><h2>Last days</h2><div id="runs"></div></div>
+</main></div>
+<script>
+(function () {
+  'use strict';
+  var API_URL = 'https://gmae-production-13bb.up.railway.app';
+  var token = localStorage.getItem('admin_token');
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var botId = null;
+  function api(path, method, body) {
+    return fetch(API_URL + path, { method: method || 'GET', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401) { localStorage.removeItem('admin_token'); throw new Error('Your admin session ended. Log in again on the Bot Manager page.'); }
+        if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+        return j; }); });
+  }
+  function flash(t, ok) { $('flash').innerHTML = '<div class="msg ' + (ok ? 'ok' : 'err') + '" role="status">' + esc(t) + '</div>'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  var fail = function (e) { flash(e.message || 'Something went wrong.', false); };
+
+  function load() {
+    api('/api/admin/daily-coupon?bot_id=' + botId).then(function (r) {
+      var s = r.settings;
+      ['form', 'logoCard', 'testCard', 'runsCard'].forEach(function (id) { $(id).hidden = false; });
+      $('enabled').value = s.enabled ? '1' : '0'; $('first').value = s.first_hour; $('last').value = s.last_hour; $('rep').value = s.repeat_hours; $('exp').value = s.expire_hour;
+      $('amount').value = s.amount; $('max').value = s.max_uses; $('dep').value = s.min_lifetime_deposit; $('wallet').value = s.wallet; $('brand').value = s.brand;
+      $('slots').textContent = 'Posts today: ' + r.slots.join(', ');
+      $('logoState').textContent = s.has_logo ? 'A logo is set. It appears on every picture.' : 'No logo yet. The picture shows the brand text instead.';
+      $('runs').innerHTML = r.runs.length ? '<table><tr><th>Day</th><th>Code</th><th>Posts</th><th>Last send</th></tr>' + r.runs.map(function (x) {
+        var l = x.last_result || {};
+        return '<tr><td>' + esc(x.run_date) + '</td><td>' + esc(x.code) + '</td><td>' + x.slots_done + '</td><td>' + (l.error ? esc(l.error) : (l.sent || 0) + ' sent, ' + (l.blocked || 0) + ' blocked, ' + (l.failed || 0) + ' failed') + '</td></tr>';
+      }).join('') + '</table>' : '<div class="sub">Nothing posted yet.</div>';
+    }).catch(fail);
+  }
+  $('save').onclick = function () {
+    api('/api/admin/daily-coupon', 'PUT', { bot_id: botId, enabled: $('enabled').value === '1', first_hour: $('first').value, last_hour: $('last').value, repeat_hours: $('rep').value, expire_hour: $('exp').value,
+      amount: $('amount').value, max_uses: $('max').value, min_lifetime_deposit: $('dep').value, wallet: $('wallet').value, brand: $('brand').value })
+      .then(function () { flash('Saved.', true); load(); }).catch(fail);
+  };
+  $('logo').onchange = function () {
+    var f = $('logo').files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () { api('/api/admin/daily-coupon/logo', 'POST', { bot_id: botId, image: rd.result }).then(function () { flash('Logo saved.', true); load(); }).catch(fail); };
+    rd.readAsDataURL(f);
+  };
+  $('rmLogo').onclick = function () { api('/api/admin/daily-coupon/logo', 'POST', { bot_id: botId, image: '' }).then(function () { flash('Logo removed.', true); load(); }).catch(fail); };
+  $('preview').onclick = function () { api('/api/admin/daily-coupon/preview', 'POST', { bot_id: botId, chat_id: $('tg').value }).then(function () { flash('Sample sent. Check Telegram.', true); }).catch(fail); };
+  $('runNow').onclick = function () {
+    if (!confirm('Post today\'s coupon to all users now?')) return;
+    api('/api/admin/daily-coupon/run-now', 'POST', { bot_id: botId }).then(function () { flash('Started. It is being sent to your users.', true); setTimeout(load, 4000); }).catch(fail);
+  };
+  if (!token) { $('pick').innerHTML = '<h2>Please log in first</h2><div class="sub">Open the <a href="/admin">Bot Manager</a>, log in, then come back to this page.</div>'; return; }
+  api('/api/admin/bots').then(function (bots) {
+    if (!bots.length) { $('pick').innerHTML = '<h2>No bots yet</h2>'; return; }
+    $('bot').innerHTML = bots.map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + (b.bot_username ? ' (@' + esc(b.bot_username) + ')' : '') + '</option>'; }).join('');
+    botId = Number($('bot').value);
+    $('bot').onchange = function () { botId = Number($('bot').value); load(); };
+    load();
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Invite and win</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#080C17; --panel:#0F172A; --panel2:#151E32; --line:#1E2A44;
+  --ink:#F1F5F9; --muted:#9AA8C0; --faint:#64748B;
+  --gold:#FBBF24; --gold2:#F59E0B; --gold-ink:#241800;
+  --indigo:#818CF8; --green:#34D399; --red:#FB7185;
+  --r:18px;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;min-height:100vh;
+  padding-bottom:calc(36px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:12px}
+.glow{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.glow i{position:absolute;border-radius:50%;filter:blur(110px)}
+.glow i:nth-child(1){width:520px;height:300px;top:-120px;left:50%;transform:translateX(-50%);background:rgba(245,158,11,.16)}
+.glow i:nth-child(2){width:360px;height:360px;top:35%;left:-140px;background:rgba(99,102,241,.12)}
+.glow i:nth-child(3){width:380px;height:340px;bottom:-60px;right:-100px;background:rgba(16,185,129,.1)}
+.wrap{width:min(520px,100%);margin:0 auto;padding:0 14px}
+header{position:sticky;top:0;z-index:10;background:rgba(8,12,23,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--gold-ink);display:grid;place-items:center;flex:0 0 auto;box-shadow:0 6px 18px rgba(245,158,11,.28)}
+.brand b{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);white-space:nowrap}
+.pill.live{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+.pill.gold{color:var(--gold);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.pill.live::before{animation:none}*{transition:none!important}}
+.ghost{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:600;font-size:13px}
+main{padding-top:14px;display:grid;gap:14px}
+.card{background:linear-gradient(180deg,rgba(21,30,50,.9),rgba(15,23,42,.85));border:1px solid var(--line);border-radius:var(--r);padding:16px}
+h1{font-size:25px;font-weight:900;letter-spacing:-.02em;line-height:1.15}
+h1 span{background:linear-gradient(90deg,#FDE68A,var(--gold),#FB923C);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--muted);margin-top:6px}
+.pool{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,rgba(245,158,11,.16),rgba(249,115,22,.1));border:1px solid rgba(251,191,36,.3)}
+.pool .ico{width:42px;height:42px;border-radius:12px;background:rgba(251,191,36,.18);color:var(--gold);display:grid;place-items:center;flex:0 0 auto}
+.pool small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#FCD34D}
+.pool b{font-size:28px;font-weight:900;line-height:1.1}
+.pool b em{font-style:normal;font-size:13px;font-weight:700;color:var(--gold);margin-left:4px}
+.count{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(8,12,23,.7);border:1px solid var(--line)}
+.count small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.clock{display:flex;gap:5px;align-items:center;font-weight:800;font-size:15px}
+.clock span{min-width:38px;text-align:center;padding:4px 6px;border-radius:9px;background:var(--panel2);border:1px solid var(--line)}
+.clock span:last-child{color:var(--gold)}
+.clock i{color:var(--faint);font-style:normal}
+.stand{display:grid;gap:12px;border-color:rgba(129,140,248,.35)}
+.me{display:flex;align-items:center;gap:14px}
+.rankbox{flex:0 0 auto;width:62px;height:62px;border-radius:18px;background:linear-gradient(135deg,#4F46E5,#6366F1);display:grid;place-items:center;text-align:center;box-shadow:0 8px 22px rgba(79,70,229,.35)}
+.rankbox small{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;opacity:.85;line-height:1}
+.rankbox b{font-size:22px;font-weight:900;line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:rgba(8,12,23,.6);border:1px solid var(--line);border-radius:14px;padding:9px 10px}
+.stat small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.stat b{font-size:19px;font-weight:800}
+.stat b.g{color:var(--green)}
+.hint{font-size:13px;color:var(--muted)}
+.hint strong{color:var(--ink)}
+.linkbox{display:flex;align-items:center;gap:8px;background:rgba(8,12,23,.8);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 12px}
+.linkbox input{flex:1;min-width:0;background:none;border:0;outline:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--ink);text-overflow:ellipsis}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:13px;font-weight:800;font-size:14px;background:var(--panel2);border:1px solid var(--line)}
+.btn.gold{background:linear-gradient(90deg,var(--gold),var(--gold2));color:var(--gold-ink);border:0;box-shadow:0 8px 22px rgba(245,158,11,.22)}
+.btn.block{display:flex;width:100%}
+.btn.sm{min-height:38px;padding:0 13px;font-size:13px}
+.btn[disabled]{opacity:.55}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar{height:9px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold),#FB923C);transition:width .4s}
+.ms{display:grid;gap:8px;margin-top:12px}
+.m{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:15px;background:rgba(8,12,23,.55);border:1px solid var(--line)}
+.m .n{flex:0 0 auto;width:44px;height:44px;border-radius:13px;background:var(--panel2);display:grid;place-items:center;font-weight:900;font-size:16px;color:var(--muted)}
+.m.reached .n{background:rgba(251,191,36,.16);color:var(--gold)}
+.m.claimed .n{background:rgba(52,211,153,.15);color:var(--green)}
+.m .t{flex:1;min-width:0}
+.m .t b{display:block;font-size:15px}
+.m .t span{font-size:12.5px;color:var(--muted)}
+.tag{font-size:12px;font-weight:700;color:var(--faint);white-space:nowrap}
+.tag.ok{color:var(--green)}
+.podium{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:8px;align-items:end;margin-top:12px}
+.pod{background:linear-gradient(180deg,rgba(21,30,50,.95),rgba(15,23,42,.9));border:1px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;min-width:0}
+.pod.r1{border-color:rgba(251,191,36,.55);background:linear-gradient(180deg,rgba(245,158,11,.18),rgba(15,23,42,.92));padding-top:18px;padding-bottom:16px}
+.pod.me{box-shadow:0 0 0 2px var(--indigo)}
+.pod .medal{width:34px;height:34px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;font-weight:900;font-size:14px;color:#1b1300}
+.r1 .medal{background:linear-gradient(135deg,#FDE68A,var(--gold2));width:40px;height:40px;font-size:16px}
+.r2 .medal{background:linear-gradient(135deg,#E2E8F0,#94A3B8)}
+.r3 .medal{background:linear-gradient(135deg,#FDBA74,#C2410C);color:#2a0d00}
+.pod .nm{font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.pod .iv{font-size:12px;color:var(--muted)}
+.pod .pz{margin-top:6px;font-weight:900;color:var(--green);font-size:13px}
+.pod.empty{opacity:.45}
+.tabs{display:flex;gap:4px;background:rgba(8,12,23,.8);border:1px solid var(--line);border-radius:14px;padding:4px;width:max-content;max-width:100%}
+.tabs button{min-height:36px;padding:0 14px;border-radius:10px;font-weight:700;font-size:13px;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--panel2);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.search{width:100%;margin-top:10px;min-height:42px;padding:0 14px;border-radius:13px;background:rgba(8,12,23,.8);border:1px solid var(--line);color:var(--ink)}
+.search::placeholder{color:var(--faint)}
+.rows{margin-top:6px}
+.lr{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(30,42,68,.8)}
+.lr:last-child{border-bottom:0}
+.lr.me{background:rgba(99,102,241,.12);border-radius:12px;padding-left:10px;padding-right:10px;margin:2px -6px;border-bottom:0}
+.lr .no{flex:0 0 34px;font-weight:900;color:var(--muted);text-align:center}
+.lr .no.top{color:var(--gold)}
+.lr .who{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr .who em{font-style:normal;font-size:10px;font-weight:800;background:var(--indigo);color:#0b0d33;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.lr .iv{font-weight:800}
+.lr .iv small{display:block;font-size:10.5px;color:var(--faint);font-weight:600;text-align:right}
+.lr .pz{flex:0 0 74px;text-align:right;font-weight:800;color:var(--green);font-size:13px}
+.lr .pz.none{color:var(--faint);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:22px 8px}
+.note{font-size:12.5px;color:var(--muted);margin-top:10px}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(3,6,14,.78);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.tier{display:flex;justify-content:space-between;gap:10px;padding:10px 12px}
+.tier+.tier{border-top:1px solid var(--line)}
+.tiers{border:1px solid var(--line);border-radius:14px;background:rgba(8,12,23,.6);margin:10px 0 14px}
+ul.rules{padding-left:18px;color:var(--muted);display:grid;gap:7px;margin:8px 0 16px}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;max-width:min(92vw,420px);padding:12px 16px;border-radius:14px;font-weight:700;font-size:14px;background:#0B1220;border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#toast.ok{border-color:rgba(52,211,153,.5)} #toast.err{border-color:rgba(251,113,133,.6)}
+.skel{height:120px;border-radius:var(--r);background:linear-gradient(90deg,var(--panel),var(--panel2),var(--panel));background-size:200% 100%;animation:sh 1.3s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+#blocked{padding:60px 20px;text-align:center;color:var(--muted)}
+svg{flex:0 0 auto}
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header><div class="wrap">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div>
+    <b id="brand">Invite and win</b>
+  </div>
+  <button class="ghost" id="rulesBtn" type="button" hidden>Prizes and rules</button>
+</div></header>
+
+<div id="blocked" class="wrap" hidden></div>
+
+<main class="wrap" id="app">
+  <div class="skel"></div><div class="skel"></div>
+</main>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="Prizes and rules"><div id="sheetBody"></div></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var API_URL = 'https://gmae-production-13bb.up.railway.app';
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var BOT = new URLSearchParams(location.search).get('b');
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var etb = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+  var eat = function (iso) { return new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().replace('T', ' ').slice(0, 16); };
+
+  var S = null, range = 'all', query = '', skew = 0, timer = null, busy = false;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+  function api(path, method, body) {
+    return fetch(API_URL + path, {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'tma ' + (tg ? tg.initData : '') },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
+        return j;
+      });
+    });
+  }
+  var toastTimer;
+  function toast(text, kind) {
+    var t = $('toast'); t.textContent = text; t.className = kind || ''; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3800);
+  }
+  function openLink(url) { if (tg && /^https:\/\/t\.me\//i.test(url)) tg.openTelegramLink(url); else if (tg) tg.openLink(url); else window.open(url, '_blank'); }
+  function copy(text, done) {
+    function fb() { var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(t); done(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fb); else fb();
+  }
+
+  /* ---------- pieces ---------- */
+  var IC = {
+    sack: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1.5 3h-3L9 3Z"/><path d="M8.5 6C5 9 3 12 3 15.5 3 19 6.5 21 12 21s9-2 9-5.5C21 12 19 9 15.5 6"/><path d="M12 11v6M14 12.5c-.5-.7-1.3-1-2-1-1.1 0-2 .6-2 1.5s.9 1.3 2 1.5 2 .6 2 1.5-.9 1.5-2 1.5c-.8 0-1.6-.3-2-1"/></svg>',
+    copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+    send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>',
+    check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>'
+  };
+
+  function countdownHtml(c) {
+    var label = c.status === 'upcoming' ? 'Starts in' : c.status === 'live' ? 'Ends in' : 'Contest';
+    if (c.status === 'ended') return '<div class="count"><small>' + label + '</small><span class="pill gold">Ended</span></div>';
+    return '<div class="count"><small>' + label + '</small><div class="clock" id="clock"><span id="cd-d">0d</span><i>:</i><span id="cd-h">0h</span><i>:</i><span id="cd-m">0m</span><i>:</i><span id="cd-s">0s</span></div></div>';
+  }
+  function tick() {
+    if (!S || !$('clock')) return;
+    var c = S.contest;
+    var target = new Date(c.status === 'upcoming' ? c.starts_at : c.ends_at).getTime();
+    var left = target - (Date.now() + skew);
+    if (left <= 0) { clearInterval(timer); timer = null; load(true); return; }
+    var s = Math.floor(left / 1000);
+    $('cd-d').textContent = Math.floor(s / 86400) + 'd';
+    $('cd-h').textContent = String(Math.floor(s % 86400 / 3600)).padStart(2, '0') + 'h';
+    $('cd-m').textContent = String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm';
+    $('cd-s').textContent = String(s % 60).padStart(2, '0') + 's';
+  }
+
+  function hintHtml(me, c) {
+    var h = me.hint;
+    if (c.status === 'ended') {
+      if (me.rank_prize_paid > 0) return '<div class="hint"><strong>You won ' + etb(me.rank_prize_paid) + ' ETB.</strong> It was added to your bonus balance.</div>';
+      if (me.est_prize > 0 && !c.paid) return '<div class="hint"><strong>You finished in a prize place.</strong> Prizes are checked and paid soon.</div>';
+      return '<div class="hint">The contest is over. Thank you for inviting.</div>';
+    }
+    if (c.status === 'upcoming') return '<div class="hint">The contest has not started. Invites count from the start time.</div>';
+    if (me.valid > 0 && me.valid < c.min_invites_for_prize) return '<div class="hint">A prize needs at least <strong>' + c.min_invites_for_prize + ' valid invites</strong>.</div>';
+    if (!h) return '<div class="hint">Share your link. Friends count once they claim their registration bonus.</div>';
+    if (h.type === 'first') return '<div class="hint"><strong>You are in first place.</strong> Keep inviting to stay ahead.</div>';
+    if (h.type === 'rank') return '<div class="hint"><strong>' + h.need + ' more valid invite' + (h.need === 1 ? '' : 's') + '</strong> to reach place #' + h.rank + '.</div>';
+    return '<div class="hint"><strong>' + h.need + ' valid invite' + (h.need === 1 ? '' : 's') + '</strong> to get on the board.</div>';
+  }
+
+  function standingHtml() {
+    var me = S.me, c = S.contest;
+    var waiting = Math.max(0, me.invited - me.valid);
+    var h = '<section class="card stand" aria-label="Your standing"><div class="me">' +
+      '<div class="rankbox"><div><small>RANK</small><b>' + (me.rank ? '#' + me.rank : '-') + '</b></div></div>' +
+      '<div style="min-width:0"><h2>Your standing</h2>' + hintHtml(me, c) + '</div></div>' +
+      '<div class="stats"><div class="stat"><small>Valid invites</small><b>' + me.valid + '</b></div>' +
+      '<div class="stat"><small>Waiting</small><b>' + waiting + '</b></div>' +
+      '<div class="stat"><small>Est. prize</small><b class="g">' + (c.status === 'ended' && me.rank_prize_paid ? etb(me.rank_prize_paid) : etb(me.est_prize)) + '</b></div></div>';
+    if (c.status !== 'ended') {
+      if (me.link) {
+        h += '<div class="linkbox"><input id="lnk" readonly value="' + esc(me.link) + '" aria-label="Your invite link"><button class="btn sm" id="cp" type="button">' + IC.copy + 'Copy</button></div>' +
+          '<button class="btn gold block" id="sh" type="button">' + IC.send + 'Share with friends</button>';
+      } else {
+        h += '<div class="hint">Open the bot and tap Invite once to get your personal link.</div>';
+      }
+    }
+    return h + '</section>';
+  }
+
+  function milestonesHtml() {
+    if (!S.milestones.length) return '';
+    var nm = S.next_milestone, me = S.me;
+    var top = S.milestones[S.milestones.length - 1].target;
+    var pct = Math.min(100, Math.round(me.valid_all / top * 100));
+    var head = nm
+      ? '<strong>' + nm.left + ' more</strong> valid invite' + (nm.left === 1 ? '' : 's') + ' for <strong>' + etb(nm.reward) + ' ETB</strong>'
+      : 'You reached every milestone.';
+    var h = '<section class="card" aria-label="Milestones"><h2>Milestones</h2>' +
+      '<div class="sub">Reach a number of valid invites and take the reward. Everyone can win these, not only the top ranks.</div>' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + top + '" aria-valuenow="' + Math.min(me.valid_all, top) + '"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="hint">' + me.valid_all + ' of ' + top + ' valid invites. ' + head + '</div><div class="ms">';
+    S.milestones.forEach(function (m) {
+      var cls = m.claimed ? 'claimed' : m.reached ? 'reached' : '';
+      var right = m.claimed ? '<span class="tag ok">Claimed</span>'
+        : m.reached ? '<button class="btn gold sm" type="button" data-claim="' + m.target + '"' + (busy ? ' disabled' : '') + '>Claim</button>'
+        : '<span class="tag">' + (m.target - me.valid_all) + ' to go</span>';
+      h += '<div class="m ' + cls + '"><div class="n">' + (m.claimed ? IC.check : m.target) + '</div>' +
+        '<div class="t"><b>' + etb(m.reward) + ' ETB</b><span>' + (m.label ? esc(m.label) + ' - ' : '') + m.target + ' valid invites</span></div>' + right + '</div>';
+    });
+    h += '</div><div class="note">Earned so far: ' + etb(S.milestones_earned) + ' of ' + etb(S.milestones_total) + ' ETB. Rewards go to your bonus balance. ' +
+      (S.contest.status === 'ended' ? 'You can still claim until ' + esc(eat(S.contest.claim_until)) + ' (Ethiopia time).' : '') + '</div></section>';
+    return h;
+  }
+
+  function podiumHtml() {
+    if (range !== 'all' && !S.leaderboard.length) return '';
+    var order = [1, 0, 2]; // 2nd, 1st, 3rd
+    var h = '<section aria-label="Top 3"><h2>Top 3</h2><div class="podium">';
+    order.forEach(function (i) {
+      var p = S.leaderboard[i], cls = 'pod r' + (i + 1);
+      if (!p) { h += '<div class="' + cls + ' empty"><div class="medal">' + (i + 1) + '</div><div class="nm">Open spot</div><div class="iv">-</div></div>'; return; }
+      h += '<div class="' + cls + (p.me ? ' me' : '') + '"><div class="medal">' + (i + 1) + '</div><div class="nm">' + esc(p.name) + '</div><div class="iv">' + p.valid + ' invites</div>' +
+        (p.prize ? '<div class="pz">' + etb(p.prize) + ' ETB</div>' : '') + '</div>';
+    });
+    return h + '</div></section>';
+  }
+
+  function listHtml() {
+    var q = query.trim().toLowerCase();
+    var rows = S.leaderboard.filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) !== -1; });
+    var h = '';
+    rows.forEach(function (r) {
+      h += '<div class="lr' + (r.me ? ' me' : '') + '"><div class="no' + (r.rank <= 3 ? ' top' : '') + '">' + r.rank + '</div>' +
+        '<div class="who">' + esc(r.name) + (r.me ? '<em>YOU</em>' : '') + '</div>' +
+        '<div class="iv">' + r.valid + '<small>valid</small></div>' +
+        '<div class="pz' + (r.prize ? '' : ' none') + '">' + (r.prize ? etb(r.prize) + ' ETB' : (range === 'week' ? '' : '-')) + '</div></div>';
+    });
+    if (!rows.length) h = '<div class="empty">' + (q ? 'Nobody matches your search.' : 'Nobody is on the board yet. Be the first.') + '</div>';
+    return h;
+  }
+
+  function render() {
+    var c = S.contest;
+    $('brand').textContent = c.title;
+    $('rulesBtn').hidden = false;
+    var h = '<section class="card"><span class="pill ' + (c.status === 'live' ? 'live' : 'gold') + '">' + (c.status === 'live' ? 'Live contest' : c.status === 'upcoming' ? 'Starting soon' : 'Finished') + '</span>' +
+      '<h1 style="margin-top:10px">' + esc(c.title).replace(/^(\S+)(\s+)(.*)$/, '$1$2<span>$3</span>') + '</h1>' +
+      '<p class="sub">Invite friends, climb the board and win ETB. First place is whoever has the most valid invites.</p>' +
+      (c.pool > 0 ? '<div class="pool"><div class="ico">' + IC.sack + '</div><div><small>Total prize pool</small><b>' + etb(c.pool) + '<em>ETB</em></b></div></div>' : '') +
+      countdownHtml(c) + '</section>' +
+      standingHtml() + milestonesHtml() + podiumHtml() +
+      '<section class="card" aria-label="Leaderboard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2>Leaderboard</h2>' +
+      '<div class="tabs" role="tablist"><button type="button" role="tab" data-range="all" aria-selected="' + (range === 'all') + '">Whole contest</button><button type="button" role="tab" data-range="week" aria-selected="' + (range === 'week') + '">This week</button></div></div>' +
+      '<input class="search" id="q" type="search" placeholder="Search a name" value="' + esc(query) + '" aria-label="Search a name"><div class="rows" id="rows">' + listHtml() + '</div>' +
+      '<div class="note">Showing the top 50. Names are shortened to protect privacy.</div></section>';
+    $('app').innerHTML = h;
+    bind();
+    clearInterval(timer); timer = null;
+    if (c.status !== 'ended') { tick(); timer = setInterval(tick, 1000); }
+  }
+
+  function bind() {
+    var cp = $('cp'), sh = $('sh');
+    if (cp) cp.onclick = function () { copy(S.me.link, function () { cp.innerHTML = IC.check + 'Copied'; setTimeout(function () { cp.innerHTML = IC.copy + 'Copy'; }, 1600); }); };
+    if (sh) sh.onclick = function () {
+      var text = 'Join with my link and get your registration bonus.';
+      openLink('https://t.me/share/url?url=' + encodeURIComponent(S.me.link) + '&text=' + encodeURIComponent(text));
+    };
+    [].forEach.call(document.querySelectorAll('[data-claim]'), function (b) {
+      b.onclick = function () {
+        if (busy) return; busy = true; b.disabled = true;
+        api('/api/mini/' + encodeURIComponent(BOT) + '/contest/claim', 'POST', { target: Number(b.dataset.claim) })
+          .then(function (r) { toast(etb(r.amount) + ' ETB added to your bonus balance.', 'ok'); if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); })
+          .catch(function (e) { toast(e.message, 'err'); })
+          .then(function () { busy = false; load(true); });
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-range]'), function (b) {
+      b.onclick = function () { if (range === b.dataset.range) return; range = b.dataset.range; load(false); };
+    });
+    var q = $('q');
+    if (q) q.oninput = function () { query = q.value; $('rows').innerHTML = listHtml(); };
+  }
+
+  function rulesSheet() {
+    var c = S.contest;
+    var tiers = c.prizes.length ? c.prizes.map(function (p) {
+      return '<div class="tier"><span>' + (p.rank_from === p.rank_to ? 'Place ' + p.rank_from : 'Places ' + p.rank_from + ' to ' + p.rank_to) + '</span><b>' + etb(p.amount) + ' ETB' + (p.rank_to > p.rank_from ? ' each' : '') + '</b></div>';
+    }).join('') : '<div class="tier"><span>No rank prizes in this contest</span></div>';
+    $('sheetBody').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><h2>Prizes and rules</h2><button class="ghost" id="x" type="button">Close</button></div>' +
+      (c.pool > 0 ? '<div class="note">Total prize pool: <strong style="color:var(--ink)">' + etb(c.pool) + ' ETB</strong></div>' : '') +
+      '<div class="tiers">' + tiers + '</div>' +
+      '<h2 style="font-size:14px">How it works</h2><ul class="rules">' +
+      '<li>A valid invite is a friend who joins with your link during the contest and claims their registration bonus.</li>' +
+      '<li>The most valid invites wins first place. If two people have the same number, the one who reached it first ranks higher.</li>' +
+      '<li>A prize needs at least ' + c.min_invites_for_prize + ' valid invite' + (c.min_invites_for_prize === 1 ? '' : 's') + '.</li>' +
+      '<li>Milestone rewards can be claimed as soon as you reach them. Rank prizes are checked and paid after the contest ends.</li>' +
+      '<li>Rewards are added to your bonus balance.</li>' +
+      '<li>Starts ' + esc(eat(c.starts_at)) + ' and ends ' + esc(eat(c.ends_at)) + ' (Ethiopia time).</li>' +
+      '<li>Self-invites, duplicate accounts and fake sign-ups are removed and can lose the reward.</li></ul>' +
+      '<button class="btn gold block" id="ok" type="button">Got it</button>';
+    $('sheet').hidden = false;
+    $('x').onclick = $('ok').onclick = function () { $('sheet').hidden = true; };
+  }
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').hidden = true; });
+  $('rulesBtn').onclick = function () { if (S && S.contest) rulesSheet(); };
+
+  function block(text) { $('app').hidden = true; $('blocked').hidden = false; $('blocked').textContent = text; }
+
+  function load(quiet) {
+    return api('/api/mini/' + encodeURIComponent(BOT) + '/contest?range=' + range).then(function (r) {
+      if (!r.contest) { block('There is no invite contest right now. Check again soon.'); return; }
+      skew = r.now - Date.now(); S = r; render();
+    }).catch(function (e) { if (quiet && S) toast(e.message, 'err'); else block(e.message); });
+  }
+
+  if (!tg || !tg.initData || !BOT) { block('Please open this page from the bot inside Telegram.'); return; }
+  load(false);
+})();
+</script>
+</body>
+</html>
