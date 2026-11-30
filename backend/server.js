@@ -593,6 +593,7 @@ require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: mainMenu, sen
 require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified deposits
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
 require('./game-admin')(app, db, { miniAuth, MINIAPP_BASE, presence }); // per-bot admins: stats, settings, coupons, broadcast
+require('./human-check')(app, db, { requireAdmin }); // Protection screen: human check, join check and the games join gate (tables bot_guard_settings, human_checks)
 require('./scheduled-posts')(app, db, { miniAuth, MINIAPP_BASE }); // scheduled / automatic posts (Admin > Posts)
 const kenoApi = require('./keno')(app, db, { miniAuth });      // Fast Keno
 const sportsApi = require('./sports')(app, db, { miniAuth });    // sports betting (needs game-admin loaded first)
