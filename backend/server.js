@@ -600,6 +600,7 @@ require('./scheduled-posts')(app, db, { miniAuth, MINIAPP_BASE }); // scheduled 
 require('./invite-contest')(app, db, { requireAdmin, miniAuth, registry: { get: (id) => (app.get('botRegistry') ? app.get('botRegistry').get(id) : undefined) } }); // invitation contest: leaderboard, prizes, milestones (needs invite-contest.sql)
 require('./daily-coupon')(app, db, { requireAdmin, MINIAPP_BASE }); // daily coupon picture posted 04:00 PM, reminders until 10:00 PM (needs daily-coupon.sql)
 const kenoApi = require('./keno')(app, db, { miniAuth });      // Fast Keno
+require('./instant-games')(app, db, { miniAuth });             // Mines + Coin Flip (sql/2026-12_mines_coinflip.sql)
 const sportsApi = require('./sports')(app, db, { miniAuth });    // sports betting (needs game-admin loaded first)
 require('./partners')(app, db, { miniAuth, leagues: sportsApi.LEAGUES, paytable: kenoApi.PAYTABLE, port: PORT }); // partner API (sports, Aviator, Keno)
 require('./jb-index')(app, db, { publicUrl: PUBLIC_URL, frontendUrl: FRONTEND_URL }); // Join & Earn platform (own tables jb_*, own admins, routes /jb/*)
