@@ -48,6 +48,28 @@ input,textarea{user-select:text}
 .bnav button .ico{width:26px;height:26px;stroke-width:1.8}
 .bnav button[aria-pressed=true]{color:#F6A04D;background:rgba(246,160,77,.12)}
 .bnav button:active{transform:scale(.96)}
+.pf-head{margin:16px 16px 0;border-radius:22px;background:linear-gradient(160deg,var(--pitch),#0A2B20);color:#fff;padding:18px;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden}
+.pf-head::after{content:"";position:absolute;right:-40px;top:-50px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(255,255,255,.12)}
+.pf-av{width:68px;height:68px;border-radius:50%;flex:none;background:var(--flood);color:var(--flood-ink);display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:30px;overflow:hidden;border:3px solid rgba(255,255,255,.25)}
+.pf-av img{width:100%;height:100%;object-fit:cover}
+.pf-name{font-family:var(--display);font-weight:800;font-size:26px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-sub{font-size:13px;font-weight:600;color:#BFD4C9;margin-top:3px;overflow-wrap:anywhere}
+.pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.pf-box{background:var(--chalk);border-radius:14px;padding:11px 13px}
+.pf-box small{display:block;color:var(--muted);font-weight:700;font-size:12px}
+.pf-box b{display:block;font-family:var(--display);font-weight:800;font-size:25px;line-height:1.15}
+.pf-box b.g{color:#0B7A55}.pf-box b.r{color:var(--red)}
+.pf-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pf-row:last-child{border-bottom:0}
+.pf-row .t{min-width:0}.pf-row .t b{display:block;font-size:14px}.pf-row .t small{color:var(--muted);font-size:12.5px;font-weight:600}
+.pf-row .a{margin-left:auto;font-family:var(--display);font-weight:800;font-size:19px;white-space:nowrap}
+.pf-row .a.in{color:#0B7A55}.pf-row .a.out{color:var(--red)}
+.pf-st{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--chalk);color:var(--muted);margin-left:6px;text-transform:capitalize}
+.pf-link{display:flex;gap:8px;margin-top:10px}
+.pf-link input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);padding:0 12px;background:var(--chalk);font-size:13px}
+.pf-link button{height:44px;padding:0 16px;border-radius:12px;background:var(--turf);color:#fff;font-weight:700}
+.pf-sec{display:flex;justify-content:space-between;align-items:center}
+.pf-sec button{font-weight:700;font-size:13px;color:var(--turf)}
 .msg{padding:11px 13px;border-radius:12px;margin:12px 0;font-size:14px;line-height:1.45}
 .msg.err{background:var(--redsoft);color:#8E2A22}.msg.ok{background:#DDF1E6;color:#0F5133}.msg.info{background:#E1EEE7;color:#0F4B35}
 .btn{display:block;width:100%;padding:14px;border-radius:14px;background:var(--turf);color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 16px -8px rgba(23,105,75,.7);transition:transform .12s;text-align:center}
@@ -425,6 +447,7 @@ textarea{resize:none}
 <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.68-7.26A4 4 0 0 0 17.32 5z"/></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
 <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 12v4h-4a2 2 0 0 1 0-4z"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.8L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></symbol>
 <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/></symbol>
 <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7l4.5 3.3-1.7 5.2H9.2l-1.7-5.2zM12 7V2.2M16.5 10.3l4.6-1.4M14.8 15.5l2.8 3.9M9.2 15.5l-2.8 3.9M7.5 10.3 2.9 8.9"/></symbol>
@@ -514,6 +537,11 @@ textarea{resize:none}
   </section>
 
   <!-- ================= WALLET ================= -->
+  <!-- ================= PROFILE ================= -->
+  <section id="viewProfile" hidden>
+    <div id="pfBody"><div class="empty">Loading…</div></div>
+  </section>
+
   <section id="viewWallet" hidden>
     <div class="walbig">
       <small>TOTAL BALANCE</small>
@@ -596,6 +624,7 @@ textarea{resize:none}
 <nav class="bnav" id="tabs" aria-label="Main">
   <button data-tab="lobby" aria-pressed="true"><svg class="ico"><use href="#i-game"/></svg><span>Games</span></button>
   <button data-tab="wallet" aria-pressed="false"><svg class="ico"><use href="#i-wallet"/></svg><span>Wallet</span></button>
+  <button data-tab="profile" aria-pressed="false"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></button>
   <button data-tab="chat" aria-pressed="false"><svg class="ico"><use href="#i-chat"/></svg><span>Chat</span></button>
   <button data-tab="admin" aria-pressed="false" id="adminTab" hidden><svg class="ico"><use href="#i-wrench"/></svg><span>Admin</span></button>
 </nav>
@@ -827,10 +856,11 @@ function setTab(t) {
   if (t === 'bingo') { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }
   tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin';
+  $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin'; $('viewProfile').hidden = t !== 'profile';
   $('cbFab').hidden = t !== 'wallet' || !(W.data && (W.data.cashbackPct > 0 || W.data.aviatorCashbackPct > 0));
   clearInterval(A.timer);
   if (t === 'wallet') loadWallet();
+  if (t === 'profile') loadProfile();
   if (t === 'admin') loadAdmin();
   history.replaceState(null, '', t === 'wallet' ? '#wallet' : location.pathname + location.search);
 }
@@ -870,6 +900,67 @@ $('dw').onclick = (e) => {
   W.view = b.dataset.v; $('dw').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
   $('depView').hidden = W.view !== 'dep'; $('wdView').hidden = W.view !== 'wd';
 };
+
+/* ---------------- profile ---------------- */
+async function loadProfile() {
+  const box = $('pfBody');
+  box.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const [p, ref, ct] = await Promise.all([
+      api(`/api/mini/${BOT}/profile`),
+      api(`/api/mini/${BOT}/referral`).catch(() => null),
+      api(`/api/mini/${BOT}/contest`).catch(() => null),
+    ]);
+    const tu = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
+    const name = [tu.first_name, tu.last_name].filter(Boolean).join(' ') || p.user.first_name || p.user.username || 'Player';
+    const uname = tu.username || p.user.username;
+    const photo = tu.photo_url ? `<img src="${esc(tu.photo_url)}" alt="">` : esc(name.charAt(0).toUpperCase());
+    const day = (v) => { try { return new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (_) { return ''; } };
+    const joined = p.user.joined ? ` · Joined ${esc(day(p.user.joined))}` : '';
+    const st = p.stats || {};
+    const hist = [
+      ...p.deposits.map((d) => ({ kind: 'in', label: 'Deposit', amount: d.amount, status: d.status, at: d.at })),
+      ...p.withdrawals.map((w) => ({ kind: 'out', label: 'Withdrawal', amount: w.amount, status: w.status, at: w.at })),
+    ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 10);
+    const rank = ct && ct.contest && ct.me ? ct.me : null;
+    box.innerHTML = `
+      <div class="pf-head">
+        <div class="pf-av">${photo}</div>
+        <div style="min-width:0"><div class="pf-name">${esc(name)}</div>
+          <div class="pf-sub">${uname ? '@' + esc(uname) + ' · ' : ''}ID ${esc(p.user.id)}${joined}</div></div>
+      </div>
+      <div class="panel"><h3>Balance</h3>
+        <div class="pf-grid">
+          <div class="pf-box"><small>Games wallet</small><b>${fmt(p.balance)}</b></div>
+          <div class="pf-box"><small>Bonus</small><b>${fmt(p.bonus)}</b></div>
+        </div>
+        <div class="pf-grid"><div class="pf-box" style="grid-column:1/-1"><small>Total deposited</small><b>${fmt(p.lifetime_deposit)} ETB</b></div></div>
+      </div>
+      <div class="panel"><div class="pf-sec"><h3>Deposits and withdrawals</h3></div>
+        ${hist.length ? hist.map((h) => `<div class="pf-row"><div class="t"><b>${h.label}<span class="pf-st">${esc(h.status || '')}</span></b><small>${esc(day(h.at))}</small></div><div class="a ${h.kind}">${h.kind === 'in' ? '+' : '-'}${fmt(h.amount)}</div></div>`).join('') : '<p class="muted" style="margin-top:8px">No deposits or withdrawals yet.</p>'}
+      </div>
+      <div class="panel"><h3>Game stats</h3>
+        <div class="pf-grid">
+          <div class="pf-box"><small>Bets played</small><b>${st.bets || 0}</b></div>
+          <div class="pf-box"><small>Wins</small><b class="g">${st.wins || 0}</b></div>
+          <div class="pf-box"><small>Biggest win</small><b class="g">${fmt(st.biggest_win)}</b></div>
+          <div class="pf-box"><small>Net result</small><b class="${(st.net || 0) < 0 ? 'r' : 'g'}">${(st.net || 0) > 0 ? '+' : ''}${fmt(st.net)}</b></div>
+        </div>
+        <p class="muted" style="margin-top:10px;font-size:12.5px">Counts Aviator, Keno, Sports, Mines and Coin Flip. Bingo is not included.</p>
+      </div>
+      <div class="panel"><div class="pf-sec"><h3>Invite friends</h3><button id="pfLb">Leaderboard</button></div>
+        <div class="pf-grid">
+          <div class="pf-box"><small>Friends invited</small><b>${ref ? ref.invited : (rank ? rank.invited : 0)}</b></div>
+          <div class="pf-box"><small>Leaderboard rank</small><b>${rank && rank.rank ? '#' + rank.rank : '–'}</b></div>
+        </div>
+        ${ref && ref.link ? `<div class="pf-link"><input id="pfRef" readonly value="${esc(ref.link)}"><button id="pfCopy">Copy</button></div>` : ''}
+      </div>`;
+    $('pfLb').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
+    if ($('pfCopy')) $('pfCopy').onclick = () => copy($('pfRef').value);
+  } catch (e) {
+    box.innerHTML = `<div class="empty">${esc((e && e.message) || 'Could not load your profile.')}</div>`;
+  }
+}
 
 async function loadWallet() {
   $('walMsg').innerHTML = '';
