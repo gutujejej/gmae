@@ -144,6 +144,7 @@ svg{flex:0 0 auto}
 
 <header><div class="wrap">
   <div class="brand">
+    <button class="ghost" id="backBtn" type="button" aria-label="Back to games" style="min-width:40px;padding:0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back</button>
     <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div>
     <b id="brand">Invite and win</b>
   </div>
@@ -172,6 +173,7 @@ svg{flex:0 0 auto}
 
   var S = null, range = 'all', query = '', skew = 0, timer = null, busy = false;
   if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+  $('backBtn').onclick = function () { if (BOT) location.href = 'games?b=' + encodeURIComponent(BOT); else history.back(); };
 
   function api(path, method, body) {
     return fetch(API_URL + path, {
