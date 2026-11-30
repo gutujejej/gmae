@@ -22,6 +22,7 @@ const TXT = {
   expired: 'ጊዜው አልፏል። አዲስ ጥያቄ ተልኳል።\nTime is up. A new question was sent.',
   first: 'መጀመሪያ ሰው መሆንዎን ያረጋግጡ።\nPlease verify that you are human first.',
   gate: 'ለመጫወት ቻናሎቻችንን ይቀላቀሉ · Please join our channels to open the games.',
+  left: (name) => `⚠️ ${name} ቻናልን ለቀዋል · You left ${name}.\n\nጨዋታዎቹን መጠቀም ለመቀጠል እባክዎ እንደገና ይቀላቀሉ።\nPlease join again to keep playing.`,
   join: (names) => `እባክዎ መጀመሪያ ይቀላቀሉ · Please join first:\n${names}`,
 };
 const TRIES = 3, COOLDOWN_MIN = 5, TTL_MS = 3 * 60 * 1000;
@@ -145,6 +146,7 @@ module.exports = function humanCheck(app, db, { requireAdmin }) {
   }
 
   const needsLook = (u) =>
+    !!u.chat_member ||
     (u.message && typeof u.message.text === 'string' && /^\/start(?:@\w+)?(?:\s|$)/.test(u.message.text) && u.message.chat && u.message.chat.type === 'private') ||
     (u.callback_query && typeof u.callback_query.data === 'string' && (u.callback_query.data === 'continue' || u.callback_query.data.startsWith('hc:')));
 
@@ -152,6 +154,7 @@ module.exports = function humanCheck(app, db, { requireAdmin }) {
     const row = entry.row;
     if (['p2p', 'store', 'bonuses'].includes(row.bot_type)) return false;
     const st = await settings(row.id);
+    if (u.chat_member) { await onMemberChange(entry, u.chat_member, st); return true; }
     if (u.message) {
       const msg = u.message, uid = msg.from && msg.from.id;
       if (!uid || st.human === 'off') return false;
@@ -188,6 +191,33 @@ module.exports = function humanCheck(app, db, { requireAdmin }) {
       }
     }
     return false;
+  }
+
+  /* ---------- leave detection: Telegram tells the bot at once when somebody leaves a gate channel (the bot must be an admin there) ---------- */
+  const isIn = (m) => !!m && (['member', 'administrator', 'creator'].includes(m.status) || (m.status === 'restricted' && m.is_member !== false));
+  const isOut = (m) => !!m && (['left', 'kicked'].includes(m.status) || (m.status === 'restricted' && m.is_member === false));
+  const toldAt = new Map();                            // "bot:user" -> last time we sent the "you left" message
+  async function onMemberChange(entry, cm, st) {
+    try {
+      const row = entry.row;
+      if (!st.gate || !st.links.length || !cm || !cm.chat || !cm.chat.username) return;
+      const link = st.links.find((l) => l.toLowerCase() === `@${cm.chat.username}`.toLowerCase());
+      if (!link) return;                                // not one of the channels of the games gate
+      const user = cm.new_chat_member && cm.new_chat_member.user;
+      if (!user || user.is_bot) return;
+      const key = `${row.id}:${user.id}`;
+      if (isIn(cm.new_chat_member)) { okUntil.delete(key); return; }   // joined (or came back): the next check will see it
+      if (!(isOut(cm.new_chat_member) && isIn(cm.old_chat_member))) return;
+      okUntil.delete(key);                              // the very next game request is blocked, no waiting for the cache
+      if ((toldAt.get(key) || 0) > Date.now() - 10 * 60000) return;     // at most one message every 10 minutes
+      const isAdm = app.get('isGameAdmin');
+      if (isAdm && await isAdm(row, user.id)) return;   // admins can always play
+      toldAt.set(key, Date.now()); if (toldAt.size > 20000) toldAt.clear();
+      const name = cm.chat.title || link;
+      await entry.bot.sendMessage(user.id, TXT.left(name), {
+        reply_markup: { inline_keyboard: [[{ text: `Join · ተቀላቀል ${name}`.slice(0, 60), url: `https://t.me/${link.slice(1)}` }]] },
+      }).catch(() => {});                               // the user may have blocked the bot or never started it
+    } catch (e) { console.error('[human-check] member change:', e.message); }
   }
 
   function wrap(entry) {
@@ -252,8 +282,13 @@ module.exports = function humanCheck(app, db, { requireAdmin }) {
     if (!user) return res.status(401).json({ error: 'Please open this page from Telegram.' });
     const st = await settings(entry.row.id);
     if (!st.gate || !st.links.length) return res.json({ required: false, ok: true, channels: [], missing: [] });
+    const isAdm = app.get('isGameAdmin');
+    if (isAdm && await isAdm(entry.row, user.id)) return res.json({ required: true, ok: true, channels: [], missing: [] });
+    const gkey = `${entry.row.id}:${user.id}`;
+    const ch = gateChats(st.links).map(({ label, url }) => ({ label, url }));
+    if ((okUntil.get(gkey) || 0) > Date.now()) return res.json({ required: true, ok: true, channels: ch, missing: [] });
     const missing = await gateMissing(entry, user.id, st.links);
-    if (!missing.length) okUntil.set(`${entry.row.id}:${user.id}`, Date.now() + 60000);
+    if (!missing.length) okUntil.set(gkey, Date.now() + 60000);
     res.json({ required: true, ok: !missing.length, channels: gateChats(st.links).map(({ label, url }) => ({ label, url })), missing: missing.map((m) => m.label) });
   });
 

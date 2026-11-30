@@ -512,7 +512,9 @@ async function startBot(row) {
     secret_token: WEBHOOK_SECRET,
     allowed_updates: row.bot_type === 'sales'
       ? ['message', 'callback_query', 'business_connection', 'business_message', 'edited_business_message', 'deleted_business_messages']
-      : ['message', 'callback_query', 'my_chat_member'],
+      : ['p2p', 'store', 'bonuses'].includes(row.bot_type)
+        ? ['message', 'callback_query', 'my_chat_member']
+        : ['message', 'callback_query', 'my_chat_member', 'chat_member'], // game bots also hear when somebody leaves a channel (games join gate)
   });
   registry.set(row.id, entry);
   if (row.bot_type === 'bonuses' && bonuses) await bonuses.onStart(row);
