@@ -20,8 +20,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html{background:var(--chalk)}
-body{font-family:var(--body);color:var(--ink);background:var(--chalk);min-height:100vh;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding-bottom:36px;user-select:none}
+html{background:transparent}
+body{font-family:var(--body);color:var(--ink);background:transparent;min-height:100vh;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding-bottom:104px;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 input,textarea{user-select:text}
@@ -43,6 +43,11 @@ input,textarea{user-select:text}
 .seg button{padding:9px 6px;border-radius:10px;font-weight:700;font-size:14px;color:#BFD4C9;transition:background .18s,color .18s;text-align:center}
 .seg button[aria-pressed=true]{background:var(--flood);color:var(--flood-ink)}
 
+.bnav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;max-width:616px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:8px 6px;border-radius:28px;background:rgba(36,24,18,.78);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 36px -14px rgba(0,0,0,.65)}
+.bnav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:18px;color:#D9C7BA;font-size:13px;font-weight:600;line-height:1.1;transition:color .18s,background .18s}
+.bnav button .ico{width:26px;height:26px;stroke-width:1.8}
+.bnav button[aria-pressed=true]{color:#F6A04D;background:rgba(246,160,77,.12)}
+.bnav button:active{transform:scale(.96)}
 .msg{padding:11px 13px;border-radius:12px;margin:12px 0;font-size:14px;line-height:1.45}
 .msg.err{background:var(--redsoft);color:#8E2A22}.msg.ok{background:#DDF1E6;color:#0F5133}.msg.info{background:#E1EEE7;color:#0F4B35}
 .btn{display:block;width:100%;padding:14px;border-radius:14px;background:var(--turf);color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 16px -8px rgba(23,105,75,.7);transition:transform .12s;text-align:center}
@@ -62,7 +67,7 @@ textarea{resize:none}
 .st.ok{background:#DDF1E6;color:#0F5133}.st.wait{background:#FFF1C2;color:#6A4F00}.st.bad{background:var(--redsoft);color:#8E2A22}
 .empty{text-align:center;color:var(--muted);padding:48px 20px}
 .sec{font-family:var(--display);font-weight:800;font-size:22px;padding:20px 16px 8px}
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:400;max-width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:400;max-width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 
 /* ================= lobby ================= */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 16px 0}
@@ -97,6 +102,14 @@ textarea{resize:none}
 .tile.sports .ball{position:absolute;right:14px;top:12px;font-size:58px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
 .tile.sports .odds{position:absolute;left:14px;top:14px;display:flex;gap:5px}
 .tile.sports .odds i{font-style:normal;background:rgba(0,0,0,.35);color:#f1d94a;font-weight:800;font-size:12px;padding:4px 7px;border-radius:7px}
+.lbbanner{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:14px 16px 0;padding:13px 14px;border-radius:20px;text-align:left;color:#fff;background:linear-gradient(120deg,var(--turf),var(--pitch));border:1px solid rgba(255,255,255,.14);position:relative;overflow:hidden;transition:transform .12s}
+.lbbanner:active{transform:scale(.98)}
+.lbbanner::after{content:"";position:absolute;right:-30px;top:-44px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.14);pointer-events:none}
+.lbbanner .lbico{width:44px;height:44px;border-radius:13px;background:rgba(255,206,46,.2);display:grid;place-items:center;font-size:24px;flex:none}
+.lbbanner .lbtxt{display:grid;min-width:0}
+.lbbanner .lbtxt b{font-family:var(--display);font-weight:800;font-size:22px;line-height:1.1;letter-spacing:.01em}
+.lbbanner .lbtxt span{font-size:12.5px;font-weight:600;opacity:.85}
+.lbbanner .lbgo{margin-left:auto;flex:none;background:var(--flood);color:var(--flood-ink);font-weight:800;font-size:13px;padding:8px 14px;border-radius:999px;position:relative;z-index:1}
 .lobby-note{margin:16px;padding:12px 14px;border-radius:14px;background:#E1EEE7;color:#0F4B35;font-size:13.5px;font-weight:600}
 
 
@@ -373,7 +386,7 @@ textarea{resize:none}
 .cp:last-child{border-bottom:0}
 .cp b{font-family:var(--display);font-size:22px;letter-spacing:.04em}
 .cp .muted{display:block}
-.cbfab{position:fixed;right:14px;bottom:18px;z-index:30;display:flex;align-items:center;gap:8px;background:var(--flood);color:var(--flood-ink);font-weight:800;padding:12px 16px;border-radius:999px;box-shadow:0 12px 24px -10px rgba(0,0,0,.5)}
+.cbfab{position:fixed;right:14px;bottom:100px;z-index:30;display:flex;align-items:center;gap:8px;background:var(--flood);color:var(--flood-ink);font-weight:800;padding:12px 16px;border-radius:999px;box-shadow:0 12px 24px -10px rgba(0,0,0,.5)}
 .progress{height:10px;background:#DCE8E2;border-radius:99px;overflow:hidden;margin-top:10px}
 .progress i{display:block;height:100%;background:var(--turf);width:0;transition:width .3s}
 .imgprev{max-width:100%;border-radius:14px;margin-top:10px;display:block}
@@ -412,6 +425,7 @@ textarea{resize:none}
 <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.68-7.26A4 4 0 0 0 17.32 5z"/></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
 <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 12v4h-4a2 2 0 0 1 0-4z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.8L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></symbol>
 <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/></symbol>
 <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7l4.5 3.3-1.7 5.2H9.2l-1.7-5.2zM12 7V2.2M16.5 10.3l4.6-1.4M14.8 15.5l2.8 3.9M9.2 15.5l-2.8 3.9M7.5 10.3 2.9 8.9"/></symbol>
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
@@ -441,12 +455,6 @@ textarea{resize:none}
     </div>
     <div style="display:flex;gap:8px;align-items:center"><button class="pill" id="musicBtn" aria-label="Music" hidden><svg class="ico"><use href="#i-music"/></svg></button><button class="pill" id="balPill">–</button></div>
   </div>
-  <div class="seg" id="tabs">
-    <button data-tab="lobby" aria-pressed="true"><svg class="ico"><use href="#i-game"/></svg> Games</button>
-    <button data-tab="bingo" aria-pressed="false"><svg class="ico"><use href="#i-target"/></svg> Bingo</button>
-    <button data-tab="wallet" aria-pressed="false"><svg class="ico"><use href="#i-wallet"/></svg> Wallet</button>
-    <button data-tab="admin" aria-pressed="false" id="adminTab" hidden><svg class="ico"><use href="#i-wrench"/></svg> Admin</button>
-  </div>
 </div></header>
 
 <main class="wrap">
@@ -454,6 +462,11 @@ textarea{resize:none}
 
   <!-- ================= LOBBY ================= -->
   <section id="viewLobby">
+    <button class="lbbanner" id="tileLeader" aria-label="Invite and win leaderboard">
+      <span class="lbico">🏆</span>
+      <span class="lbtxt"><b>Invite and win</b><span>Leaderboard and prizes</span></span>
+      <span class="lbgo">Open</span>
+    </button>
     <div class="sec">Games</div>
     <div class="tiles">
       <button class="tile av" id="tileAv" aria-label="Play Aviator">
@@ -498,7 +511,6 @@ textarea{resize:none}
         <span class="sub">Call it, double up</span>
       </button>
     </div>
-    <div class="lobby-note">One <b>Games wallet</b> for every game: Aviator, Bingo, Keno, Sports, Mines and Coin Flip. Your registration bonus can be played in every game.</div>
   </section>
 
   <!-- ================= WALLET ================= -->
@@ -580,6 +592,13 @@ textarea{resize:none}
     <div id="aBody"></div>
   </section>
 </main>
+
+<nav class="bnav" id="tabs" aria-label="Main">
+  <button data-tab="lobby" aria-pressed="true"><svg class="ico"><use href="#i-game"/></svg><span>Games</span></button>
+  <button data-tab="wallet" aria-pressed="false"><svg class="ico"><use href="#i-wallet"/></svg><span>Wallet</span></button>
+  <button data-tab="chat" aria-pressed="false"><svg class="ico"><use href="#i-chat"/></svg><span>Chat</span></button>
+  <button data-tab="admin" aria-pressed="false" id="adminTab" hidden><svg class="ico"><use href="#i-wrench"/></svg><span>Admin</span></button>
+</nav>
 <button class="cbfab" id="cbFab" hidden><svg class="ico"><use href="#i-gift"/></svg> Check Cashback ›</button>
 
 <div id="sheetHost"></div>
@@ -797,7 +816,14 @@ addEventListener('pagehide', () => Sound.pauseBg());
 /* Tabs: Games · Bingo · Wallet                                        */
 /* ================================================================= */
 let tab = 'lobby';
+let SUPPORT = ''; // support username (set by the bot admin in Admin > Settings)
+function openSupport() {
+  if (!SUPPORT) { toast('Support chat is not set up yet.'); return; }
+  const url = `https://t.me/${SUPPORT}`;
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+}
 function setTab(t) {
+  if (t === 'chat') { openSupport(); return; }
   if (t === 'bingo') { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }
   tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
@@ -821,6 +847,7 @@ $('tileKeno').onclick = () => { location.href = `keno?b=${encodeURIComponent(BOT
 $('tileSports').onclick = () => { location.href = `sports?b=${encodeURIComponent(BOT)}`; };
 $('tileMines').onclick = () => { location.href = `mines?b=${encodeURIComponent(BOT)}`; };
 $('tileCoin').onclick = () => { location.href = `coinflip?b=${encodeURIComponent(BOT)}`; };
+$('tileLeader').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
 $('tileAv').onclick = () => openGame();
 
 /* ================================================================= */
@@ -847,7 +874,7 @@ $('dw').onclick = (e) => {
 async function loadWallet() {
   $('walMsg').innerHTML = '';
   try {
-    const d = await api(`/api/mini/${BOT}/wallets`); W.data = d;
+    const d = await api(`/api/mini/${BOT}/wallets`); W.data = d; SUPPORT = d.support || SUPPORT;
     PLATFORM.name = d.name || PLATFORM.name; $('botName').textContent = PLATFORM.name;
     $('wTotal').textContent = fmt(d.total); $('wWd').textContent = fmt(d.withdrawable); $('wLock').textContent = fmt(d.locked);
     $('wAv').textContent = fmt(d.games ? d.games.balance : d.aviator.balance);
@@ -1381,7 +1408,8 @@ async function aSettings() {
       </div>
       <label>Telebirr number (players pay here)</label><input type="tel" id="sPhone" value="${esc(v.deposit_phone || '')}" placeholder="09xxxxxxxx">
       <label>CBE account (optional)</label><input type="tel" id="sCbe" value="${esc(v.deposit_cbe_account || '')}" placeholder="leave empty to hide CBE">
-      <label>Agent / account name shown to players</label><input type="text" id="sHolder" value="${esc(v.deposit_holder || '')}" placeholder="e.g. Baqale"></div>
+      <label>Agent / account name shown to players</label><input type="text" id="sHolder" value="${esc(v.deposit_holder || '')}" placeholder="e.g. Baqale">
+      <label>Support username (the Chat button opens this)</label><input type="text" id="sSupport" value="${esc(v.support_username || '')}" placeholder="@yoursupport"></div>
       <div class="panel"><h3>Bonuses</h3><p class="muted" style="margin-top:4px">First-deposit, promoter and Bingo cashback bonuses go to the registration bonus, which can be played in every game (Aviator, Bingo, Keno, Sports). Aviator cashback and Aviator coupons go to the Aviator bonus (Aviator only). Use 0 to switch one off.</p><div class="field2">
         ${f('sFirst', 'First deposit bonus (%)', v.first_deposit_bonus_pct, 'e.g. 10')}
         ${f('sFirstMax', 'First bonus max (ETB, 0 = none)', v.first_deposit_bonus_max)}
@@ -1418,7 +1446,7 @@ async function aSettings() {
     $('sSave').onclick = async () => {
       try {
         await adm('/settings', 'PUT', {
-          min_deposit: $('sMin').value, withdraw_min_deposit: $('sWdMin').value, deposit_phone: $('sPhone').value, deposit_cbe_account: $('sCbe').value, deposit_holder: $('sHolder').value,
+          min_deposit: $('sMin').value, withdraw_min_deposit: $('sWdMin').value, deposit_phone: $('sPhone').value, deposit_cbe_account: $('sCbe').value, deposit_holder: $('sHolder').value, support_username: $('sSupport').value,
           first_deposit_bonus_pct: $('sFirst').value, first_deposit_bonus_max: $('sFirstMax').value, referral_deposit_bonus_pct: $('sRef').value, cashback_pct: $('sCb').value, cashback_max: $('sCbMax').value, aviator_cashback_pct: $('sACb').value, aviator_cashback_max: $('sACbMax').value,
           keno_enabled: kn, keno_min_bet: $('sKmin').value, keno_max_bet: $('sKmax').value, keno_max_payout: $('sKpay').value, keno_reserve: $('sKres').value,
           mines_enabled: mn, mines_min_bet: $('sMnMin').value, mines_max_bet: $('sMnMax').value, mines_max_payout: $('sMnPay').value,
@@ -1932,7 +1960,7 @@ function frame() {
 (function init() {
   if (!tg || !tg.initData || !BOT) { $('authFail').hidden = false; $('viewLobby').hidden = true; return; }
   tg.ready(); tg.expand();
-  api(`/api/mini/${BOT}/wallets`).then((d) => { PLATFORM.name = d.name || PLATFORM.name; $('botName').textContent = PLATFORM.name; $('balPill').innerHTML = `<svg class="ico"><use href="#i-plane"/></svg> ${fmt(d.aviator.balance)} ETB`; me.balance = d.aviator.balance; }).catch(() => {});
+  api(`/api/mini/${BOT}/wallets`).then((d) => { PLATFORM.name = d.name || PLATFORM.name; SUPPORT = d.support || ''; $('botName').textContent = PLATFORM.name; $('balPill').innerHTML = `<svg class="ico"><use href="#i-plane"/></svg> ${fmt(d.aviator.balance)} ETB`; me.balance = d.aviator.balance; }).catch(() => {});
   fetch(`${API_URL}/api/aviator/state`).then((r) => r.json()).then((d) => { if (d.online) $('tileLive').textContent = `LIVE · ${d.online}`; }).catch(() => {});
   loadLogos();
   api(`/api/mini/${BOT}/gadmin/me`).then((r) => { if (r.is_admin) { $('adminTab').hidden = false; if (location.hash === '#admin') setTab('admin'); } }).catch(() => {});
