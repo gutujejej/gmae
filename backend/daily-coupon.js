@@ -138,8 +138,8 @@ module.exports = function attachDailyCoupon(app, db, { requireAdmin, MINIAPP_BAS
       ids = ids.filter((id) => !done.has(id));
     }
     const caption = isFirst
-      ? `Daily coupon\nCode: ${run.code}\nWorth ${Math.round(num(s.amount))} ETB. Open the app, choose Coupon and enter the code.\nValid until ${hourLabel(s.expire_hour)} today.`
-      : `Reminder: you have not claimed today's coupon yet.\nCode: ${run.code}\nWorth ${Math.round(num(s.amount))} ETB. Valid until ${hourLabel(s.expire_hour)} today.`;
+      ? `Daily coupon\nCode: <code>${run.code}</code>\nWorth ${Math.round(num(s.amount))} ETB. Open the app, choose Coupon and enter the code.\nValid until ${hourLabel(s.expire_hour)} today.`
+      : `Reminder: you have not claimed today's coupon yet.\nCode: <code>${run.code}</code>\nWorth ${Math.round(num(s.amount))} ETB. Valid until ${hourLabel(s.expire_hour)} today.`;
     const markup = MINIAPP_BASE ? { reply_markup: { inline_keyboard: [[{ text: 'Use the coupon', web_app: { url: `${MINIAPP_BASE}/games?b=${s.bot_id}` } }]] } } : {};
 
     const result = { sent: 0, failed: 0, blocked: 0, total: ids.length, slot: slotIndex, reminder: !isFirst };
@@ -147,7 +147,7 @@ module.exports = function attachDailyCoupon(app, db, { requireAdmin, MINIAPP_BAS
     for (const tg of ids) {
       try {
         const src = fileId || png;
-        const m = await bot.sendPhoto(tg, src, { caption, ...markup }, fileId ? {} : { filename: 'coupon.png', contentType: 'image/png' });
+        const m = await bot.sendPhoto(tg, src, { caption, parse_mode: 'HTML', ...markup }, fileId ? {} : { filename: 'coupon.png', contentType: 'image/png' });
         if (!fileId && m && m.photo && m.photo.length) fileId = m.photo[m.photo.length - 1].file_id;
         result.sent++;
       } catch (err) {
