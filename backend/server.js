@@ -594,6 +594,7 @@ require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: mainMenu, sen
 require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified deposits
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
 require('./game-admin')(app, db, { miniAuth, MINIAPP_BASE, presence }); // per-bot admins: stats, settings, coupons, broadcast
+require('./profile')(app, db, { miniAuth }); // player profile page: balances, history, game stats
 require('./human-check')(app, db, { requireAdmin }); // Protection screen: human check, join check and the games join gate (tables bot_guard_settings, human_checks)
 require('./scheduled-posts')(app, db, { miniAuth, MINIAPP_BASE }); // scheduled / automatic posts (Admin > Posts)
 require('./invite-contest')(app, db, { requireAdmin, miniAuth, registry: { get: (id) => (app.get('botRegistry') ? app.get('botRegistry').get(id) : undefined) } }); // invitation contest: leaderboard, prizes, milestones (needs invite-contest.sql)
