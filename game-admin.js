@@ -89,7 +89,7 @@ module.exports = function attachGameAdmin(app, db, { miniAuth, MINIAPP_BASE, pre
   });
 
   /* ----------------------------- settings ----------------------------- */
-  const SETTING_FIELDS = 'min_deposit,first_deposit_bonus_pct,first_deposit_bonus_max,referral_deposit_bonus_pct,cashback_pct,cashback_max,aviator_cashback_pct,aviator_cashback_max,keno_enabled,keno_min_bet,keno_max_bet,keno_max_payout,keno_reserve,mines_enabled,mines_min_bet,mines_max_bet,mines_max_payout,coinflip_enabled,coinflip_min_bet,coinflip_max_bet,coinflip_max_payout,aviator_enabled,aviator_min_bet,aviator_max_bet,aviator_reserve,deposit_holder,deposit_phone,deposit_cbe_account,withdraw_min_deposit';
+  const SETTING_FIELDS = 'min_deposit,first_deposit_bonus_pct,first_deposit_bonus_max,referral_deposit_bonus_pct,cashback_pct,cashback_max,aviator_cashback_pct,aviator_cashback_max,keno_enabled,keno_min_bet,keno_max_bet,keno_max_payout,keno_reserve,mines_enabled,mines_min_bet,mines_max_bet,mines_max_payout,coinflip_enabled,coinflip_min_bet,coinflip_max_bet,coinflip_max_payout,aviator_enabled,aviator_min_bet,aviator_max_bet,aviator_reserve,deposit_holder,deposit_phone,deposit_cbe_account,withdraw_min_deposit,support_username';
   adminRoute('get', '/settings', async (req, res) => {
     const { data, error } = await db.from('bots').select(SETTING_FIELDS).eq('id', req.g.botId).maybeSingle();
     if (error) throw error;
@@ -130,6 +130,11 @@ module.exports = function attachGameAdmin(app, db, { miniAuth, MINIAPP_BASE, pre
     num('withdraw_min_deposit', { max: 1e6 });
     if ('aviator_enabled' in b) patch.aviator_enabled = b.aviator_enabled !== false;
     if ('deposit_holder' in b) patch.deposit_holder = String(b.deposit_holder || '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
+    if ('support_username' in b) {
+      const u = String(b.support_username || '').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '');
+      if (u && !/^[A-Za-z0-9_]{5,32}$/.test(u)) throw new HttpError(400, 'Enter a valid Telegram username, for example @mysupport.');
+      patch.support_username = u || null;
+    }
     if ('deposit_phone' in b) {
       const d = String(b.deposit_phone || '').replace(/\D/g, '');
       if (d && d.length < 9) throw new HttpError(400, 'Enter a valid Telebirr number.');
