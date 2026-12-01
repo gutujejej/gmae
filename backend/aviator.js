@@ -51,6 +51,8 @@ const maskName = (u) => {
 };
 
 module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
+  const events = new (require('events'))(); app.set('aviatorEvents', events); // 'high' {mult} while flying, 'crash' {crash} when it ends (used by aviator-assistant.js)
+  const HIGH_STEPS = [10, 20, 50, 100];
   let round = null;          // the current round, or null between rounds
   let flyTimer = null;
   let nextTimer = null;
@@ -195,6 +197,7 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
     try {
       const m = currentMultiplier();
       if (m >= round.crash) { clearInterval(flyTimer); await endRound(); return; }
+      while ((round.highIdx || 0) < HIGH_STEPS.length && m >= HIGH_STEPS[round.highIdx || 0]) { events.emit('high', { round_id: round.id, mult: HIGH_STEPS[round.highIdx || 0] }); round.highIdx = (round.highIdx || 0) + 1; }
       for (const bet of round.bets.values()) {
         if (bet.status === 'placed' && bet.auto && bet.auto <= m) await cashOut(bet, bet.auto);
       }
@@ -228,6 +231,7 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
 
     recent.unshift(r.crash);
     recent = recent.slice(0, 40);
+    events.emit('crash', { round_id: r.id, crash: r.crash });
     broadcast('crash', { round_id: r.id, crash_point: r.crash, server_seed: r.seed, server_seed_hash: r.hash, now: Date.now(), history: recent.slice(0, 40) });
     prevRound = { crash: r.crash, ...liveSummary(r) };
     broadcast('live', liveSummary(r));

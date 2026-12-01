@@ -286,6 +286,7 @@ function attachHandlers(entry) {
       const referredByCode = (match && match[1] || '').trim().toUpperCase() || null;
       const user = await upsertUser(row().id, msg.from, referredByCode);
       if (user.bonus_given) {
+        await bot.sendMessage(msg.chat.id, avAssistant.greeting(row(), user, walletBot.getLang(row().id, msg.from.id)), { parse_mode: 'HTML' }); // "Hi @username!" + what the assistant can do
         return bot.sendMessage(
           msg.chat.id,
           `You are already registered.\nBalance: *${Number(user.balance)} birr*`,
@@ -302,7 +303,7 @@ function attachHandlers(entry) {
           : `Tap *${cont}* to receive your *${Number(r.bonus)} birr* registration bonus.`;
       await bot.sendMessage(
         msg.chat.id,
-        `Welcome to ${md(r.name)}.\n\n${steps}`,
+        `Welcome to ${md(r.name)}${user.username || user.first_name ? `, ${md(user.username ? '@' + user.username : user.first_name)}` : ''}.\n\n${steps}`,
         { parse_mode: 'Markdown', reply_markup: keyboard(r) }
       );
     } catch (err) {
@@ -337,6 +338,7 @@ function attachHandlers(entry) {
       if (existingUser && existingUser.bonus_given) {
         const handled = await walletBot.handleWalletMessage(bot, r, msg, existingUser);
         if (handled) return;
+        if (!Object.values(MENU).includes(text) && await avAssistant.handleText(bot, r, msg, existingUser)) return; // deposit / bet guide + /alerts_on /alerts_off /help
       }
     } catch (err) {
       console.error('wallet message error:', err);
@@ -410,6 +412,7 @@ function attachHandlers(entry) {
     const messageId = q.message.message_id;
     try {
       if (await walletBot.handleWalletCallback(bot, row(), q)) return;
+      if (await avAssistant.handleCallback(bot, row(), q)) return;
       if (q.data !== 'continue') return bot.answerCallbackQuery(q.id);
 
       const r = row();
@@ -593,6 +596,7 @@ const walletBot = require('./wallet-bot')(app, db, { requireAdmin, MINIAPP_BASE 
 require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: mainMenu, sendMessage: null });
 require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified deposits
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
+const avAssistant = require('./aviator-assistant')(app, db, { MINIAPP_BASE, getLang: walletBot.getLang }); // greeting, high-flight alerts and deposit/bet guide in bot chats (needs aviator-assistant.sql)
 require('./game-admin')(app, db, { miniAuth, MINIAPP_BASE, presence }); // per-bot admins: stats, settings, coupons, broadcast
 require('./profile')(app, db, { miniAuth }); // player profile page: balances, history, game stats
 require('./human-check')(app, db, { requireAdmin }); // Protection screen: human check, join check and the games join gate (tables bot_guard_settings, human_checks)

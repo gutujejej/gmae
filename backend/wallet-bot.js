@@ -445,6 +445,6 @@ module.exports = function attachWalletBot(app, db, { requireAdmin, MINIAPP_BASE 
     res.json({ ok: true });
   });
 
-  return { handleWalletMessage, handleWalletCallback, extendedMenu, MENU_EXTRA, normalizeLabel };
+  return { handleWalletMessage, handleWalletCallback, extendedMenu, MENU_EXTRA, normalizeLabel, getLang };
 };
       
