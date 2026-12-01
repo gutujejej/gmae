@@ -608,7 +608,7 @@ textarea{resize:none}
         </div>
         <div id="wdMsg"></div>
         <button class="btn go" id="wdBtn" style="margin-top:16px">Confirm payout →</button>
-        <p class="muted" style="margin-top:10px">The registration bonus can be played in every game: Aviator, Bingo, Keno and Sports.</p>
+        <p class="muted" style="margin-top:10px">The registration bonus and the Aviator bonus can be played in every game: Aviator, Bingo, Keno, Mines, Coin Flip and Sports.</p>
       </div>
     </div>
   </section>
@@ -970,7 +970,7 @@ async function loadWallet() {
     $('wTotal').textContent = fmt(d.total); $('wWd').textContent = fmt(d.withdrawable); $('wLock').textContent = fmt(d.locked);
     $('wAv').textContent = fmt(d.games ? d.games.balance : d.aviator.balance);
     $('wBonus').hidden = !(d.bingo.bonus > 0); $('wBonus').innerHTML = `<svg class="ico"><use href="#i-gift"/></svg> + ${fmt(d.bingo.bonus)} bonus (play it in every game)`;
-    $('wAvBonus').hidden = !(d.aviator.bonus > 0); $('wAvBonus').innerHTML = `<svg class="ico"><use href="#i-gift"/></svg> + ${fmt(d.aviator.bonus)} Aviator bonus (Aviator only)`; me.bonus = d.aviator.bonus; me.regBonus = d.bingo.bonus;
+    $('wAvBonus').hidden = !(d.aviator.bonus > 0); $('wAvBonus').innerHTML = `<svg class="ico"><use href="#i-gift"/></svg> + ${fmt(d.aviator.bonus)} Aviator bonus (play it in every game)`; me.bonus = d.aviator.bonus; me.regBonus = d.bingo.bonus;
     $('balPill').innerHTML = `<svg class="ico"><use href="#i-plane"/></svg> ${fmt(d.aviator.balance)} ETB`;
     $('wdRule').textContent = d.canWithdraw ? 'Withdraw your balance to your registered account.' : `You need to deposit at least ${d.withdrawMinDeposit} ETB in total before you can withdraw.`;
     $('mCount').textContent = `${d.methods.length} Available`;
@@ -1180,7 +1180,7 @@ async function openCashback() {
       <p class="muted" style="margin-top:10px">${esc(why(c, wallet))}</p><div id="${id}Msg"></div>
       <button class="btn go" id="${id}Claim" style="margin-top:10px" ${c.eligible ? '' : 'disabled'}>Claim ETB ${fmt(c.amount)}</button></div>` : '');
     sh.innerHTML = `<div class="hd"><div><h2>Cashback</h2></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
-      ${block('cbA', '<svg class="ico"><use href="#i-plane"/></svg> Aviator cashback', av, 'Aviator', 'Aviator bonus (play it in Aviator)')}
+      ${block('cbA', '<svg class="ico"><use href="#i-plane"/></svg> Aviator cashback', av, 'Aviator', 'Aviator bonus (play it in every game)')}
       ${block('cbB', '<svg class="ico"><use href="#i-target"/></svg> Bingo cashback', bi, 'Bingo', 'bonus (play it in every game)')}
       ${av.pct > 0 || bi.pct > 0 ? '' : '<p class="muted" style="margin-top:12px">Cashback is not active right now.</p>'}`;
     sh.querySelector('.x').onclick = closeSheet;
@@ -1501,7 +1501,7 @@ async function aSettings() {
       <label>CBE account (optional)</label><input type="tel" id="sCbe" value="${esc(v.deposit_cbe_account || '')}" placeholder="leave empty to hide CBE">
       <label>Agent / account name shown to players</label><input type="text" id="sHolder" value="${esc(v.deposit_holder || '')}" placeholder="e.g. Baqale">
       <label>Support username (the Chat button opens this)</label><input type="text" id="sSupport" value="${esc(v.support_username || '')}" placeholder="@yoursupport"></div>
-      <div class="panel"><h3>Bonuses</h3><p class="muted" style="margin-top:4px">First-deposit, promoter and Bingo cashback bonuses go to the registration bonus, which can be played in every game (Aviator, Bingo, Keno, Sports). Aviator cashback and Aviator coupons go to the Aviator bonus (Aviator only). Use 0 to switch one off.</p><div class="field2">
+      <div class="panel"><h3>Bonuses</h3><p class="muted" style="margin-top:4px">First-deposit, promoter and Bingo cashback bonuses go to the registration bonus, which can be played in every game (Aviator, Bingo, Keno, Sports). Aviator cashback and Aviator coupons go to the Aviator bonus, which can also be played in every game (in Aviator it is a free bet; in the other games it is used like normal money). Use 0 to switch one off.</p><div class="field2">
         ${f('sFirst', 'First deposit bonus (%)', v.first_deposit_bonus_pct, 'e.g. 10')}
         ${f('sFirstMax', 'First bonus max (ETB, 0 = none)', v.first_deposit_bonus_max)}
         ${f('sRef', 'Promoter bonus on invited players\' deposits (%)', v.referral_deposit_bonus_pct, 'e.g. 10')}
