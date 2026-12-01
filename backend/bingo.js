@@ -210,7 +210,7 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
       const bot = a.entry.row;
       const stake = Number(req.query.stake) || (bot.bingo_stakes && bot.bingo_stakes[0]) || 10;
 
-      const { data: user } = await db.from('bot_users').select('game_balance,balance')
+      const { data: user } = await db.from('bot_users').select('game_balance,balance,aviator_bonus')
         .eq('bot_id', bot.id).eq('telegram_id', a.user.id).maybeSingle();
 
       let round = await getOpenRound(bot.id, stake);
@@ -253,7 +253,7 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
         name: bot.bingo_name || 'Bingo',
         stakes: bot.bingo_stakes || [10, 20, 50, 100],
         stake,
-        balance: Number((user && user.game_balance) || 0) + Number((user && user.balance) || 0),
+        balance: Number((user && user.game_balance) || 0) + Number((user && user.balance) || 0) + Number((user && user.aviator_bonus) || 0),
         round: round ? {
           id: round.id,
           status: round.status,
@@ -319,17 +319,22 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
         .select('id').eq('round_id', round.id).eq('card_no', cardNo).maybeSingle();
       if (taken) return res.status(409).json({ error: 'That card was just taken. Pick another.' });
 
-      // Registration bonus is playable: if the game wallet can't cover the
-      // stake, move just the shortfall over from the bonus balance first.
-      const { data: wallet } = await db.from('bot_users').select('balance,game_balance')
+      // Bonus money is playable: if the game wallet can't cover the stake, move just the
+      // shortfall over first - from the Aviator bonus, then from the registration bonus.
+      const { data: wallet } = await db.from('bot_users').select('balance,game_balance,aviator_bonus')
         .eq('bot_id', bot.id).eq('telegram_id', a.user.id).maybeSingle();
       if (wallet) {
-        const shortfall = stake - Number(wallet.game_balance);
-        if (shortfall > 0 && Number(wallet.balance) >= shortfall) {
-          await db.from('bot_users').update({
-            balance: Number(wallet.balance) - shortfall,
-            game_balance: Number(wallet.game_balance) + shortfall,
-          }).eq('bot_id', bot.id).eq('telegram_id', a.user.id);
+        const r2 = (n) => Math.round(Number(n) * 100) / 100;
+        const reg = r2(wallet.balance || 0), av = r2(wallet.aviator_bonus || 0), gb = r2(wallet.game_balance || 0);
+        const shortfall = r2(stake - gb);
+        if (shortfall > 0 && reg + av >= shortfall) {
+          const fromAv = Math.min(av, shortfall), fromReg = r2(shortfall - fromAv);
+          let q = db.from('bot_users')
+            .update(fromAv > 0 ? { balance: r2(reg - fromReg), aviator_bonus: r2(av - fromAv), game_balance: r2(gb + shortfall) }
+                               : { balance: r2(reg - fromReg), game_balance: r2(gb + shortfall) })
+            .eq('bot_id', bot.id).eq('telegram_id', a.user.id).eq('game_balance', wallet.game_balance).eq('balance', wallet.balance);
+          if (fromAv > 0) q = q.eq('aviator_bonus', wallet.aviator_bonus);
+          await q;   // compare-and-set: a double tap cannot move the same bonus twice
         }
       }
 
@@ -351,9 +356,9 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
         throw cardErr;
       }
 
-      const { data: after } = await db.from('bot_users').select('balance,game_balance')
+      const { data: after } = await db.from('bot_users').select('balance,game_balance,aviator_bonus')
         .eq('bot_id', bot.id).eq('telegram_id', a.user.id).maybeSingle();
-      const playable = after ? Number(after.balance) + Number(after.game_balance) : Number(jr.new_balance);
+      const playable = after ? Number(after.balance) + Number(after.game_balance) + Number(after.aviator_bonus || 0) : Number(jr.new_balance);
 
       res.json({ ok: true, roundId: round.id, joinsInSeconds: JOIN_WINDOW_MS / 1000, newBalance: playable });
     } catch (err) {
@@ -408,11 +413,11 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
     try {
       const bot = a.entry.row;
       const { data: user } = await db.from('bot_users')
-        .select('game_balance,lifetime_deposit,balance').eq('bot_id', bot.id).eq('telegram_id', a.user.id).maybeSingle();
+        .select('game_balance,lifetime_deposit,balance,aviator_bonus').eq('bot_id', bot.id).eq('telegram_id', a.user.id).maybeSingle();
       res.set('Cache-Control', 'no-store');
       res.json({
         gameBalance: Number((user && user.game_balance) || 0),
-        bonusBalance: Number((user && user.balance) || 0),
+        bonusBalance: Number((user && user.balance) || 0) + Number((user && user.aviator_bonus) || 0),
         lifetimeDeposit: Number((user && user.lifetime_deposit) || 0),
         withdrawMinDeposit: Number(bot.withdraw_min_deposit || 100),
         canWithdraw: Number((user && user.lifetime_deposit) || 0) >= Number(bot.withdraw_min_deposit || 100),

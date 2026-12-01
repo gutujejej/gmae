@@ -14,7 +14,7 @@
 // Run ONE backend instance (per-player locks are in memory, like the Keno round).
 
 const crypto = require('crypto');
-const { coverStake, regBonusOf } = require('./bonus-cover');
+const { coverStake, playableBonusOf } = require('./bonus-cover');
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 const floor2 = (n) => Math.floor(Number(n) * 100 + 1e-9) / 100;
@@ -94,8 +94,8 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
     return data;
   };
   async function wallet(botId, tg) {
-    const { data } = await db.from('bot_users').select('aviator_balance,balance').eq('bot_id', botId).eq('telegram_id', tg).maybeSingle();
-    return { balance: data ? Number(data.aviator_balance) || 0 : 0, reg_bonus: data ? Number(data.balance) || 0 : 0 };
+    const { data } = await db.from('bot_users').select('aviator_balance,balance,aviator_bonus').eq('bot_id', botId).eq('telegram_id', tg).maybeSingle();
+    return { balance: data ? Number(data.aviator_balance) || 0 : 0, reg_bonus: data ? (Number(data.balance) || 0) + (Number(data.aviator_bonus) || 0) : 0 };
   }
 
   // What the player may see of a running round: never the server seed, never the mines / future flips.
@@ -139,7 +139,7 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
     const lim = limitsOf(row, game);
     if (!enabledOf(row, game)) return { err: [403, 'This game is switched off.'] };
     if (!(stake >= lim.min) || stake > lim.max) return { err: [400, `Bet between ${lim.min} and ${lim.max} ETB.`] };
-    await coverStake(db, row.id, tg, stake);           // registration bonus is playable here too
+    await coverStake(db, row.id, tg, stake, { aviatorBonus: true });   // registration + Aviator bonus are playable here
     await ensureSeed(row.id, tg, game);
     const { data, error } = await db.rpc('ig_start', { p_bot_id: row.id, p_telegram_id: tg, p_game: game, p_stake: stake, p_client_seed: clientSeed, p_params: params });
     if (error) throw error;
@@ -171,7 +171,7 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
         const s = await startRound(row, tg, 'mines', stake, client, { mines });
         if (s.err) { const act = s.err[0] === 409 ? await activeRound(row.id, tg, 'mines') : null; return fail(res, s.err[0], s.err[1], act ? { round: mineView(act, limitsOf(row, 'mines').maxPayout) } : undefined); }
         const r = await activeRound(row.id, tg, 'mines');
-        res.json({ ok: true, balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg), round: mineView(r, limitsOf(row, 'mines').maxPayout) });
+        res.json({ ok: true, balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg), round: mineView(r, limitsOf(row, 'mines').maxPayout) });
       });
     } catch (e) { console.error('mines start error:', e); if (!res.headersSent) fail(res, 500, 'Could not start the round. Please try again.'); }
   });
@@ -191,14 +191,14 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
         if (mineTiles.includes(tile)) {
           const s = await settle(r, 'lost', 0, 0, { opened, hit: tile });
           if (!s) return fail(res, 409, 'This round is already finished.');
-          return res.json({ ok: true, result: 'mine', tile, mine_tiles: mineTiles, opened, ...reveal(r), balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg) });
+          return res.json({ ok: true, result: 'mine', tile, mine_tiles: mineTiles, opened, ...reveal(r), balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg) });
         }
         opened.push(tile);
         const k = opened.length, mult = minesMultiplier(k, m), pay = payoutFor(stake, mult, cap);
         if (k === N - m || pay >= cap) {                 // every gem found, or the payout limit is reached: cash out automatically
           const s = await settle(r, 'won', mult, pay, { opened, auto: true });
           if (!s) return fail(res, 409, 'This round is already finished.');
-          return res.json({ ok: true, result: 'win', auto: true, tile, opened, multiplier: mult, payout: s.payout, mine_tiles: mineTiles, ...reveal(r), balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg) });
+          return res.json({ ok: true, result: 'win', auto: true, tile, opened, multiplier: mult, payout: s.payout, mine_tiles: mineTiles, ...reveal(r), balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg) });
         }
         await db.rpc('ig_progress', { p_round_id: r.id, p_progress: { opened }, p_multiplier: mult });
         res.json({ ok: true, result: 'gem', tile, opened, multiplier: mult, payout: pay, next_multiplier: minesMultiplier(k + 1, m) });
@@ -218,7 +218,7 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
         const mult = minesMultiplier(opened.length, r.params.mines), pay = payoutFor(Number(r.stake), mult, limitsOf(row, 'mines').maxPayout);
         const s = await settle(r, 'won', mult, pay, { opened });
         if (!s) return fail(res, 409, 'This round is already finished.');
-        res.json({ ok: true, result: 'win', opened, multiplier: mult, payout: s.payout, mine_tiles: minePositions(r.server_seed, r.client_seed, r.nonce, r.params.mines), ...reveal(r), balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg) });
+        res.json({ ok: true, result: 'win', opened, multiplier: mult, payout: s.payout, mine_tiles: minePositions(r.server_seed, r.client_seed, r.nonce, r.params.mines), ...reveal(r), balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg) });
       });
     } catch (e) { console.error('mines cashout error:', e); if (!res.headersSent) fail(res, 500, 'Could not cash out. Please try again.'); }
   });
@@ -245,18 +245,18 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
         if (!win) {
           const s = await settle(r, 'lost', 0, 0, { flips: [...flips, flip], called: call, lost_at: i });
           if (!s) return fail(res, 409, 'This round is already finished.');
-          return res.json({ ok: true, flip, win: false, ended: true, result: 'lose', flips: [...flips, flip], k: i, ...reveal(r), balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg) });
+          return res.json({ ok: true, flip, win: false, ended: true, result: 'lose', flips: [...flips, flip], k: i, ...reveal(r), balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg) });
         }
         flips.push(flip);
         const k = flips.length, mult = flipMultiplier(k), pay = payoutFor(stake, mult, cap);
         if (k >= MAX_FLIPS || pay >= cap) {              // streak finished or payout limit reached: cash out automatically
           const s = await settle(r, 'won', mult, pay, { flips, auto: true });
           if (!s) return fail(res, 409, 'This round is already finished.');
-          return res.json({ ok: true, flip, win: true, ended: true, result: 'win', auto: true, flips, k, multiplier: mult, payout: s.payout, ...reveal(r), balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg) });
+          return res.json({ ok: true, flip, win: true, ended: true, result: 'win', auto: true, flips, k, multiplier: mult, payout: s.payout, ...reveal(r), balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg) });
         }
         await db.rpc('ig_progress', { p_round_id: r.id, p_progress: { flips }, p_multiplier: mult });
         res.json({ ok: true, flip, win: true, ended: false, flips, k, multiplier: mult, payout: pay, next_multiplier: flipMultiplier(k + 1),
-                   ...(startBalance != null ? { balance: startBalance, reg_bonus: await regBonusOf(db, row.id, tg), server_seed_hash: r.server_seed_hash, client_seed: r.client_seed, nonce: r.nonce } : {}) });
+                   ...(startBalance != null ? { balance: startBalance, reg_bonus: await playableBonusOf(db, row.id, tg), server_seed_hash: r.server_seed_hash, client_seed: r.client_seed, nonce: r.nonce } : {}) });
       });
     } catch (e) { console.error('coinflip flip error:', e); if (!res.headersSent) fail(res, 500, 'Could not flip the coin. Please try again.'); }
   });
@@ -273,7 +273,7 @@ module.exports = function attachInstantGames(app, db, { miniAuth }) {
         const k = flips.length, mult = flipMultiplier(k), pay = payoutFor(Number(r.stake), mult, limitsOf(row, 'coinflip').maxPayout);
         const s = await settle(r, 'won', mult, pay, { flips });
         if (!s) return fail(res, 409, 'This round is already finished.');
-        res.json({ ok: true, result: 'win', flips, k, multiplier: mult, payout: s.payout, ...reveal(r), balance: s.balance, reg_bonus: await regBonusOf(db, row.id, tg) });
+        res.json({ ok: true, result: 'win', flips, k, multiplier: mult, payout: s.payout, ...reveal(r), balance: s.balance, reg_bonus: await playableBonusOf(db, row.id, tg) });
       });
     } catch (e) { console.error('coinflip cashout error:', e); if (!res.headersSent) fail(res, 500, 'Could not cash out. Please try again.'); }
   });
