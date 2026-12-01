@@ -12,6 +12,7 @@
 // Live updates use Server-Sent Events (/api/keno/stream). Run ONE backend instance (the round lives in memory).
 
 const crypto = require('crypto');
+const { coverStake, regBonusOf } = require('./bonus-cover');   // lets the registration bonus be played in Keno
 
 const BETTING_MS = Number(process.env.KENO_BETTING_MS) || 40000;
 const REVEAL_MS = 14000;     // the 20 balls appear one by one
