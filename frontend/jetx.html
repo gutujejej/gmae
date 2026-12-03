@@ -446,7 +446,7 @@ function toWait(endsAt){
   phase='wait';particles=[];resetFx();flyT=0;mult=1;
   const left=Math.max(0,(endsAt||0)-serverNow());
   waitStart=performance.now()-(WAIT_MS-Math.min(WAIT_MS,left));
-  $('#wait').hidden=false;$('#wait .wt').textContent=left>0?'RECEIVING BETS':'TAKE-OFF';$('#mult').hidden=true;
+  $('#wait').hidden=false;$('#wait .wt').textContent=!endsAt?'STARTING ROUND...':left>0?'RECEIVING BETS':'TAKE-OFF';$('#mult').hidden=true;
 }
 function toFly(since){
   phase='fly';flyStart=performance.now()-Math.max(0,serverNow()-since);
