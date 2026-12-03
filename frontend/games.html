@@ -414,6 +414,10 @@ textarea{resize:none}
 .req .acts{display:flex;gap:8px;margin-top:8px}
 .req .acts button{flex:1;padding:10px;border-radius:12px;font-weight:800;font-size:13.5px}
 .req .ok{background:var(--turf);color:#fff}.req .no{background:var(--redsoft);color:#8E2A22}
+.req b,.req .muted{-webkit-user-select:text;user-select:text}
+.req .cprow{display:flex;gap:8px;margin-top:8px}
+.req .cprow button,.wdtotal button{padding:7px 12px;border-radius:10px;font-weight:700;font-size:12.5px;border:1px solid var(--line);background:transparent;color:inherit}
+.wdtotal{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 2px;padding:10px 12px;border-radius:12px;background:rgba(23,105,75,.1);font-size:14px}
 .field2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sw2{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-weight:700}
 .tgl{width:50px;height:28px;border-radius:99px;background:#CBD8D1;position:relative;flex:none}
@@ -1413,10 +1417,13 @@ async function aRequests() {
     const dep = r.deposits.map((d) => `<div class="req"><b>${fmt(d.amount)} ETB</b> · Games wallet<br><span class="muted">User ${d.telegram_id} · ${esc(d.note)}</span>
       <div class="acts"><button class="ok" data-a="dep-ok" data-id="${d.id}">Approve</button><button class="no" data-a="dep-no" data-id="${d.id}">Reject</button></div></div>`).join('');
     const wd = r.withdrawals.map((w) => `<div class="req"><b>${fmt(w.amount)} ETB</b> · from Games wallet<br><span class="muted">User ${w.telegram_id} · send to <b>${esc(w.phone)}</b></span>
+      <div class="cprow"><button data-copy="${esc(w.phone)}">Copy Telebirr number</button><button data-copy="${Number(w.amount) || 0}">Copy amount</button></div>
       <div class="acts"><button class="ok" data-a="wd-ok" data-id="${w.id}">Mark paid</button><button class="no" data-a="wd-no" data-id="${w.id}">Reject</button></div></div>`).join('');
+    const wdTotal = r.withdrawals.reduce((n, w) => n + (Number(w.amount) || 0), 0);
     $('aBody').innerHTML = `<div class="panel"><h3>Pending deposits</h3>${dep || '<p class="muted" style="margin-top:8px">Nothing waiting.</p>'}</div>
-      <div class="panel"><h3>Pending withdrawals</h3>${wd || '<p class="muted" style="margin-top:8px">Nothing waiting.</p>'}</div>`;
+      <div class="panel"><h3>Pending withdrawals</h3>${r.withdrawals.length ? `<div class="wdtotal"><span>Total requested: <b>${fmt(wdTotal)} ETB</b> · ${r.withdrawals.length} request${r.withdrawals.length === 1 ? '' : 's'}</span><button data-copy="${Math.round(wdTotal * 100) / 100}">Copy</button></div>` : ''}${wd || '<p class="muted" style="margin-top:8px">Nothing waiting.</p>'}</div>`;
     $('aBody').onclick = async (e) => {
+      const cp = e.target.closest('button[data-copy]'); if (cp) { copyText(cp.dataset.copy); return; }
       const b = e.target.closest('button[data-a]'); if (!b) return;
       const [kind, act] = b.dataset.a.split('-');
       if (act === 'no' && !confirm('Reject this request?')) return;
