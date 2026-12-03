@@ -583,6 +583,46 @@ textarea{resize:none}
         <span class="nm">Baccarat</span>
         <span class="sub">Player, banker or tie</span>
       </button>
+      <button class="tile soon" data-cat="instant" id="tilePlinko" aria-label="Plinko (coming soon)" style="--c1:#12283f;--c2:#0a141f">
+        <span class="emo">🔮</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Plinko</span>
+        <span class="sub">Drop the ball, hit big</span>
+      </button>
+      <button class="tile soon" data-cat="instant" id="tileDice" aria-label="Dice (coming soon)" style="--c1:#3a1a0b;--c2:#160c07">
+        <span class="emo">🎲</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Dice</span>
+        <span class="sub">Roll over or under</span>
+      </button>
+      <button class="tile soon" data-cat="instant" id="tileHilo" aria-label="Hi-Lo (coming soon)" style="--c1:#0f3a2a;--c2:#071a13">
+        <span class="emo">🂡</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Hi-Lo</span>
+        <span class="sub">Higher or lower card</span>
+      </button>
+      <button class="tile soon" data-cat="instant" id="tilePenalty" aria-label="Penalty Shootout (coming soon)" style="--c1:#1b5a2b;--c2:#0a2411">
+        <span class="emo">⚽</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Penalty Shootout</span>
+        <span class="sub">Score and cash out</span>
+      </button>
+      <button class="tile soon" data-cat="instant" id="tileWheel" aria-label="Lucky Wheel (coming soon)" style="--c1:#3b2c06;--c2:#17110a">
+        <span class="emo">🎯</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Lucky Wheel</span>
+        <span class="sub">Spin for multipliers</span>
+      </button>
+      <button class="tile soon" data-cat="instant" id="tileScratch" aria-label="Scratch Cards (coming soon)" style="--c1:#3a2a06;--c2:#16100a">
+        <span class="emo">🪙</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Scratch Cards</span>
+        <span class="sub">Scratch, match, win</span>
+      </button>
+      <button class="tile soon" data-cat="table" id="tileDragon" aria-label="Dragon Tiger (coming soon)" style="--c1:#3a0b0b;--c2:#160707">
+        <span class="emo">🐉</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Dragon Tiger</span>
+        <span class="sub">One card each, highest wins</span>
+      </button>
+      <button class="tile soon" data-cat="slots" id="tileAnimal" aria-label="Animal Slots (coming soon)" style="--c1:#2b3a0b;--c2:#121607">
+        <span class="emo">🦁</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Animal Slots</span>
+        <span class="sub">Wild animals, big wins</span>
+      </button>
     </div>
   </section>
 
@@ -1272,7 +1312,7 @@ function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overvi
 /* Game logos: shown on the lobby tiles. Admins upload them from the   */
 /* Admin > Logos tab (PNG, JPG or WebP, resized in the browser).       */
 /* ================================================================= */
-const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'Jet Crash', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac']];
+const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'Jet Crash', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac'], ['plinko', 'Plinko', 'tilePlinko'], ['dice', 'Dice', 'tileDice'], ['hilo', 'Hi-Lo', 'tileHilo'], ['penalty', 'Penalty Shootout', 'tilePenalty'], ['wheel', 'Lucky Wheel', 'tileWheel'], ['scratch', 'Scratch Cards', 'tileScratch'], ['dragon', 'Dragon Tiger', 'tileDragon'], ['animal', 'Animal Slots', 'tileAnimal']];
 let LOGOS = {};
 function applyLogos(map) {
   LOGOS = map || {};
