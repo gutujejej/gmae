@@ -50,6 +50,7 @@ module.exports = function attachJetx(app, db, { miniAuth }) {
   const clients = new Set();   // SSE connections
   let recent = [];             // last rounds, newest first: { id, crash, hash }
   let liveDirty = false;
+  let lastError = null;        // why the last round could not start (shown in /api/jetx/state)
   const bonusCache = new Map();
 
   /* ---------------------------------------------------------------- */
@@ -70,7 +71,7 @@ module.exports = function attachJetx(app, db, { miniAuth }) {
     };
   }
   function snapshot() {
-    const s = { now: Date.now(), phase: round ? round.phase : 'starting', history: history(), online: clients.size, growth: GROWTH, ...liveSummary() };
+    const s = { now: Date.now(), phase: round ? round.phase : 'starting', last_error: round ? null : lastError, history: history(), online: clients.size, growth: GROWTH, ...liveSummary() };
     if (round) {
       s.round_id = round.id; s.server_seed_hash = round.hash;
       if (round.phase === 'betting') s.betting_ends_at = round.bettingEndsAt;
@@ -103,12 +104,16 @@ module.exports = function attachJetx(app, db, { miniAuth }) {
     const hash = sha256(seed);
     const base = seedToCrashPoint(seed);
     const id = `JX-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    const { error } = await db.from('jetx_rounds').insert({ round_id: id, server_seed_hash: hash, base_crash: base, crash_point: base });
+    let error = null;
+    try { ({ error } = await db.from('jetx_rounds').insert({ round_id: id, server_seed_hash: hash, base_crash: base, crash_point: base })); }
+    catch (e) { error = e; }
     if (error) {
-      console.error('jetx: could not start round (did you run jetx.sql?):', error.message);
+      lastError = error.message || String(error);
+      console.error('jetx: could not start round (did you run jetx.sql?):', lastError);
       nextTimer = setTimeout(() => startBetting().catch(console.error), 5000);
       return;
     }
+    lastError = null;
     round = { id, seed, hash, base, crash: base, limited: false, phase: 'betting', bettingEndsAt: Date.now() + BETTING_MS, flyingSince: null, bets: new Map() };
     broadcast('betting', { round_id: id, server_seed_hash: hash, betting_ends_at: round.bettingEndsAt, now: Date.now(), history: history() });
     nextTimer = setTimeout(() => startFlying().catch(console.error), BETTING_MS);
@@ -140,7 +145,7 @@ module.exports = function attachJetx(app, db, { miniAuth }) {
     if (!round || round.phase !== 'betting') return;
     round.phase = 'locking';                       // bets are closed while we check the numbers
     try {
-      const cap = await affordableCrash(round);
+      const cap = await Promise.race([affordableCrash(round), new Promise((_, rej) => setTimeout(() => rej(new Error('solvency check timed out')), 6000))]);
       if (cap < round.base) { round.crash = cap; round.limited = true; }
     } catch (err) {
       console.error('jetx: solvency check failed, crashing at 1.00x:', err.message || err);
