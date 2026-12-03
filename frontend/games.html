@@ -118,6 +118,12 @@ textarea{resize:none}
 .tile.coinflip{background:linear-gradient(150deg,#3a2a06,#16100a)}
 .tile.coinflip .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:30px;letter-spacing:.02em}
 .tile.coinflip .nm b{color:#f4b740}
+.tile.slots{background:linear-gradient(150deg,#4a0b17,#16100a 70%)}
+.tile.slots .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:30px;letter-spacing:.02em}
+.tile.slots .nm b{color:#f4b740}
+.tile.slots .s77{position:absolute;right:16px;top:10px;font-family:var(--display);font-weight:900;font-style:italic;font-size:46px;line-height:1;letter-spacing:-.04em;color:#ffd23f;-webkit-text-stroke:2px #b3000f;paint-order:stroke fill;text-shadow:0 4px 0 #7a0010,0 0 18px rgba(255,190,40,.55)}
+.tile.slots .reels3{position:absolute;left:14px;top:14px;display:flex;gap:5px}
+.tile.slots .reels3 i{width:26px;height:44px;border-radius:7px;background:linear-gradient(#1b3a2c,#0c1d15);box-shadow:inset 0 0 0 2px #c8921b}
 .tile.coinflip .coinart{position:absolute;right:14px;top:14px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;color:#3a2a00;background:radial-gradient(circle at 35% 30%,#ffe19a,#f4b740 55%,#c98a0a);box-shadow:inset 0 0 0 5px rgba(0,0,0,.14),0 6px 10px -4px rgba(0,0,0,.5)}
 .tile.sports{background:linear-gradient(150deg,#1b8a3d,#0b3d1f)}
 .tile.sports .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:34px}
@@ -534,6 +540,14 @@ textarea{resize:none}
         <span class="sub">Call it, double up</span>
       </button>
     </div>
+    <div class="tiles" style="padding-top:12px;grid-template-columns:1fr">
+      <button class="tile slots" id="tileSlots" aria-label="Play 77 Multi Hot">
+        <div class="reels3"><i></i><i></i><i></i></div>
+        <span class="s77">77</span>
+        <span class="nm">MULTI <b>HOT</b></span>
+        <span class="sub">Slots · 5 lines · multiplier up to 7x</span>
+      </button>
+    </div>
   </section>
 
   <!-- ================= WALLET ================= -->
@@ -877,6 +891,7 @@ $('tileKeno').onclick = () => { location.href = `keno?b=${encodeURIComponent(BOT
 $('tileSports').onclick = () => { location.href = `sports?b=${encodeURIComponent(BOT)}`; };
 $('tileMines').onclick = () => { location.href = `mines?b=${encodeURIComponent(BOT)}`; };
 $('tileCoin').onclick = () => { location.href = `coinflip?b=${encodeURIComponent(BOT)}`; };
+$('tileSlots').onclick = () => { location.href = `slots?b=${encodeURIComponent(BOT)}`; };
 $('tileLeader').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
 $('tileAv').onclick = () => openGame();
 
@@ -1521,6 +1536,10 @@ async function aSettings() {
         <div class="sw2"><span>Coin Flip is on</span><span class="tgl ${v.coinflip_enabled === false ? '' : 'on'}" id="sCf"></span></div>
         <div class="field2">${f('sCfMin', 'Minimum bet', v.coinflip_min_bet)}${f('sCfMax', 'Maximum bet', v.coinflip_max_bet)}${f('sCfPay', 'Most one round can win', v.coinflip_max_payout)}</div>
         <p class="muted" style="margin-top:8px">Mines and Coin Flip pay automatically when a round reaches "Most one round can win", so one player can never win more than that.</p></div>
+      <div class="panel"><h3>77 Multi Hot (slots)</h3>
+        <div class="sw2"><span>Slots is on</span><span class="tgl ${v.slots_enabled === false ? '' : 'on'}" id="sSl"></span></div>
+        <div class="field2">${f('sSlMin', 'Minimum bet', v.slots_min_bet)}${f('sSlMax', 'Maximum bet', v.slots_max_bet)}${f('sSlPay', 'Most one spin can win', v.slots_max_payout)}</div>
+        <p class="muted" style="margin-top:8px">Slots pays about 96.5% of all bets back over time. No single spin can ever win more than the limit above.</p></div>
       <div class="panel"><h3>Aviator</h3>
         <div class="sw2"><span>Aviator is on</span><span class="tgl ${v.aviator_enabled === false ? '' : 'on'}" id="sAv"></span></div>
         <div class="field2">${f('sBmin', 'Minimum bet', v.aviator_min_bet)}${f('sBmax', 'Maximum bet', v.aviator_max_bet)}</div>
@@ -1529,7 +1548,8 @@ async function aSettings() {
       <div class="pad"><div id="sMsg"></div><button class="btn go" id="sSave" style="margin-top:6px">Save settings</button></div>`;
     let kn = v.keno_enabled !== false;
     $('sKn').onclick = () => { kn = !kn; $('sKn').classList.toggle('on', kn); };
-    let mn = v.mines_enabled !== false, cf = v.coinflip_enabled !== false;
+    let mn = v.mines_enabled !== false, cf = v.coinflip_enabled !== false, sl = v.slots_enabled !== false;
+    $('sSl').onclick = () => { sl = !sl; $('sSl').classList.toggle('on', sl); };
     $('sMn').onclick = () => { mn = !mn; $('sMn').classList.toggle('on', mn); };
     $('sCf').onclick = () => { cf = !cf; $('sCf').classList.toggle('on', cf); };
     let av = v.aviator_enabled !== false;
@@ -1542,6 +1562,7 @@ async function aSettings() {
           keno_enabled: kn, keno_min_bet: $('sKmin').value, keno_max_bet: $('sKmax').value, keno_max_payout: $('sKpay').value, keno_reserve: $('sKres').value,
           mines_enabled: mn, mines_min_bet: $('sMnMin').value, mines_max_bet: $('sMnMax').value, mines_max_payout: $('sMnPay').value,
           coinflip_enabled: cf, coinflip_min_bet: $('sCfMin').value, coinflip_max_bet: $('sCfMax').value, coinflip_max_payout: $('sCfPay').value,
+          slots_enabled: sl, slots_min_bet: $('sSlMin').value, slots_max_bet: $('sSlMax').value, slots_max_payout: $('sSlPay').value,
           aviator_enabled: av, aviator_min_bet: $('sBmin').value, aviator_max_bet: $('sBmax').value, aviator_reserve: $('sRes').value,
         });
         $('sMsg').innerHTML = '<div class="msg ok">Saved.</div>';
