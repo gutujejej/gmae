@@ -18,7 +18,7 @@
 const crypto = require('crypto');
 
 const MAX_IMG_BYTES = 1.5 * 1024 * 1024;
-const LOGO_GAMES = ['aviator', 'bingo', 'keno', 'sports', 'slots', 'jet', 'road', 'fruit', 'blackjack', 'roulette', 'baccarat'];
+const LOGO_GAMES = ['aviator', 'bingo', 'keno', 'sports', 'slots', 'jet', 'road', 'fruit', 'blackjack', 'roulette', 'baccarat', 'plinko', 'dice', 'hilo', 'penalty', 'wheel', 'scratch', 'dragon', 'animal'];
 const LOGO_BUCKET = 'game-logos';
 const LOGO_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
