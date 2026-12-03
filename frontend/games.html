@@ -119,11 +119,20 @@ textarea{resize:none}
 .tile.coinflip .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:30px;letter-spacing:.02em}
 .tile.coinflip .nm b{color:#f4b740}
 .tile.slots{background:linear-gradient(150deg,#4a0b17,#16100a 70%)}
-.tile.slots .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:30px;letter-spacing:.02em}
+.tile.slots .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:26px;line-height:1;letter-spacing:.02em}
 .tile.slots .nm b{color:#f4b740}
-.tile.slots .s77{position:absolute;right:16px;top:10px;font-family:var(--display);font-weight:900;font-style:italic;font-size:46px;line-height:1;letter-spacing:-.04em;color:#ffd23f;-webkit-text-stroke:2px #b3000f;paint-order:stroke fill;text-shadow:0 4px 0 #7a0010,0 0 18px rgba(255,190,40,.55)}
+.tile.slots .s77{position:absolute;right:14px;top:12px;font-family:var(--display);font-weight:900;font-style:italic;font-size:38px;line-height:1;letter-spacing:-.04em;color:#ffd23f;-webkit-text-stroke:2px #b3000f;paint-order:stroke fill;text-shadow:0 4px 0 #7a0010,0 0 18px rgba(255,190,40,.55)}
 .tile.slots .reels3{position:absolute;left:14px;top:14px;display:flex;gap:5px}
-.tile.slots .reels3 i{width:26px;height:44px;border-radius:7px;background:linear-gradient(#1b3a2c,#0c1d15);box-shadow:inset 0 0 0 2px #c8921b}
+.tile.slots .reels3 i{width:20px;height:36px;border-radius:7px;background:linear-gradient(#1b3a2c,#0c1d15);box-shadow:inset 0 0 0 2px #c8921b}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 8px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;background:transparent;border:1px solid rgba(127,127,127,.5);color:inherit;font-weight:700;font-size:13.5px;padding:7px 16px;border-radius:999px;transition:background .15s,border-color .15s}
+.cats button[aria-pressed=true]{background:rgba(43,212,125,.14);border-color:#2bd47d}
+.tile[hidden]{display:none}
+.tile.soon{background:linear-gradient(150deg,var(--c1),var(--c2))}
+.tile.soon .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:24px;letter-spacing:.01em}
+.tile.soon .emo{position:absolute;left:14px;top:14px;font-size:36px;line-height:1;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
+.tile .live.csb{background:rgba(255,255,255,.2);color:#fff;font-size:9px;letter-spacing:.02em;padding:3px 7px;right:10px;top:10px}
 .tile.coinflip .coinart{position:absolute;right:14px;top:14px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;color:#3a2a00;background:radial-gradient(circle at 35% 30%,#ffe19a,#f4b740 55%,#c98a0a);box-shadow:inset 0 0 0 5px rgba(0,0,0,.14),0 6px 10px -4px rgba(0,0,0,.5)}
 .tile.sports{background:linear-gradient(150deg,#1b8a3d,#0b3d1f)}
 .tile.sports .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:34px}
@@ -497,14 +506,17 @@ textarea{resize:none}
       <span class="lbgo">Open</span>
     </button>
     <div class="sec">Games</div>
-    <div class="tiles">
-      <button class="tile av" id="tileAv" aria-label="Play Aviator">
+    <div class="cats" id="cats">
+      <button data-cat="all" aria-pressed="true">All</button><button data-cat="crash" aria-pressed="false">Crash</button><button data-cat="slots" aria-pressed="false">Slots</button><button data-cat="table" aria-pressed="false">Table</button><button data-cat="instant" aria-pressed="false">Instant</button><button data-cat="sports" aria-pressed="false">Sports</button>
+    </div>
+    <div class="tiles" id="tileGrid">
+      <button class="tile av" data-cat="crash" id="tileAv" aria-label="Play Aviator">
         <img id="tilePlane" alt="" src="">
         <span class="live" id="tileLive">LIVE</span>
         <span class="nm">Aviator</span>
         <span class="sub">Cash out before it flies away</span>
       </button>
-      <button class="tile bingo" id="tileBingo" aria-label="Play Bingo">
+      <button class="tile bingo" data-cat="instant" id="tileBingo" aria-label="Play Bingo">
         <div class="balls">
           <i style="left:12%;top:14%;width:46px;height:46px;background:#2F63D8;font-size:15px">B7</i>
           <i style="left:46%;top:24%;width:54px;height:54px;background:#D9453B;font-size:18px">I22</i>
@@ -513,39 +525,63 @@ textarea{resize:none}
         <span class="nm">Bingo</span>
         <span class="sub">Pick a card, win the pool</span>
       </button>
-    </div>
-    <div class="tiles" style="padding-top:12px">
-      <button class="tile keno" id="tileKeno" aria-label="Play Keno">
+      <button class="tile keno" data-cat="instant" id="tileKeno" aria-label="Play Keno">
         <i style="left:12%;top:14%;width:46px;height:46px;background:#1a63b8;font-size:16px">7</i>
         <i style="left:44%;top:26%;width:54px;height:54px;background:#13854a;font-size:20px">42</i>
         <i style="left:20%;top:46%;width:40px;height:40px;background:#c4631a;font-size:14px">63</i>
         <span class="nm">FAST <b>KENO</b></span>
         <span class="sub">Pick up to 10 numbers</span>
       </button>
-      <button class="tile sports" id="tileSports" aria-label="Sports betting">
+      <button class="tile sports" data-cat="sports" id="tileSports" aria-label="Sports betting">
         <div class="odds"><i>1</i><i>X</i><i>2</i></div><span class="ball"><svg class="ico"><use href="#i-ball"/></svg></span>
         <span class="nm">Sports</span>
         <span class="sub">Soccer odds · multi bets</span>
       </button>
-    </div>
-    <div class="tiles" style="padding-top:12px">
-      <button class="tile mines" id="tileMines" aria-label="Play Mines">
+      <button class="tile mines" data-cat="instant" id="tileMines" aria-label="Play Mines">
         <div class="mgrid"><i></i><i class="g"></i><i></i><i></i><i class="g"></i><i class="b"></i><i></i><i class="g"></i><i></i></div>
         <span class="nm">MINES</span>
         <span class="sub">Find gems, avoid the mines</span>
       </button>
-      <button class="tile coinflip" id="tileCoin" aria-label="Play Coin Flip">
+      <button class="tile coinflip" data-cat="instant" id="tileCoin" aria-label="Play Coin Flip">
         <span class="coinart">x1.94</span>
         <span class="nm">COIN <b>FLIP</b></span>
         <span class="sub">Call it, double up</span>
       </button>
-    </div>
-    <div class="tiles" style="padding-top:12px;grid-template-columns:1fr">
-      <button class="tile slots" id="tileSlots" aria-label="Play 77 Multi Hot">
+      <button class="tile slots" data-cat="slots" id="tileSlots" aria-label="Play 77 Multi Hot">
         <div class="reels3"><i></i><i></i><i></i></div>
         <span class="s77">77</span>
         <span class="nm">MULTI <b>HOT</b></span>
-        <span class="sub">Slots · 5 lines · multiplier up to 7x</span>
+        <span class="sub">5 lines · up to 7x</span>
+      </button>
+      <button class="tile soon" data-cat="crash" id="tileJet" aria-label="Jet Crash (coming soon)" style="--c1:#3a0b2a;--c2:#120716">
+        <span class="emo">✈️</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Jet Crash</span>
+        <span class="sub">Fly high, cash out</span>
+      </button>
+      <button class="tile soon" data-cat="crash" id="tileRoad" aria-label="Cross the Road (coming soon)" style="--c1:#3b2c06;--c2:#17110a">
+        <span class="emo">🐔</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Cross the Road</span>
+        <span class="sub">Step by step, grow the win</span>
+      </button>
+      <button class="tile soon" data-cat="slots" id="tileFruit" aria-label="Fruit Slots (coming soon)" style="--c1:#4a0b17;--c2:#16100a">
+        <span class="emo">🍒</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Fruit Slots</span>
+        <span class="sub">Classic fruits, big wins</span>
+      </button>
+      <button class="tile soon" data-cat="table" id="tileBj" aria-label="Blackjack (coming soon)" style="--c1:#0f3a2a;--c2:#071a13">
+        <span class="emo">🃏</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Blackjack</span>
+        <span class="sub">Beat the dealer to 21</span>
+      </button>
+      <button class="tile soon" data-cat="table" id="tileRou" aria-label="Roulette (coming soon)" style="--c1:#2a0f3a;--c2:#12071a">
+        <span class="emo">🎡</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Roulette</span>
+        <span class="sub">Spin the wheel</span>
+      </button>
+      <button class="tile soon" data-cat="table" id="tileBac" aria-label="Baccarat (coming soon)" style="--c1:#12283f;--c2:#0a141f">
+        <span class="emo">🎴</span><span class="live csb">COMING SOON</span>
+        <span class="nm">Baccarat</span>
+        <span class="sub">Player, banker or tie</span>
       </button>
     </div>
   </section>
@@ -894,6 +930,13 @@ $('tileCoin').onclick = () => { location.href = `coinflip?b=${encodeURIComponent
 $('tileSlots').onclick = () => { location.href = `slots?b=${encodeURIComponent(BOT)}`; };
 $('tileLeader').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
 $('tileAv').onclick = () => openGame();
+document.querySelectorAll('.tile.soon').forEach((t) => { t.onclick = () => toast('Coming soon'); });
+$('cats').onclick = (e) => {
+  const b = e.target.closest('button[data-cat]'); if (!b) return;
+  const c = b.dataset.cat;
+  $('cats').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  document.querySelectorAll('#tileGrid .tile').forEach((t) => { t.hidden = c !== 'all' && t.dataset.cat !== c; });
+};
 
 /* ================================================================= */
 /* Wallet                                                              */
@@ -1229,7 +1272,7 @@ function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overvi
 /* Game logos: shown on the lobby tiles. Admins upload them from the   */
 /* Admin > Logos tab (PNG, JPG or WebP, resized in the browser).       */
 /* ================================================================= */
-const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots']];
+const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'Jet Crash', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac']];
 let LOGOS = {};
 function applyLogos(map) {
   LOGOS = map || {};
