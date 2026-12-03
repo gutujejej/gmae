@@ -126,8 +126,9 @@ textarea{resize:none}
 .tile.slots .reels3 i{width:20px;height:36px;border-radius:7px;background:linear-gradient(#1b3a2c,#0c1d15);box-shadow:inset 0 0 0 2px #c8921b}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 8px;scrollbar-width:none}
 .cats::-webkit-scrollbar{display:none}
-.cats button{flex:none;background:transparent;border:1px solid rgba(127,127,127,.5);color:inherit;font-weight:700;font-size:13.5px;padding:7px 16px;border-radius:999px;transition:background .15s,border-color .15s}
-.cats button[aria-pressed=true]{background:rgba(43,212,125,.14);border-color:#2bd47d}
+.cats button{flex:none;background:transparent;border:1px solid rgba(217,199,186,.45);color:#D9C7BA;font-weight:600;font-size:13.5px;padding:8px 18px;border-radius:18px;transition:color .18s,background .18s,border-color .18s}
+.cats button[aria-pressed=true]{color:#F6A04D;background:rgba(246,160,77,.12);border-color:rgba(246,160,77,.55)}
+.cats button:active{transform:scale(.96)}
 .tile[hidden]{display:none}
 .tile.soon{background:linear-gradient(150deg,var(--c1),var(--c2))}
 .tile.soon .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:24px;letter-spacing:.01em}
@@ -1415,6 +1416,7 @@ async function aRequests() {
   try {
     const r = await adm('/requests');
     const dep = r.deposits.map((d) => `<div class="req"><b>${fmt(d.amount)} ETB</b> · Games wallet<br><span class="muted">User ${d.telegram_id} · ${esc(d.note)}</span>
+      <div class="cprow">${((d.note || '').match(/:\s*([A-Za-z0-9]{6,})/) || [])[1] ? `<button data-copy="${esc((d.note.match(/:\s*([A-Za-z0-9]{6,})/) || [])[1])}">Copy transaction number</button>` : ''}<button data-copy="${Number(d.amount) || 0}">Copy amount</button></div>
       <div class="acts"><button class="ok" data-a="dep-ok" data-id="${d.id}">Approve</button><button class="no" data-a="dep-no" data-id="${d.id}">Reject</button></div></div>`).join('');
     const wd = r.withdrawals.map((w) => `<div class="req"><b>${fmt(w.amount)} ETB</b> · from Games wallet<br><span class="muted">User ${w.telegram_id} · send to <b>${esc(w.phone)}</b></span>
       <div class="cprow"><button data-copy="${esc(w.phone)}">Copy Telebirr number</button><button data-copy="${Number(w.amount) || 0}">Copy amount</button></div>
