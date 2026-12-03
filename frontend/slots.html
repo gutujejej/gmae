@@ -966,6 +966,14 @@ updateUI();
 if (!tg || !tg.initData || !BOT){ $('#authFail').hidden = false; return; }
 tg.ready(); tg.expand();
 load().catch(e => { toast(e.message); });
+// show the logo the admin uploaded for Slots (Games admin > Logos); the built-in artwork stays if there is none
+api(`/api/mini/${BOT}/logos`).then(r => {
+  const url = r && r.logos && r.logos.slots; if (!url) return;
+  const box = document.querySelector('.stage .logo'), img = new Image();
+  img.alt = '77 Multi Hot'; img.style.cssText = 'max-height:100%;max-width:90%;object-fit:contain';
+  img.onload = () => box.replaceChildren(img);
+  img.src = url;
+}).catch(() => {});
 })();
 </script>
 
