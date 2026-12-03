@@ -16,6 +16,7 @@ module.exports = function attachProfile(app, db, { miniAuth }) {
     { key: 'sports', table: 'sports_bets', stake: 'stake', done: (r) => r.status !== 'open' },
     { key: 'mines', table: 'ig_rounds', stake: 'stake', done: (r) => r.status !== 'active', filter: (q) => q.eq('game', 'mines') },
     { key: 'coinflip', table: 'ig_rounds', stake: 'stake', done: (r) => r.status !== 'active', filter: (q) => q.eq('game', 'coinflip') },
+    { key: 'slots', table: 'slot_spins', stake: 'stake', done: () => true },
   ];
 
   async function gameStats(botId, tg) {

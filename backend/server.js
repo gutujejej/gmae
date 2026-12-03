@@ -605,6 +605,7 @@ require('./invite-contest')(app, db, { requireAdmin, miniAuth, registry: { get: 
 require('./daily-coupon')(app, db, { requireAdmin, MINIAPP_BASE }); // daily coupon picture posted 04:00 PM, reminders until 10:00 PM (needs daily-coupon.sql)
 const kenoApi = require('./keno')(app, db, { miniAuth });      // Fast Keno
 require('./instant-games')(app, db, { miniAuth });             // Mines + Coin Flip (sql/2026-12_mines_coinflip.sql)
+require('./slots')(app, db, { miniAuth });                      // 77 Multi Hot slot (backend/slots.sql)
 const sportsApi = require('./sports')(app, db, { miniAuth });    // sports betting (needs game-admin loaded first)
 require('./partners')(app, db, { miniAuth, leagues: sportsApi.LEAGUES, paytable: kenoApi.PAYTABLE, port: PORT }); // partner API (sports, Aviator, Keno)
 require('./jb-index')(app, db, { publicUrl: PUBLIC_URL, frontendUrl: FRONTEND_URL }); // Join & Earn platform (own tables jb_*, own admins, routes /jb/*)
