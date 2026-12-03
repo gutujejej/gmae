@@ -433,6 +433,25 @@ const SFX={
   whoosh(){noise(.25,.1)}
 };
 
+
+/* ---------- sound files: upload mp3s to the /sounds folder (cr-hop, cr-land, cr-crash, cr-cash, cr-horn, cr-whoosh, cr-music).
+   A file that is missing falls back to the built-in synthesized sound. ---------- */
+const SND={ok:{},el:{}};
+['hop','land','crash','cash','horn','whoosh','music'].forEach(n=>{const a=new Audio('/sounds/cr-'+n+'.mp3');a.preload='auto';if(n==='music'){a.loop=true;a.volume=.35}
+  a.addEventListener('canplaythrough',()=>{SND.ok[n]=1});a.addEventListener('error',()=>{SND.ok[n]=0});SND.el[n]=a;try{a.load()}catch(e){}});
+function sndPlay(n,vol){if(!soundOn||!SND.ok[n])return false;const a=SND.el[n];try{a.currentTime=0;a.volume=vol==null?1:vol;const r=a.play();if(r&&r.catch)r.catch(()=>{})}catch(e){}return true}
+const SYN=Object.assign({},SFX);
+SFX.hop=()=>{sndPlay('hop')||SYN.hop()};
+SFX.land=l=>{sndPlay('land')||SYN.land(l)};
+SFX.crash=()=>{sndPlay('crash')||SYN.crash()};
+SFX.cash=()=>{sndPlay('cash')||SYN.cash()};
+SFX.horn=()=>{sndPlay('horn')||SYN.horn()};
+SFX.whoosh=()=>{sndPlay('whoosh',.7)||SYN.whoosh()};
+let sndUnlocked=false;
+addEventListener('pointerdown',()=>{if(sndUnlocked)return;sndUnlocked=true;Object.keys(SND.el).forEach(n=>{if(!SND.ok[n])return;const a=SND.el[n];a.muted=true;const r=a.play();if(r&&r.then)r.then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})})},{once:true});
+setInterval(()=>{const a=SND.el.music;if(!a||!SND.ok.music)return;
+  if(SET.music&&soundOn&&sndUnlocked&&!document.hidden){if(a.paused){const r=a.play();if(r&&r.catch)r.catch(()=>{})}}else if(!a.paused)a.pause()},600);
+
 /* ---------- particles (world coords) ---------- */
 const P=o=>parts.push(Object.assign({k:'dust',x:0,y:0,vx:0,vy:0,life:1,max:1,r:2,gr:0,rot:0,vr:0,c:'#ddd',g:0},o,{max:o.life||1}));
 function dust(x,y,n=7){for(let i=0;i<n;i++)P({k:'dust',x:x+rnd(-12,12),y:y+rnd(-3,2),vx:rnd(-26,26),vy:rnd(-16,-3),r:rnd(2,4),gr:rnd(5,9),life:rnd(.35,.6),c:'rgb(206,198,190)'})}
@@ -763,7 +782,7 @@ $('#avatar').onclick=()=>{SET.av=(SET.av+1)%AVS.length;showAv();saveSet()};
 $('#pname').onchange=()=>{SET.name=($('#pname').value.trim()||'Player').slice(0,12);saveSet()};
 const NOTES=[0,3,7,10,12,10,7,3];let mi=0;
 setInterval(()=>{
-  if(!SET.music||!AC||AC.state!=='running'||document.hidden)return;
+  if(SND.ok.music||!SET.music||!AC||AC.state!=='running'||document.hidden)return;
   const f=196*Math.pow(2,NOTES[mi%8]/12)*(Math.floor(mi/8)%2?1.122:1);mi++;
   const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.03,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.3);

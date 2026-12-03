@@ -139,7 +139,7 @@ tr.me td{color:var(--yellow);font-weight:700}
 <body>
 <div class="app">
   <header class="top">
-    <div class="left"><a class="back" id="back" href="#" aria-label="Back to lobby"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><div class="brand">Jet<b>X</b></div></div>
+    <div class="left"><a class="back" id="back" href="#" aria-label="Back to lobby"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><div class="brand">Jet<b>X</b></div><button id="sndBtn" aria-label="Sound on/off" style="margin-left:10px;width:34px;height:34px;border-radius:50%;background:#1b2130;color:#cfd6e6;font-size:16px;line-height:1">🔊</button></div>
     <button class="bal" id="bal" title="Deposit">
       <svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><ellipse cx="11" cy="19" rx="9" ry="5" fill="#c99a12"/><ellipse cx="11" cy="16" rx="9" ry="5" fill="#ffdd1f"/><ellipse cx="19" cy="11" rx="9" ry="5" fill="#c99a12"/><ellipse cx="19" cy="8" rx="9" ry="5" fill="#ffe96a"/><ellipse cx="19" cy="8" rx="5" ry="2.4" fill="#e4b61b"/></svg>
       <b id="balv">0.00</b><span>ETB</span>
@@ -263,13 +263,36 @@ const locked=p=>p.st==='placed'||p.st==='queued'||p.st==='won'||p.busy;
 let toastH;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastH);toastH=setTimeout(()=>t.classList.remove('on'),2200)}
 
+/* ---------- sounds: upload the mp3 files to the /sounds folder (jx-bet, jx-takeoff, jx-fly, jx-cash, jx-crash, jx-tick). A missing file is simply silent. ---------- */
+const SND={on:(()=>{try{return localStorage.getItem('jx_snd')!=='0'}catch(e){return true}})(),ok:{},el:{}};
+['bet','takeoff','fly','cash','crash'].forEach(n=>{const a=new Audio('/sounds/jx-'+n+'.mp3');a.preload='auto';if(n==='fly')a.loop=true;a.addEventListener('canplaythrough',()=>{SND.ok[n]=1});a.addEventListener('error',()=>{SND.ok[n]=0});SND.el[n]=a;try{a.load()}catch(e){}});
+function snd(n,vol){if(!SND.on||!SND.ok[n])return;const a=SND.el[n];try{a.currentTime=0;a.volume=vol==null?1:vol;const r=a.play();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+function sndStop(n){const a=SND.el[n];if(a&&SND.ok[n]){try{a.pause();a.currentTime=0}catch(e){}}}
+let sndUnlocked=false;
+addEventListener('pointerdown',()=>{if(sndUnlocked)return;sndUnlocked=true;Object.keys(SND.el).forEach(n=>{if(!SND.ok[n]||n==='fly'&&phase==='fly')return;const a=SND.el[n];a.muted=true;const r=a.play();if(r&&r.then)r.then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})})},{once:true});
+const sndBtn=document.getElementById('sndBtn');
+function sndPaint(){sndBtn.textContent=SND.on?'\u{1F50A}':'\u{1F507}'}
+sndBtn.onclick=()=>{SND.on=!SND.on;try{localStorage.setItem('jx_snd',SND.on?'1':'0')}catch(e){}if(!SND.on)sndStop('fly');else if(phase==='fly')snd('fly',.6);sndPaint()};sndPaint();
+let sndPhase=phase;
+setInterval(()=>{
+  if(phase!==sndPhase){
+    if(phase==='fly'){if(flyT<1.5)snd('takeoff');snd('fly',.6)}
+    if(sndPhase==='fly'){sndStop('fly');if(phase==='crash')snd('crash')}
+    sndPhase=phase;P.forEach(p=>{p.sfx=false});
+  }
+  if(phase==='fly'){
+    const a=SND.el.fly;if(a)try{a.playbackRate=Math.min(1.6,1+(mult-1)*.04)}catch(e){}
+    P.forEach(p=>{if(p.st==='placed'&&p.auto&&!p.sfx&&mult>=p.auto){p.sfx=true;snd('cash')}});
+  }
+},80);
+
 async function placeBet(i,amt){
   const p=P[i];if(p.busy)return;
   if(!enabled){toast('JetX is switched off right now.');p.st='idle';refreshAll();return}
   p.busy=true;refreshAll();
   try{
     const r=await api(`/api/mini/${BOT}/jetx/bet`,'POST',{slot:i+1,amount:amt,auto_cashout_at:autoCol?p.tgt:null});
-    balance=r.balance;p.st='placed';p.stake=amt;p.auto=autoCol?p.tgt:null;
+    balance=r.balance;p.st='placed';p.stake=amt;p.auto=autoCol?p.tgt:null;snd('bet');
   }catch(e){
     if(e.status===400&&/closed/i.test(e.message)){p.queued=amt;p.st='queued';toast('Bet placed for the next round')}
     else{p.st='idle';toast(e.message);if(e.status===402){autoBet=false;$('#autoBet').setAttribute('aria-pressed','false')}}
@@ -286,7 +309,7 @@ async function collect(i){
   const p=P[i];if(p.busy)return;p.busy=true;refreshAll();
   try{
     const r=await api(`/api/mini/${BOT}/jetx/cashout`,'POST',{slot:i+1});
-    balance=r.balance;p.st='won';p.cash=r.mult;p.win=r.payout;
+    balance=r.balance;p.st='won';p.cash=r.mult;p.win=r.payout;snd('cash');
     toast('Collected at '+r.mult.toFixed(2)+'x  +'+fmt(r.payout)+' ETB');
   }catch(e){toast(e.message);syncMe()}
   p.busy=false;refreshAll();
