@@ -109,6 +109,10 @@ textarea{resize:none}
 .tile.keno .nm{font-family:var(--display);font-weight:900;font-style:italic;color:#fff;font-size:32px}
 .tile.keno .nm b{color:#2bd47d}
 .tile.keno i{position:absolute;border-radius:50%;font-style:normal;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:900;color:#fff;border:3px solid #fff;box-shadow:0 6px 10px -4px rgba(0,0,0,.5)}
+.tile.jetx{background:linear-gradient(150deg,#1a1d2b,#0b0d14)}
+.tile.jetx .nm{font-family:var(--display);font-weight:900;font-style:italic;color:#fff;font-size:34px;letter-spacing:-.02em}
+.tile.jetx .nm b{color:#ffdd1f}
+.tile.jetx .jetart{position:absolute;left:10px;top:12px;width:62%;height:auto;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
 .tile.mines{background:linear-gradient(150deg,#1d2b3a,#0e1620)}
 .tile.mines .nm{font-family:var(--display);font-weight:900;color:#fff;font-size:32px;letter-spacing:.02em}
 .tile.mines .mgrid{position:absolute;left:14px;top:14px;display:grid;grid-template-columns:repeat(3,26px);gap:5px}
@@ -558,9 +562,10 @@ textarea{resize:none}
         <span class="nm">MULTI <b>HOT</b></span>
         <span class="sub">5 lines · up to 7x</span>
       </button>
-      <button class="tile soon" data-cat="crash" id="tileJet" aria-label="Jet Crash (coming soon)" style="--c1:#3a0b2a;--c2:#120716">
-        <span class="emo">✈️</span><span class="live csb">COMING SOON</span>
-        <span class="nm">Jet Crash</span>
+      <button class="tile jetx" data-cat="crash" id="tileJet" aria-label="Play JetX">
+        <svg class="jetart" viewBox="0 0 120 70" aria-hidden="true"><path d="M4 64 C40 62 70 48 112 8" fill="none" stroke="#ffdd1f" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/><path d="M96 20l22-16-8 26-6-4z" fill="#ffdd1f"/><path d="M96 20l-12 4 14 10z" fill="#ff9a1f"/></svg>
+        <span class="live">LIVE</span>
+        <span class="nm">JET<b>X</b></span>
         <span class="sub">Fly high, cash out</span>
       </button>
       <button class="tile soon" data-cat="crash" id="tileRoad" aria-label="Cross the Road (coming soon)" style="--c1:#3b2c06;--c2:#17110a">
@@ -973,6 +978,7 @@ $('tileSports').onclick = () => { location.href = `sports?b=${encodeURIComponent
 $('tileMines').onclick = () => { location.href = `mines?b=${encodeURIComponent(BOT)}`; };
 $('tileCoin').onclick = () => { location.href = `coinflip?b=${encodeURIComponent(BOT)}`; };
 $('tileSlots').onclick = () => { location.href = `slots?b=${encodeURIComponent(BOT)}`; };
+$('tileJet').onclick = () => { location.href = `jetx?b=${encodeURIComponent(BOT)}`; };
 $('tileLeader').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
 $('tileAv').onclick = () => openGame();
 document.querySelectorAll('.tile.soon').forEach((t) => { t.onclick = () => toast('Coming soon'); });
@@ -1317,7 +1323,7 @@ function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overvi
 /* Game logos: shown on the lobby tiles. Admins upload them from the   */
 /* Admin > Logos tab (PNG, JPG or WebP, resized in the browser).       */
 /* ================================================================= */
-const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'Jet Crash', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac'], ['plinko', 'Plinko', 'tilePlinko'], ['dice', 'Dice', 'tileDice'], ['hilo', 'Hi-Lo', 'tileHilo'], ['penalty', 'Penalty Shootout', 'tilePenalty'], ['wheel', 'Lucky Wheel', 'tileWheel'], ['scratch', 'Scratch Cards', 'tileScratch'], ['dragon', 'Dragon Tiger', 'tileDragon'], ['animal', 'Animal Slots', 'tileAnimal']];
+const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'JetX', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac'], ['plinko', 'Plinko', 'tilePlinko'], ['dice', 'Dice', 'tileDice'], ['hilo', 'Hi-Lo', 'tileHilo'], ['penalty', 'Penalty Shootout', 'tilePenalty'], ['wheel', 'Lucky Wheel', 'tileWheel'], ['scratch', 'Scratch Cards', 'tileScratch'], ['dragon', 'Dragon Tiger', 'tileDragon'], ['animal', 'Animal Slots', 'tileAnimal']];
 let LOGOS = {};
 function applyLogos(map) {
   LOGOS = map || {};
@@ -1637,6 +1643,11 @@ async function aSettings() {
         <div class="field2">${f('sBmin', 'Minimum bet', v.aviator_min_bet)}${f('sBmax', 'Maximum bet', v.aviator_max_bet)}</div>
         ${f('sRes', 'Payout reserve (ETB)', v.aviator_reserve)}
         <p class="muted" style="margin-top:8px">Aviator never pays out more than the stakes in a round + the profit it has already made + this reserve.</p></div>
+      <div class="panel"><h3>JetX</h3>
+        <div class="sw2"><span>JetX is on</span><span class="tgl ${v.jetx_enabled === false ? '' : 'on'}" id="sJx"></span></div>
+        <div class="field2">${f('sJxMin', 'Minimum bet', v.jetx_min_bet)}${f('sJxMax', 'Maximum bet', v.jetx_max_bet)}</div>
+        ${f('sJxRes', 'Payout reserve (ETB)', v.jetx_reserve)}
+        <p class="muted" style="margin-top:8px">JetX never pays out more than the stakes in a round + the JetX profit so far + this reserve. If the reserve is empty, the Aviator reserve is used.</p></div>
       <div class="pad"><div id="sMsg"></div><button class="btn go" id="sSave" style="margin-top:6px">Save settings</button></div>`;
     let kn = v.keno_enabled !== false;
     $('sKn').onclick = () => { kn = !kn; $('sKn').classList.toggle('on', kn); };
@@ -1646,6 +1657,8 @@ async function aSettings() {
     $('sCf').onclick = () => { cf = !cf; $('sCf').classList.toggle('on', cf); };
     let av = v.aviator_enabled !== false;
     $('sAv').onclick = () => { av = !av; $('sAv').classList.toggle('on', av); };
+    let jx = v.jetx_enabled !== false;
+    $('sJx').onclick = () => { jx = !jx; $('sJx').classList.toggle('on', jx); };
     $('sSave').onclick = async () => {
       try {
         await adm('/settings', 'PUT', {
@@ -1655,6 +1668,7 @@ async function aSettings() {
           mines_enabled: mn, mines_min_bet: $('sMnMin').value, mines_max_bet: $('sMnMax').value, mines_max_payout: $('sMnPay').value,
           coinflip_enabled: cf, coinflip_min_bet: $('sCfMin').value, coinflip_max_bet: $('sCfMax').value, coinflip_max_payout: $('sCfPay').value,
           slots_enabled: sl, slots_min_bet: $('sSlMin').value, slots_max_bet: $('sSlMax').value, slots_max_payout: $('sSlPay').value,
+          jetx_enabled: jx, jetx_min_bet: $('sJxMin').value, jetx_max_bet: $('sJxMax').value, jetx_reserve: $('sJxRes').value,
           aviator_enabled: av, aviator_min_bet: $('sBmin').value, aviator_max_bet: $('sBmax').value, aviator_reserve: $('sRes').value,
         });
         $('sMsg').innerHTML = '<div class="msg ok">Saved.</div>';
