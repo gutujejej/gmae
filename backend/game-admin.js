@@ -18,7 +18,7 @@
 const crypto = require('crypto');
 
 const MAX_IMG_BYTES = 1.5 * 1024 * 1024;
-const LOGO_GAMES = ['aviator', 'bingo', 'keno', 'sports', 'slots'];
+const LOGO_GAMES = ['aviator', 'bingo', 'keno', 'sports', 'slots', 'jet', 'road', 'fruit', 'blackjack', 'roulette', 'baccarat'];
 const LOGO_BUCKET = 'game-logos';
 const LOGO_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -177,7 +177,7 @@ module.exports = function attachGameAdmin(app, db, { miniAuth, MINIAPP_BASE, pre
   adminRoute('post', '/logos', async (req, res) => {
     const b = req.body || {};
     const game = String(b.game || '');
-    if (!LOGO_GAMES.includes(game)) throw new HttpError(400, 'Choose a game: Aviator, Bingo, Keno, Sports or Slots.');
+    if (!LOGO_GAMES.includes(game)) throw new HttpError(400, 'Choose a game from the list.');
     const img = decodeImage(b.image);
     const path = `${req.g.botId}/${game}-${crypto.randomUUID()}.${img.ext}`;
     const up = await db.storage.from(LOGO_BUCKET).upload(path, img.buf, { contentType: LOGO_TYPES[img.ext], upsert: false });
