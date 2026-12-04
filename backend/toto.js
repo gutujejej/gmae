@@ -22,84 +22,6 @@ const clean = (v, max = 500) => (v === null || v === undefined ? '' : String(v)
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/[<>]/g, '').trim().slice(0, max));
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
-/* ------------------------------------------------------------------ premium (custom) emoji
-   The admin sets the IDs in the mini app: Admin > Settings > Emoji (saved as setting 'emoji_ids').
-   An empty ID means the normal fallback emoji is shown, so nothing breaks.
-   Premium emoji in messages need the bot OWNER to have Telegram Premium (or a Fragment username). */
-const EMOJI_SLOTS = [
-  // [key, label, fallback, group]  group 'text' = inside the message, 'button' = small icon on a button
-  ['method',   'Method line',            '✅', 'text'],
-  ['network',  'Network line',           '🌐', 'text'],
-  ['rate',     'Rate line',              '💱', 'text'],
-  ['avail',    'Available line',         '🟢', 'text'],
-  ['limits',   'Min / Max line',         '📋', 'text'],
-  ['ok',       'Order title',            '✅', 'text'],
-  ['usdt',     'USDT amount',            '💵', 'text'],
-  ['pay',      'Pay exactly',            '💰', 'text'],
-  ['account',  'Account line',           '👤', 'text'],
-  ['wallet',   'Wallet line',            '👛', 'text'],
-  ['clock',    'Pay within line',        '⏱', 'text'],
-  ['telebirr', 'Telebirr logo',          '📱', 'text'],
-  ['cbe',      'CBE logo',               '🏦', 'text'],
-  ['polygon',  'Polygon logo',           '🟣', 'text'],
-  ['bep20',    'BEP20 logo',             '🟡', 'text'],
-  ['trc20',    'TRC20 logo',             '🔴', 'text'],
-  ['btn_amount',         'Button: 10 / 20 / 50 / 100 USDT', '💵', 'button'],
-  ['btn_custom',         'Button: Type custom amount',      '✏️', 'button'],
-  ['btn_change_network', 'Button: Change network',          '🔁', 'button'],
-  ['btn_change_method',  'Button: Change method',           '🔁', 'button'],
-  ['btn_change_amount',  'Button: Change amount',           '🔁', 'button'],
-  ['btn_cancel',         'Button: Cancel Order',            '❌', 'button'],
-  ['btn_copy_amount',    'Button: Copy amount',             '📋', 'button'],
-  ['btn_copy_account',   'Button: Copy account',            '📋', 'button'],
-  ['btn_status',         'Button: Order status',            '📄', 'button'],
-  ['btn_method_telebirr','Button: Telebirr',                '📱', 'button'],
-  ['btn_method_cbe',     'Button: CBE',                     '🏦', 'button'],
-  ['btn_net_polygon',    'Button: Polygon',                 '🟣', 'button'],
-  ['btn_net_bep20',      'Button: BEP20',                   '🟡', 'button'],
-  ['btn_net_trc20',      'Button: TRC20',                   '🔴', 'button'],
-];
-const EMOJI_FALLBACK = Object.fromEntries(EMOJI_SLOTS.map((x) => [x[0], x[2]]));
-const EMOJI_DEFAULT_IDS = { telebirr: '5796366529855494419', cbe: '5796558527778527912' }; // used until the admin sets his own
-let EMO = { ...EMOJI_DEFAULT_IDS };
-let emoLoadedAt = 0;
-const ID_RE = /^\d{5,25}$/;
-function setEmojiCache(ids) {
-  // before the admin saves anything the built-in Telebirr/CBE ids are used; after that only what he saved
-  const saved = ids && typeof ids === 'object' && !Array.isArray(ids);
-  const next = saved ? {} : { ...EMOJI_DEFAULT_IDS };
-  if (saved) for (const [k, v] of Object.entries(ids)) { if (EMOJI_FALLBACK[k] !== undefined && ID_RE.test(String(v))) next[k] = String(v); }
-  EMO = next; emoLoadedAt = Date.now();
-}
-const E = (k) => {
-  const fb = EMOJI_FALLBACK[k]; if (fb === undefined) return '';
-  return EMO[k] ? `<tg-emoji emoji-id="${EMO[k]}">${fb}</tg-emoji>` : fb;
-};
-// which emoji slot a button uses
-function buttonSlot(b) {
-  const cb = b.callback_data || '';
-  if (b.copy_text) return /^Copy account/i.test(b.text || '') ? 'btn_copy_account' : 'btn_copy_amount';
-  if (cb === 'cancel') return 'btn_cancel';
-  if (cb === 'a:c') return 'btn_custom';
-  if (/^a:\d/.test(cb)) return 'btn_amount';
-  if (cb === 'b:network') return 'btn_change_network';
-  if (cb === 'b:method') return 'btn_change_method';
-  if (cb === 'b:amount') return 'btn_change_amount';
-  if (/^st:/.test(cb)) return 'btn_status';
-  let m = cb.match(/^m:(\w+)$/); if (m) return `btn_method_${m[1]}`;
-  m = cb.match(/^n:(\w+)$/); if (m) return `btn_net_${m[1]}`;
-  return null;
-}
-function withButtonIcons(markup) {
-  if (!markup || !Array.isArray(markup.inline_keyboard)) return markup;
-  return { ...markup, inline_keyboard: markup.inline_keyboard.map((row) => row.map((b) => {
-    const k = buttonSlot(b);
-    return k && EMO[k] ? { ...b, icon_custom_emoji_id: EMO[k] } : b;
-  })) };
-}
-const stripButtonIcons = (markup) => (!markup || !Array.isArray(markup.inline_keyboard) ? markup
-  : { ...markup, inline_keyboard: markup.inline_keyboard.map((row) => row.map(({ icon_custom_emoji_id, ...rest }) => rest)) });
-const stripTgEmoji = (t) => (typeof t === 'string' ? t.replace(/<tg-emoji[^>]*>([\s\S]*?)<\/tg-emoji>/g, '$1') : t);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const like = (s) => clean(s, 60).replace(/[%,()]/g, '');
 const mustUuid = (v, what = 'id') => { if (!isUuid(v)) throw new HttpError(400, `Bad ${what}`); return v; };
@@ -150,26 +72,13 @@ async function totoRow() {
   }
   return rowCache.row;
 }
-async function rawTg(token, method, body) {
+async function tg(token, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => null);
   if (!j || !j.ok) throw new Error((j && j.description) || `Telegram ${method} failed (${r.status})`);
   return j.result;
-}
-async function tg(token, method, body) {
-  if (method !== 'sendMessage' && method !== 'editMessageText') return rawTg(token, method, body);
-  if (Date.now() - emoLoadedAt > 30000 && db) { try { setEmojiCache((await getSettings()).emoji_ids); } catch (_) { /* keep the old cache */ } }
-  const withIcons = body && body.reply_markup ? { ...body, reply_markup: withButtonIcons(body.reply_markup) } : body;
-  try { return await rawTg(token, method, withIcons); } catch (e) {
-    if (/not modified/i.test(e.message)) throw e;
-    // premium emoji refused (owner has no Premium, bad id, old API): send the same message with the normal emoji
-    const plain = { ...body, text: stripTgEmoji(body.text), ...(body.reply_markup ? { reply_markup: stripButtonIcons(body.reply_markup) } : {}) };
-    if (JSON.stringify(plain) === JSON.stringify(withIcons)) throw e;
-    console.warn('[toto] premium emoji not accepted, sent plain:', e.message);
-    return rawTg(token, method, plain);
-  }
 }
 const pageUrl = (row) => (frontendBase ? `${frontendBase}/toto?b=${row.id}` : '');
 const appButton = (row, label, hash = '') => {
@@ -181,9 +90,7 @@ const say = (row, chatId, text, extra = {}) => tg(row.token, 'sendMessage', { ch
 /* ------------------------------------------------------------------ settings, audit */
 async function getSettings() {
   const rows = ok(await db.from('tt_settings').select('key,value'));
-  const all = Object.fromEntries(rows.map((x) => [x.key, x.value]));
-  setEmojiCache(all.emoji_ids);
-  return all;
+  return Object.fromEntries(rows.map((x) => [x.key, x.value]));
 }
 async function paymentAccounts() {
   const s = await getSettings();
@@ -415,20 +322,8 @@ function readService(b, partial) {
   return out;
 }
 
-const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max', 'usdt_available', 'usdt_networks', 'network_fees', 'cbe_unlock_orders', 'cbe_unlock_volume', 'order_minutes', 'emoji_ids'];
+const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max', 'usdt_available', 'usdt_networks', 'network_fees', 'cbe_unlock_orders', 'cbe_unlock_volume', 'order_minutes'];
 function readSetting(key, value) {
-  if (key === 'emoji_ids') {
-    const src = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    const out = {};
-    for (const [k, v] of Object.entries(src)) {
-      if (EMOJI_FALLBACK[k] === undefined) continue;
-      const id = String(v ?? '').replace(/\s+/g, '');
-      if (!id) continue;
-      if (!ID_RE.test(id)) throw new HttpError(400, `"${k}": the emoji ID must be only digits (like 5796366529855494419)`);
-      out[k] = id;
-    }
-    return out;
-  }
   if (key === 'support_username') return clean(value, 64).replace(/^@/, '');
   if (key === 'usdt_note') return clean(value, 500);
   if (key === 'usdt_rate' || key === 'usdt_min' || key === 'usdt_max') {
@@ -576,9 +471,9 @@ async function screenAmount(row, chat, user, st, msgId, note) {
   const cfg = await botConfig(), hi = topLimit(cfg), fee = feeOf(cfg, st.network);
   const quick = QUICK_USDT.filter((n) => n >= cfg.min && n <= hi).map((n) => ({ text: `${n} USDT`, callback_data: `a:${n}` }));
   await setState(user.telegram_id, { step: 'amount', method: st.method, network: st.network });
-  let t = `${E('method')} Method: ${E(st.method)} <b>${esc(BANKS[st.method].label)}</b>\n${E('network')} Network: ${E(st.network)} <b>${esc(NETWORKS[st.network].label)}</b>\n${E('rate')} Rate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
-  if (cfg.avail > 0) t += `${E('avail')} Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
-  t += `${E('limits')} Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
+  let t = `Method: <b>${esc(BANKS[st.method].label)}</b>\nNetwork: <b>${esc(NETWORKS[st.network].label)}</b>\nRate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
+  if (cfg.avail > 0) t += `Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
+  t += `Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
   if (fee > 0) t += `\n<i>A network fee of ${fmtEtb(fee)} ETB is added to your total.</i>`;
   if (note) t = `${note}\n\n${t}`;
   return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: 'a:c' }], [{ text: 'Change network', callback_data: 'b:network' }, cancelBtn]].filter((r) => r.length));
@@ -593,7 +488,7 @@ async function screenWallet(row, chat, user, st, msgId, note) {
 /* ---------- the order ---------- */
 function orderCardText(order, acct) {
   const d = order.details || {};
-  return `${E('ok')} <b>Order ${esc(order.code)}</b>\n\n${E('usdt')} <b>${fmtUsdt(d.usdt_amount)} USDT</b>\n${E('pay')} Pay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${E(d.method)} ${esc(BANKS[d.method].label)}\n${E('account')} Account: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\n${E('network')} Network: ${E(d.network)} ${esc(NETWORKS[d.network].label)}\n${E('wallet')} Wallet: <code>${esc(d.wallet)}</code>\n\n${E('clock')} Pay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
+  return `<b>Order ${esc(order.code)}</b>\n\n<b>${fmtUsdt(d.usdt_amount)} USDT</b>\nPay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${esc(BANKS[d.method].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\nNetwork: ${esc(NETWORKS[d.network].label)}\nWallet: <code>${esc(d.wallet)}</code>\n\nPay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
 }
 function orderCardKb(order, acct) {
   return [
@@ -693,6 +588,85 @@ async function adminSentHash(row, chat, from, st, text) {
   return say(row, chat, `Order ${esc(order.code)} completed. The customer was told.`);
 }
 
+/* ---------- admin menu in the chat ---------- */
+async function isOwnerId(row, tid) {
+  if (Number(row.store_admin_telegram_id) === Number(tid)) return true;
+  const { data } = await db.from('tt_admins').select('role').eq('telegram_id', tid).maybeSingle();
+  return !!data && data.role === 'superadmin';
+}
+async function setAdminChat(row, id) {
+  const url = pageUrl(row);
+  try {
+    await tg(row.token, 'setMyCommands', { scope: { type: 'chat', chat_id: id }, commands: [
+      { command: 'admin', description: 'Admin menu' },
+      { command: 'start', description: 'Buy USDT' },
+      { command: 'orders', description: 'My orders' },
+      { command: 'cancel', description: 'Cancel the current order' },
+      { command: 'support', description: 'Contact support' },
+    ] });
+    await tg(row.token, 'setChatMenuButton', { chat_id: id, menu_button: url.startsWith('https://') ? { type: 'web_app', text: 'Admin', web_app: { url: url + '#admin' } } : { type: 'commands' } });
+  } catch (e) { /* this admin has not opened the bot yet; it is set again when he sends /admin */ }
+}
+async function adminStats() {
+  const head = (t) => db.from(t).select('id', { count: 'exact', head: true });
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const [wait, made, done] = await Promise.all([
+    head('tt_orders').in('status', ['paid', 'processing']),
+    head('tt_orders').gte('created_at', since),
+    db.from('tt_orders').select('amount,details').eq('status', 'completed').gte('created_at', since).limit(2000),
+  ]);
+  const rows = done.data || [];
+  return { waiting: wait.count || 0, made: made.count || 0, done: rows.length,
+    usdt: rows.reduce((s, o) => s + Number((o.details || {}).usdt_amount || 0), 0), etb: rows.reduce((s, o) => s + Number(o.amount || 0), 0) };
+}
+async function adminMenuText() {
+  const cfg = await botConfig(), s = await adminStats();
+  return `<b>Admin</b>\nRate: ${fmtEtb(cfg.rate)} ETB per USDT\nUSDT in stock: ${fmtUsdt(cfg.avail)}\nOrders waiting for USDT: <b>${s.waiting}</b>`;
+}
+function adminMenuKb(row) {
+  const url = pageUrl(row), kb = [];
+  if (url.startsWith('https://')) kb.push([{ text: 'Open admin panel', web_app: { url: url + '#admin' } }]);
+  kb.push([{ text: 'Orders to send', callback_data: 'am:q' }, { text: 'Last 24 hours', callback_data: 'am:s' }]);
+  kb.push([{ text: 'Set rate', callback_data: 'am:rate' }, { text: 'Set USDT in stock', callback_data: 'am:avail' }]);
+  return kb;
+}
+async function onAdminMenu(row, cq, action) {
+  const from = cq.from, chat = cq.message.chat.id;
+  if (!(await isAdminId(row, from.id))) return answer(row, cq.id, 'Admins only.', true);
+  if (action === 'rate' || action === 'avail') {
+    if (!(await isOwnerId(row, from.id))) return answer(row, cq.id, 'Only the owner can change this.', true);
+    await answer(row, cq.id);
+    await setState(from.id, { step: action === 'rate' ? 'admin_rate' : 'admin_avail' });
+    return say(row, chat, action === 'rate' ? 'Send the new rate in Birr for 1 USDT, for example <code>195</code>.' : 'Send how many USDT you have to sell now. Send <code>0</code> to hide the buy option.');
+  }
+  await answer(row, cq.id);
+  if (action === 's') {
+    const s = await adminStats();
+    return say(row, chat, `<b>Last 24 hours</b>\nOrders created: ${s.made}\nCompleted: ${s.done}\nUSDT sent: <b>${fmtUsdt(s.usdt)}</b>\nBirr received: ${fmtEtb(s.etb)} ETB`);
+  }
+  if (action === 'q') {
+    const { data: list } = await db.from('tt_orders').select('*').in('status', ['paid', 'processing']).order('created_at', { ascending: true }).limit(10);
+    if (!(list || []).length) return say(row, chat, 'No orders are waiting for USDT.');
+    for (const o of list) {
+      const d = o.details || {};
+      await say(row, chat, `<b>Order ${esc(o.code)}</b>\nAmount: <b>${fmtUsdt(d.usdt_amount)} USDT</b>\nNetwork: ${esc((NETWORKS[d.network] || {}).label || d.network)}\nWallet: <code>${esc(d.wallet)}</code>\nPaid: ${fmtEtb(o.amount)} ${esc(o.currency)}`,
+        { reply_markup: { inline_keyboard: [[{ text: 'Mark as sent', callback_data: `adone:${o.id}` }, { text: 'Reject', callback_data: `arej:${o.id}` }]] } });
+    }
+    return;
+  }
+  return say(row, chat, await adminMenuText(), { reply_markup: { inline_keyboard: adminMenuKb(row) } });
+}
+async function adminSetValue(row, chat, from, st, text) {
+  const n = Number(text.replace(',', '.')), isRate = st.step === 'admin_rate';
+  if (!/^\d+([.,]\d+)?$/.test(text) || (isRate && n <= 0)) return say(row, chat, 'Send a number, for example <code>195</code>.');
+  if (!(await isOwnerId(row, from.id))) { await clearState(from.id); return say(row, chat, 'Only the owner can change this.'); }
+  const key = isRate ? 'usdt_rate' : 'usdt_available';
+  ok(await db.from('tt_settings').upsert({ key, value: readSetting(key, String(n)), updated_at: new Date().toISOString() }, { onConflict: 'key' }));
+  await audit({ type: 'admin', id: from.id }, 'settings.update', 'setting', key, { via: 'bot' });
+  await clearState(from.id);
+  return say(row, chat, `${isRate ? 'Rate' : 'USDT in stock'} saved: <b>${fmtEtb(n)}</b>`, { reply_markup: { inline_keyboard: [[{ text: 'Back to admin menu', callback_data: 'am:menu' }]] } });
+}
+
 /* ---------- updates ---------- */
 async function handleUpdate(row, update) {
   try {
@@ -709,6 +683,7 @@ async function onCallback(row, cq) {
   const from = cq.from, chat = cq.message.chat.id, msgId = cq.message.message_id, data = String(cq.data || '');
   hit('bot', from.id, 60000, 90);
   if (/^(adone|arej):/.test(data)) { const [a, id] = data.split(':'); return onAdminCallback(row, cq, a, id); }
+  if (data.startsWith('am:')) return onAdminMenu(row, cq, data.slice(3));
   const user = await ensureCustomer(from);
   if (!user || user.is_blocked) return answer(row, cq.id, 'Your account is blocked.', true);
   const st = await getState(from.id);
@@ -796,14 +771,17 @@ async function onMessage(row, m) {
       return say(row, chat, 'Need help? Contact our support team.', cfg.support ? { reply_markup: { inline_keyboard: [[{ text: 'Contact support', url: `https://t.me/${cfg.support}` }]] } } : {});
     }
     if (c === 'admin') {
-      if (!(await isAdminId(row, from.id))) return;
-      return say(row, chat, 'Admin panel', appButton(row, 'Open admin', '#admin'));
+      if (!(await isAdminId(row, from.id))) return say(row, chat, 'This command is for admins only.');
+      setAdminChat(row, from.id).catch(() => {});
+      await clearState(from.id);
+      return say(row, chat, await adminMenuText(), { reply_markup: { inline_keyboard: adminMenuKb(row) } });
     }
     return screenMethod(row, chat, user, null);
   }
   if (!text) return;
 
   if (st.step === 'admin_hash' && (await isAdminId(row, from.id))) return adminSentHash(row, chat, from, st, text);
+  if ((st.step === 'admin_rate' || st.step === 'admin_avail') && (await isAdminId(row, from.id))) return adminSetValue(row, chat, from, st, text);
 
   if (st.step === 'custom') {
     const cfg = await botConfig(), n = round2(text.replace(',', '.'));
@@ -839,6 +817,12 @@ async function onStart(row) {
   if (Number.isSafeInteger(owner) && owner > 0) {
     await db.from('tt_admins').upsert({ telegram_id: owner, role: 'superadmin', name: 'Owner' }, { onConflict: 'telegram_id' });
   }
+  try {   // every admin gets /admin in the command list and an Admin button as the chat menu
+    const { data: admins } = await db.from('tt_admins').select('telegram_id');
+    const ids = new Set((admins || []).map((a) => Number(a.telegram_id)));
+    if (Number.isSafeInteger(owner) && owner > 0) ids.add(owner);
+    for (const id of ids) await setAdminChat(row, id);
+  } catch (e) { console.error('[toto] admin chat setup failed:', e.message); }
 }
 
 /* ------------------------------------------------------------------ HTTP API */
@@ -1034,7 +1018,10 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
       db.from('tt_orders').select('amount').in('status', ['paid', 'processing', 'completed']).limit(5000),
     ]);
     const revenue = (paid.data || []).reduce((s, o) => s + Number(o.amount), 0);
-    res.json({ users, orders, pending, completed, paymentsToReview: review, revenue });
+    const waiting = await count(head('tt_orders').eq('status', 'paid'));
+    const doneRows = (await db.from('tt_orders').select('details').eq('status', 'completed').limit(5000)).data || [];
+    const usdtSold = doneRows.reduce((s, o) => s + Number((o.details || {}).usdt_amount || 0), 0);
+    res.json({ users, orders, pending, completed, paymentsToReview: review, revenue, waiting, usdtSold });
   });
 
   route('get', '/admin/orders', A, async (req, res) => {
@@ -1134,17 +1121,12 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
     res.json({ sent: users.length });
   });
 
-  route('get', '/admin/emoji', A, async (_req, res) => {
-    const st = await getSettings();
-    res.json({ slots: EMOJI_SLOTS.map(([key, label, fallback, group]) => ({ key, label, fallback, group })), ids: st.emoji_ids || {}, defaults: EMOJI_DEFAULT_IDS });
-  });
   route('get', '/admin/settings', A, async (_req, res) => { res.json(await getSettings()); });
   route('put', '/admin/settings/:key', S, async (req, res, c) => {
     const key = String(req.params.key);
     if (!SETTING_KEYS.includes(key)) throw new HttpError(400, 'Unknown setting');
     const value = readSetting(key, (req.body || {}).value);
     ok(await db.from('tt_settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
-    if (key === 'emoji_ids') setEmojiCache(value);
     await log(c, 'settings.update', 'setting', key);
     res.json({ ok: true });
   });
@@ -1158,6 +1140,7 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
     ok(await db.from('tt_admins').upsert({ telegram_id: tid, role, name: clean(b.name, 60) || null }, { onConflict: 'telegram_id' }));
     userCache.clear();
     await log(c, 'admin.add', 'admin', tid, { role });
+    setAdminChat(c.row, tid).catch(() => {});
     res.json({ ok: true });
   });
   route('delete', '/admin/admins/:tid', S, async (req, res, c) => {
