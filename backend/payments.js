@@ -134,6 +134,7 @@ module.exports = function attachPayments(app, db, { miniAuth }) {
 
       const result = await verifyPayment({ method, reference, receiver, expectedAmount: claimed, idemKey: `dep-${row.id}-${method}-${reference}` });
       const label = method === 'cbe' ? 'CBE' : 'TeleBirr';
+      console.log(`deposit verify: ${method} ${reference} -> ${result.state}${result.reason ? ` (${result.reason})` : ''}${result.detail ? ' ' + JSON.stringify(result.detail) : ''}`);
 
       if (result.state === 'failed') {
         noteFail(fk);
