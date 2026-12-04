@@ -45,6 +45,17 @@ module.exports = function attachPayments(app, db, { miniAuth }) {
     if (entry) entry.bot.sendMessage(tg, text, { parse_mode: 'Markdown' }).catch(() => {});
   }
 
+  // Tell this bot's admins (the main admin + game_admins) that a deposit needs their check.
+  async function tellAdmins(req, row, text) {
+    try {
+      const ids = new Set();
+      if (Number(row.admin_telegram_id)) ids.add(Number(row.admin_telegram_id));
+      const { data } = await db.from('game_admins').select('telegram_id').eq('bot_id', row.id);
+      for (const r of data || []) ids.add(Number(r.telegram_id));
+      for (const id of ids) tell(req, row.id, id, text);
+    } catch (e) { console.error('tellAdmins error:', e && e.message || e); }
+  }
+
   /* ------------------------------ wallets ------------------------------ */
   app.get('/api/mini/:botId/wallets', async (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
@@ -149,6 +160,7 @@ module.exports = function attachPayments(app, db, { miniAuth }) {
           verify_state: 'unverified', verify_detail: { reason: result.reason, ...(result.detail || {}) },
         });
         if (error) return err(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? 'This transaction number was already used.' : 'Could not save your deposit.');
+        tellAdmins(req, row, `💰 *New deposit to check*\n${claimed} birr via ${label}\nRef: \`${reference}\`\nPlayer ID: ${a.user.id}\nOpen the admin panel → Requests to approve or reject.`);
         return res.json({ result: 'pending', amount: claimed, wallet, message: 'We could not confirm this automatically. The admin will check it shortly and your wallet will be credited.' });
       }
 
@@ -164,6 +176,7 @@ module.exports = function attachPayments(app, db, { miniAuth }) {
       const { data: cr, error: crErr } = await db.rpc('credit_deposit_wallet', { p_deposit_id: ins.id, p_admin: 'auto-verify' });
       if (crErr || !cr || !cr.ok) {
         console.error('credit_deposit_wallet failed:', crErr && crErr.message);
+        tellAdmins(req, row, `💰 *Deposit confirmed but not credited*\n${amount} birr via ${label}\nRef: \`${reference}\`\nPlayer ID: ${a.user.id}\nOpen the admin panel → Requests to approve it.`);
         return res.json({ result: 'pending', amount, wallet, message: 'Payment confirmed. Your wallet will be credited by the admin in a moment.' });
       }
       const bonus = Number(cr.bonus) || 0;
