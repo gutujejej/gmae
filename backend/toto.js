@@ -22,6 +22,29 @@ const clean = (v, max = 500) => (v === null || v === undefined ? '' : String(v)
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/[<>]/g, '').trim().slice(0, max));
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
+/* ------------------------------------------------------------------ premium (custom) emoji
+   Pack: https://t.me/addemoji/ethiopayment . Paste each custom_emoji_id below (run: node get-emoji-ids.js <BOT_TOKEN>).
+   Leave an id empty '' and the normal fallback emoji is shown instead, so nothing breaks.
+   Premium emoji only show when the bot OWNER has Telegram Premium (or a Fragment username). */
+const CE = {
+  ok:       ['✅', ''],
+  method:   ['✅', ''],
+  network:  ['🌐', ''],
+  rate:     ['💱', ''],
+  avail:    ['🟢', ''],
+  limits:   ['📋', ''],
+  usdt:     ['💵', ''],
+  pay:      ['💰', ''],
+  wallet:   ['👛', ''],
+  clock:    ['⏱', ''],
+  account:  ['👤', ''],
+  telebirr: ['📱', '5796366529855494419'],
+  cbe:      ['🏦', '5796558527778527912'],
+  polygon:  ['🟣', ''],
+  bep20:    ['🟡', ''],
+  trc20:    ['🔴', ''],
+};
+const E = (k) => { const c = CE[k]; if (!c) return ''; return c[1] ? `<tg-emoji emoji-id="${c[1]}">${c[0]}</tg-emoji>` : c[0]; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const like = (s) => clean(s, 60).replace(/[%,()]/g, '');
 const mustUuid = (v, what = 'id') => { if (!isUuid(v)) throw new HttpError(400, `Bad ${what}`); return v; };
@@ -45,11 +68,11 @@ function hit(name, key, windowMs, max) {
 }
 
 const STATUS_TEXT = {
-  pending_payment: ['Payment needed', 'Your order is created. Send payment and submit the transaction ID.'],
+  pending_payment: ['Payment needed', 'Pay the exact amount, then send the full SMS or only the transaction ID here in the chat.'],
   payment_verification: ['Verifying payment', 'We are checking your payment. This usually takes under a minute.'],
-  paid: ['Payment confirmed', 'Your payment was verified. We will start processing your order shortly.'],
+  paid: ['Payment confirmed', 'Your payment was verified. We are sending your USDT now.'],
   processing: ['Order in progress', 'Your order is being processed.'],
-  completed: ['Order completed', 'Your order is complete. Thank you for using TOTO TRADER!'],
+  completed: ['Order completed', 'Your USDT was sent. Thank you for using TOTO TRADER!'],
   rejected: ['Order rejected', 'Your order was rejected. Contact support if you have questions.'],
   cancelled: ['Order cancelled', 'Your order was cancelled.'],
   pending_review: ['Request received', 'An administrator will review your request and contact you.'],
@@ -106,7 +129,7 @@ async function audit(actor, action, entity, entityId, meta = {}) {
 async function notifyUser(row, user, { title, body, orderId = null, hash = '' }) {
   const { data: n } = await db.from('tt_notifications').insert({ user_id: user.id, order_id: orderId, title, body }).select('id').single();
   try {
-    await say(row, user.telegram_id, `<b>${esc(title)}</b>\n${esc(body)}`, appButton(row, 'View order', hash));
+    await say(row, user.telegram_id, `<b>${esc(title)}</b>\n${esc(body)}`, orderId ? { reply_markup: { inline_keyboard: [[{ text: 'Order status', callback_data: `st:${orderId}` }]] } } : {});
     if (n) await db.from('tt_notifications').update({ telegram_sent: true }).eq('id', n.id);
   } catch (e) { console.warn('[toto] telegram send failed:', e.message); } // the user may have blocked the bot
 }
@@ -147,7 +170,11 @@ function readReference(provider, input) {
   const bank = BANKS[provider];
   if (!bank) throw new HttpError(400, 'Unsupported payment method');
   let ref = clean(input, 400);
-  if (!bank.re.test(ref) && /\s/.test(ref)) { const p = parseReceiptText(ref).reference; if (p) ref = p; } // the whole SMS was pasted
+  if (!bank.re.test(ref) && /\s/.test(ref)) { // the whole SMS was pasted: take the transaction ID out of it, ordinary words are not an ID
+    const p = parseReceiptText(ref).reference;
+    if (!p) throw new HttpError(400, `Invalid ${bank.label} transaction ID. It should be ${bank.hint}.`);
+    ref = p;
+  }
   ref = ref.replace(/\s/g, '');
   if (!bank.re.test(ref)) throw new HttpError(400, `Invalid ${bank.label} transaction ID. It should be ${bank.hint}.`);
   return ref.toUpperCase();
@@ -205,7 +232,8 @@ async function runVerification(paymentId) {
   try { await setStatus(row, order, 'paid', { from: 'payment_verification', actor: 'system', note: 'Payment auto-verified' }); }
   catch (e) { console.error('[toto] set paid failed:', e.message); return; }
   const dd = order.details || {};
-  if (dd.usdt_amount) notifyAdmins(row, `<b>USDT paid - send now</b>\nOrder ${esc(order.code)}\nAmount: <b>${esc(dd.usdt_amount)} USDT</b>\nBinance UID: <code>${esc(dd.binance_uid || '')}</code>\nPaid: ${esc(order.amount)} ${esc(order.currency)}`).catch(() => {});
+  if (dd.wallet) notifyAdminsUsdt(row, order).catch(() => {});
+  else if (dd.usdt_amount) notifyAdmins(row, `<b>USDT paid - send now</b>\nOrder ${esc(order.code)}\nAmount: <b>${esc(dd.usdt_amount)} USDT</b>\nBinance UID: <code>${esc(dd.binance_uid || '')}</code>\nPaid: ${esc(order.amount)} ${esc(order.currency)}`).catch(() => {});
 }
 
 async function failPayment(row, payment, order, reason) {
@@ -265,6 +293,13 @@ async function pollPending() {
       await db.from('tt_payments').update({ attempts: p.attempts + 1, updated_at: new Date().toISOString() }).eq('id', p.id);
       await runVerification(p.id).catch((e) => console.error('[toto] poll:', e.message));
     }
+    // chat orders that were not paid in time are closed
+    const { data: late } = await db.from('tt_orders').select('*').eq('status', 'pending_payment').not('details->>expires_at', 'is', null).lt('details->>expires_at', new Date().toISOString()).limit(20);
+    for (const o of late || []) {
+      try { await setStatus(row, o, 'cancelled', { actor: 'system', note: 'Not paid in time' }); } catch (_) { /* changed meanwhile */ }
+      const { data: u } = await db.from('tt_users').select('telegram_id').eq('id', o.user_id).maybeSingle();
+      if (u) await clearState(u.telegram_id).catch(() => {});
+    }
   } catch (e) { console.error('[toto] poll failed:', e.message); }
   finally { polling = false; }
 }
@@ -310,7 +345,7 @@ function readService(b, partial) {
   return out;
 }
 
-const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max'];
+const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max', 'usdt_available', 'usdt_networks', 'network_fees', 'cbe_unlock_orders', 'cbe_unlock_volume', 'order_minutes'];
 function readSetting(key, value) {
   if (key === 'support_username') return clean(value, 64).replace(/^@/, '');
   if (key === 'usdt_note') return clean(value, 500);
@@ -319,6 +354,25 @@ function readSetting(key, value) {
     if (!(n >= 0) || n > 10000000) throw new HttpError(400, 'Enter a number');
     if (key === 'usdt_rate' && n > 0 && n < 1) throw new HttpError(400, 'The rate is Birr per 1 USDT, for example 160');
     return n;
+  }
+  if (key === 'usdt_available' || key === 'cbe_unlock_orders' || key === 'cbe_unlock_volume') {
+    const n = round2(String(value ?? '').replace(',', '.') || 0);
+    if (!(n >= 0) || n > 1e9) throw new HttpError(400, 'Enter a number (0 switches it off)');
+    return n;
+  }
+  if (key === 'order_minutes') {
+    const n = Math.round(Number(value));
+    if (!(n >= 5 && n <= 240)) throw new HttpError(400, 'Minutes to pay: 5 to 240');
+    return n;
+  }
+  if (key === 'usdt_networks') {
+    if (!Array.isArray(value) || !value.length || value.some((n) => !NETWORKS[n])) throw new HttpError(400, 'Choose at least one network');
+    return [...new Set(value)];
+  }
+  if (key === 'network_fees') {
+    const out = {};
+    for (const n of Object.keys(NETWORKS)) { const f = round2(String((value || {})[n] ?? '').replace(',', '.') || 0); if (!(f >= 0) || f > 100000) throw new HttpError(400, 'Network fee must be 0 or more'); out[n] = f; }
+    return out;
   }
   if (!Array.isArray(value) || value.length > 6) throw new HttpError(400, 'Bad payment accounts');
   const seen = new Set();
@@ -332,50 +386,372 @@ function readSetting(key, value) {
   });
 }
 
-/* ------------------------------------------------------------------ the Telegram bot (commands in the chat)
-// Called by server.js for every update of the Toto Trade bot (webhook). */
-async function handleUpdate(row, update) {
-  const m = update && update.message;
-  if (!m || !m.chat || m.chat.type !== 'private' || !m.from) return;
-  const chat = m.chat.id; const from = m.from; const text = (m.text || '').trim();
+/* ------------------------------------------------------------------ Buy USDT inside the chat (no mini app for customers)
+// Customers never open a web page: payment method, network, amount, wallet, the order card and the payment proof
+// (the full SMS or only the transaction ID) all happen in the chat. The proof is checked automatically (verify.et).
+// Admins get a message with "Mark as sent" / "Reject" buttons. Called by server.js for every update of the Toto bot. */
+const NETWORKS = {
+  polygon: { label: 'Polygon', re: /^0x[a-fA-F0-9]{40}$/, hint: 'It should start with <code>0x</code> and be 42 characters long (works for Polygon and BEP20).', explorer: 'https://polygonscan.com/tx/' },
+  bep20: { label: 'BEP20', re: /^0x[a-fA-F0-9]{40}$/, hint: 'It should start with <code>0x</code> and be 42 characters long (works for Polygon and BEP20).', explorer: 'https://bscscan.com/tx/' },
+  trc20: { label: 'TRC20', re: /^T[1-9A-HJ-NP-Za-km-z]{33}$/, hint: 'It should start with <code>T</code> and be 34 characters long (TRC20).', explorer: 'https://tronscan.org/#/transaction/' },
+};
+const DEFAULT_NETWORKS = ['polygon', 'bep20'];
+const QUICK_USDT = [10, 20, 50, 100];
+const fmtEtb = (n) => { const v = round2(n); return Number.isInteger(v) ? String(v) : v.toFixed(2); };
+const fmtUsdt = (n) => round2(n).toFixed(2);
+const hhmmUtc = (iso) => { const d = new Date(iso); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`; };
 
-  if (/^\/start\b/i.test(text)) {
-    await db.from('tt_users').upsert({
-      telegram_id: from.id, username: from.username || null, first_name: from.first_name || null,
-      last_name: from.last_name || null, language_code: from.language_code || null,
-    }, { onConflict: 'telegram_id' });
-    return say(row, chat,
-      `Welcome to <b>TOTO TRADER</b>, ${esc(from.first_name || 'there')}.\n\nOrder Telegram services, TikTok coins, Stars and channel promotion, and pay with Telebirr or CBE. Payments are verified automatically.`,
-      appButton(row, 'Open TOTO TRADER'));
+async function botConfig() {
+  const s = await getSettings();
+  const nets = (Array.isArray(s.usdt_networks) && s.usdt_networks.length ? s.usdt_networks : DEFAULT_NETWORKS).filter((n) => NETWORKS[n]);
+  const num = (v, d) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+  return {
+    s, accounts: await paymentAccounts(), nets: nets.length ? nets : DEFAULT_NETWORKS,
+    fees: s.network_fees && typeof s.network_fees === 'object' ? s.network_fees : {},
+    rate: num(s.usdt_rate, 0), min: num(s.usdt_min, 5) > 0 ? num(s.usdt_min, 5) : 5, max: num(s.usdt_max, 1000) > 0 ? num(s.usdt_max, 1000) : 1000,
+    avail: num(s.usdt_available, 0) > 0 ? num(s.usdt_available, 0) : 0,
+    cbeOrders: num(s.cbe_unlock_orders, 5), cbeVolume: num(s.cbe_unlock_volume, 100),
+    minutes: num(s.order_minutes, 30) > 0 ? num(s.order_minutes, 30) : 30,
+    note: String(s.usdt_note || ''), support: String(s.support_username || '').replace('@', ''),
+  };
+}
+const topLimit = (cfg) => (cfg.avail > 0 ? Math.min(cfg.max, cfg.avail) : cfg.max);
+const feeOf = (cfg, net) => Math.max(0, Number(cfg.fees[net]) || 0);
+
+// CBE is for trusted buyers only: enough completed orders, more completed than cancelled, enough volume
+async function cbeStatus(userId, cfg) {
+  if (!(cfg.cbeOrders > 0) && !(cfg.cbeVolume > 0)) return { ok: true, done: 0, cancel: 0, vol: 0 };
+  const { data } = await db.from('tt_orders').select('status,details').eq('user_id', userId).in('status', ['completed', 'cancelled']).limit(2000);
+  let done = 0, cancel = 0, vol = 0;
+  for (const o of data || []) {
+    if (!o.details || !o.details.usdt_amount) continue;
+    if (o.status === 'completed') { done++; vol += Number(o.details.usdt_amount) || 0; } else cancel++;
   }
-  if (/^\/orders\b/i.test(text)) {
-    const { data: u } = await db.from('tt_users').select('id').eq('telegram_id', from.id).maybeSingle();
-    const { data: orders } = u ? await db.from('tt_orders').select('code,service_title,status').eq('user_id', u.id).order('created_at', { ascending: false }).limit(5) : { data: [] };
-    const lines = (orders || []).map((o) => `- <code>${o.code}</code> ${esc(o.service_title)} - ${esc((STATUS_TEXT[o.status] || [o.status])[0])}`);
-    return say(row, chat, lines.length ? `<b>Your latest orders</b>\n${lines.join('\n')}` : 'You have no orders yet.', appButton(row, 'Open orders', '#orders'));
-  }
-  if (/^\/(support|help)\b/i.test(text)) {
-    const s = String((await getSettings()).support_username || '').replace('@', '');
-    const rows = [];
-    if (s) rows.push([{ text: 'Contact support', url: `https://t.me/${s}` }]);
-    const url = pageUrl(row);
-    if (url.startsWith('https://')) rows.push([{ text: 'Open TOTO TRADER', web_app: { url } }]);
-    return say(row, chat, 'Need help? Contact our support team.', rows.length ? { reply_markup: { inline_keyboard: rows } } : {});
-  }
-  return say(row, chat, 'Tap below to open the marketplace.', appButton(row, 'Open TOTO TRADER'));
+  return { ok: done >= cfg.cbeOrders && done > cancel && vol >= cfg.cbeVolume, done, cancel, vol };
 }
 
-// Called when the bot starts or its settings change: commands, menu button, and the owner becomes superadmin
+/* per-person conversation state (kept in the database so a restart does not lose it) */
+async function getState(tid) { const { data } = await db.from('tt_bot_state').select('state').eq('telegram_id', tid).maybeSingle(); return (data && data.state) || {}; }
+async function setState(tid, state) { await db.from('tt_bot_state').upsert({ telegram_id: tid, state, updated_at: new Date().toISOString() }, { onConflict: 'telegram_id' }); }
+const clearState = (tid) => setState(tid, {});
+
+async function render(row, chat, msgId, text, kb) {
+  const extra = { reply_markup: { inline_keyboard: kb || [] } };
+  if (msgId) {
+    try { await tg(row.token, 'editMessageText', { chat_id: chat, message_id: msgId, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra }); return msgId; }
+    catch (e) { if (/not modified/i.test(e.message)) return msgId; }
+  }
+  const m = await say(row, chat, text, extra);
+  return m.message_id;
+}
+const answer = (row, id, text, alert = false) => tg(row.token, 'answerCallbackQuery', { callback_query_id: id, ...(text ? { text, show_alert: alert } : {}) }).catch(() => {});
+const cancelBtn = { text: 'Cancel Order', callback_data: 'cancel' };
+const rows2 = (btns) => { const out = []; for (let i = 0; i < btns.length; i += 2) out.push(btns.slice(i, i + 2)); return out; };
+
+async function ensureCustomer(from) {
+  const { data } = await db.from('tt_users').upsert({
+    telegram_id: from.id, username: from.username || null, first_name: from.first_name || null,
+    last_name: from.last_name || null, language_code: from.language_code || null, last_seen_at: new Date().toISOString(),
+  }, { onConflict: 'telegram_id' }).select('*').single();
+  return data;
+}
+async function usdtService() {
+  const { data } = await db.from('tt_services').select('*').eq('kind', 'usdt').eq('is_active', true).order('sort_order').limit(1);
+  return data && data[0] ? data[0] : null;
+}
+async function openOrder(userId) {
+  const { data } = await db.from('tt_orders').select('*').eq('user_id', userId).eq('status', 'pending_payment').order('created_at', { ascending: false }).limit(1);
+  return data && data[0] && data[0].details && data[0].details.wallet ? data[0] : null;
+}
+
+/* ---------- the wizard screens ---------- */
+function introText(cfg, cbe, locked) {
+  let t = '<b>Buy USDT</b>\n\n1 Payment method  ➜  2 Network  ➜  3 Amount  ➜  4 Wallet\n';
+  if (cfg.avail > 0) t += `\nAvailable: <b>${fmtUsdt(cfg.avail)} USDT</b>`;
+  t += `\nLimits: ${fmtEtb(cfg.min)}–${fmtEtb(cfg.max)} USDT`;
+  if (locked) t += `\n\nCBE unlocks after ${cfg.cbeOrders}+ completed orders, more completed than cancelled, and ${cfg.cbeVolume}+ USDT volume. You have ${cbe.done} completed, ${cbe.cancel} cancelled, ${fmtUsdt(cbe.vol)} USDT.`;
+  if (cfg.note) t += `\n\n${esc(cfg.note)}`;
+  return t;
+}
+async function screenMethod(row, chat, user, msgId) {
+  const cfg = await botConfig(), svc = await usdtService();
+  if (!svc || !(cfg.rate > 0) || !cfg.accounts.length) {
+    await clearState(user.telegram_id);
+    return render(row, chat, msgId, 'USDT is not available right now. Please try again later.', cfg.support ? [[{ text: 'Contact support', url: `https://t.me/${cfg.support}` }]] : []);
+  }
+  const cbe = cfg.accounts.some((a) => a.provider === 'cbe') ? await cbeStatus(user.id, cfg) : { ok: true };
+  const btns = cfg.accounts.map((a) => ({ text: a.provider === 'cbe' && !cbe.ok ? 'CBE (locked)' : BANKS[a.provider].label, callback_data: `m:${a.provider}` }));
+  await setState(user.telegram_id, { step: 'method' });
+  return render(row, chat, msgId, introText(cfg, cbe, cfg.accounts.some((a) => a.provider === 'cbe') && !cbe.ok), [...rows2(btns), [cancelBtn]]);
+}
+async function screenNetwork(row, chat, user, st, msgId) {
+  const cfg = await botConfig();
+  const btns = cfg.nets.map((n) => ({ text: NETWORKS[n].label, callback_data: `n:${n}` }));
+  await setState(user.telegram_id, { step: 'network', method: st.method });
+  return render(row, chat, msgId, `<b>Buy USDT</b>\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\n\nChoose the network your USDT will be sent on:`, [...rows2(btns), [{ text: 'Change method', callback_data: 'b:method' }, cancelBtn]]);
+}
+async function screenAmount(row, chat, user, st, msgId, note) {
+  const cfg = await botConfig(), hi = topLimit(cfg), fee = feeOf(cfg, st.network);
+  const quick = QUICK_USDT.filter((n) => n >= cfg.min && n <= hi).map((n) => ({ text: `${n} USDT`, callback_data: `a:${n}` }));
+  await setState(user.telegram_id, { step: 'amount', method: st.method, network: st.network });
+  let t = `${E('method')} Method: ${E(st.method)} <b>${esc(BANKS[st.method].label)}</b>\n${E('network')} Network: ${E(st.network)} <b>${esc(NETWORKS[st.network].label)}</b>\n${E('rate')} Rate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
+  if (cfg.avail > 0) t += `${E('avail')} Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
+  t += `${E('limits')} Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
+  if (fee > 0) t += `\n<i>A network fee of ${fmtEtb(fee)} ETB is added to your total.</i>`;
+  if (note) t = `${note}\n\n${t}`;
+  return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: 'a:c' }], [{ text: 'Change network', callback_data: 'b:network' }, cancelBtn]].filter((r) => r.length));
+}
+async function screenWallet(row, chat, user, st, msgId, note) {
+  const cfg = await botConfig(), fee = feeOf(cfg, st.network), pay = round2(st.usdt * cfg.rate + fee);
+  await setState(user.telegram_id, { step: 'wallet', method: st.method, network: st.network, usdt: st.usdt });
+  const t = `${note ? note + '\n\n' : ''}<b>${fmtUsdt(st.usdt)} USDT</b> · ${esc(NETWORKS[st.network].label)}\nMethod: ${esc(BANKS[st.method].label)}\nRate: ${fmtEtb(cfg.rate)} ETB/USDT\n${fee > 0 ? `Network fee: ${fmtEtb(fee)} ETB\n` : ''}Pay: <b>${fmtEtb(pay)} ETB</b>\n\nEnter your wallet address (${st.network === 'trc20' ? 'T...' : '0x...'}):`;
+  return render(row, chat, msgId, t, [[{ text: 'Change amount', callback_data: 'b:amount' }, cancelBtn]]);
+}
+
+/* ---------- the order ---------- */
+function orderCardText(order, acct) {
+  const d = order.details || {};
+  return `${E('ok')} <b>Order ${esc(order.code)}</b>\n\n${E('usdt')} <b>${fmtUsdt(d.usdt_amount)} USDT</b>\n${E('pay')} Pay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${E(d.method)} ${esc(BANKS[d.method].label)}\n${E('account')} Account: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\n${E('network')} Network: ${E(d.network)} ${esc(NETWORKS[d.network].label)}\n${E('wallet')} Wallet: <code>${esc(d.wallet)}</code>\n\n${E('clock')} Pay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
+}
+function orderCardKb(order, acct) {
+  return [
+    [{ text: `Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: 'Copy account', copy_text: { text: acct.account } }],
+    [cancelBtn],
+    [{ text: 'Order status', callback_data: `st:${order.id}` }],
+  ];
+}
+async function sendOrderCard(row, chat, order) {
+  const acct = (await paymentAccounts()).find((a) => a.provider === (order.details || {}).method);
+  if (!acct) return say(row, chat, 'This payment method is not available any more. Send /start to begin again.');
+  return say(row, chat, orderCardText(order, acct), { reply_markup: { inline_keyboard: orderCardKb(order, acct) } });
+}
+async function createUsdtOrder(row, user, st) {
+  const cfg = await botConfig(), svc = await usdtService();
+  if (!svc || !(cfg.rate > 0)) throw new HttpError(409, 'USDT is not available right now. Please try again later.');
+  if (!cfg.accounts.some((a) => a.provider === st.method)) throw new HttpError(409, 'That payment method is not available.');
+  if (st.method === 'cbe' && !(await cbeStatus(user.id, cfg)).ok) throw new HttpError(409, 'CBE is not unlocked for you yet.');
+  if (!(st.usdt >= cfg.min) || st.usdt > topLimit(cfg)) throw new HttpError(400, `Choose between ${fmtEtb(cfg.min)} and ${fmtEtb(topLimit(cfg))} USDT.`);
+  // one open order at a time: an older unpaid one is closed first
+  const { data: old } = await db.from('tt_orders').select('*').eq('user_id', user.id).eq('status', 'pending_payment');
+  for (const o of old || []) { try { await setStatus(row, o, 'cancelled', { actor: `user:${user.id}`, notify: false, note: 'Replaced by a new order' }); } catch (_) { /* ignore */ } }
+  const fee = feeOf(cfg, st.network), amount = round2(st.usdt * cfg.rate + fee);
+  const expires = new Date(Date.now() + cfg.minutes * 60000).toISOString();
+  const details = { source: 'bot', usdt_amount: String(st.usdt), rate_etb: String(cfg.rate), network: st.network, wallet: st.wallet, method: st.method, network_fee_etb: String(fee), minutes: cfg.minutes, expires_at: expires };
+  const order = ok(await db.from('tt_orders').insert({
+    code: newOrderCode(), user_id: user.id, service_id: svc.id, service_title: svc.title,
+    package: { id: 'usdt', label: `${st.usdt} USDT`, price: cfg.rate }, quantity: 1, details, amount, currency: svc.currency || 'ETB', status: 'pending_payment',
+  }).select('*').single());
+  ok(await db.from('tt_order_history').insert({ order_id: order.id, from_status: null, to_status: 'pending_payment', actor: `user:${user.id}` }));
+  await audit({ type: 'user', id: user.telegram_id }, 'order.create', 'order', order.id, { amount, via: 'bot' });
+  return order;
+}
+
+async function showStatus(row, chat, order) {
+  const { data: payments } = await db.from('tt_payments').select('status,failure_reason,created_at').eq('order_id', order.id).order('created_at', { ascending: false }).limit(1);
+  const [title, body] = STATUS_TEXT[order.status] || [order.status, ''];
+  const p = payments && payments[0];
+  const kb = order.status === 'pending_payment' ? [[{ text: 'Cancel Order', callback_data: 'cancel' }]] : [];
+  return say(row, chat, `<b>Order ${esc(order.code)}</b>\n${fmtUsdt((order.details || {}).usdt_amount || 0)} USDT · ${fmtEtb(order.amount)} ETB\n\nStatus: <b>${esc(title)}</b>\n${esc(body)}${p && p.failure_reason && order.status === 'pending_payment' ? `\n\nLast check: ${esc(p.failure_reason)}` : ''}${(order.admin_note || '') ? `\n\nNote: ${esc(order.admin_note)}` : ''}`, kb.length ? { reply_markup: { inline_keyboard: kb } } : {});
+}
+
+// the customer sends the SMS or the transaction ID
+async function handleProof(row, chat, user, order, text) {
+  hit('proof', user.id, 10 * 60000, 8);
+  try {
+    await submitPayment(row, { order, user, provider: (order.details || {}).method, input: text });
+    await say(row, chat, 'Checking your payment... this usually takes under a minute. You will get a message here.', { reply_markup: { inline_keyboard: [[{ text: 'Order status', callback_data: `st:${order.id}` }]] } });
+  } catch (e) {
+    if (e instanceof HttpError) return say(row, chat, esc(e.message));
+    console.error('[toto] proof:', e.message);
+    return say(row, chat, 'Something went wrong. Please try again.');
+  }
+}
+
+/* ---------- admin in the chat ---------- */
+async function isAdminId(row, tid) {
+  if (Number(row.store_admin_telegram_id) === Number(tid)) return true;
+  const { data } = await db.from('tt_admins').select('id').eq('telegram_id', tid).maybeSingle();
+  return !!data;
+}
+async function notifyAdminsUsdt(row, order) {
+  const d = order.details || {};
+  const { data: admins } = await db.from('tt_admins').select('telegram_id');
+  const ids = new Set((admins || []).map((a) => Number(a.telegram_id)));
+  if (row.store_admin_telegram_id) ids.add(Number(row.store_admin_telegram_id));
+  const text = `<b>USDT paid - send now</b>\nOrder ${esc(order.code)}\nAmount: <b>${fmtUsdt(d.usdt_amount)} USDT</b>\nNetwork: ${esc((NETWORKS[d.network] || {}).label || d.network)}\nWallet: <code>${esc(d.wallet)}</code>\nPaid: ${fmtEtb(order.amount)} ${esc(order.currency)} (${esc(BANKS[d.method] ? BANKS[d.method].label : d.method)})`;
+  const kb = [[{ text: 'Mark as sent', callback_data: `adone:${order.id}` }, { text: 'Reject', callback_data: `arej:${order.id}` }]];
+  for (const id of ids) { try { await say(row, id, text, { reply_markup: { inline_keyboard: kb } }); } catch (_) { /* ignore */ } }
+}
+async function onAdminCallback(row, cq, action, orderId) {
+  const from = cq.from, chat = cq.message.chat.id;
+  if (!(await isAdminId(row, from.id)) || !isUuid(orderId)) return answer(row, cq.id, 'Admins only.', true);
+  const { data: order } = await db.from('tt_orders').select('*').eq('id', orderId).maybeSingle();
+  if (!order) return answer(row, cq.id, 'Order not found.', true);
+  if (!['paid', 'processing'].includes(order.status)) return answer(row, cq.id, `Already ${order.status}.`, true);
+  await answer(row, cq.id);
+  if (action === 'adone') {
+    await setState(from.id, { step: 'admin_hash', orderId });
+    return say(row, chat, `Send the transaction hash for <b>${esc(order.code)}</b> (or send <code>-</code> to skip).`);
+  }
+  await setStatus(row, order, 'rejected', { actor: `admin:${from.id}`, note: 'Rejected by admin. Contact support about your refund.' });
+  await audit({ type: 'admin', id: from.id }, 'order.status', 'order', order.id, { to: 'rejected', via: 'bot' });
+  return say(row, chat, `Order ${esc(order.code)} rejected. The customer was told to contact support.`);
+}
+async function adminSentHash(row, chat, from, st, text) {
+  const { data: order } = await db.from('tt_orders').select('*').eq('id', st.orderId).maybeSingle();
+  await clearState(from.id);
+  if (!order || !['paid', 'processing'].includes(order.status)) return say(row, chat, 'That order is not waiting to be sent any more.');
+  const hash = text === '-' ? '' : clean(text, 120);
+  if (hash && !/^(0x)?[a-zA-Z0-9]{20,100}$/.test(hash)) return say(row, chat, 'That does not look like a transaction hash. Tap Mark as sent again to retry.');
+  const d = order.details || {}, net = NETWORKS[d.network];
+  const note = hash ? `Transaction hash: ${hash}${net ? `\n${net.explorer}${hash}` : ''}` : null;
+  if (hash) await db.from('tt_orders').update({ details: { ...d, tx_hash: hash } }).eq('id', order.id);
+  await setStatus(row, order, 'completed', { from: order.status, actor: `admin:${from.id}`, note });
+  await audit({ type: 'admin', id: from.id }, 'order.status', 'order', order.id, { to: 'completed', via: 'bot' });
+  return say(row, chat, `Order ${esc(order.code)} completed. The customer was told.`);
+}
+
+/* ---------- updates ---------- */
+async function handleUpdate(row, update) {
+  try {
+    if (update && update.callback_query) return await onCallback(row, update.callback_query);
+    return await onMessage(row, update && update.message);
+  } catch (e) {
+    if (e instanceof HttpError) { const id = (update.message && update.message.chat.id) || (update.callback_query && update.callback_query.message && update.callback_query.message.chat.id); if (id) say(row, id, esc(e.message)).catch(() => {}); return; }
+    console.error('[toto] update error:', e && e.message ? e.message : e);
+  }
+}
+
+async function onCallback(row, cq) {
+  if (!cq.message || !cq.message.chat || cq.message.chat.type !== 'private') return answer(row, cq.id);
+  const from = cq.from, chat = cq.message.chat.id, msgId = cq.message.message_id, data = String(cq.data || '');
+  hit('bot', from.id, 60000, 90);
+  if (/^(adone|arej):/.test(data)) { const [a, id] = data.split(':'); return onAdminCallback(row, cq, a, id); }
+  const user = await ensureCustomer(from);
+  if (!user || user.is_blocked) return answer(row, cq.id, 'Your account is blocked.', true);
+  const st = await getState(from.id);
+
+  if (data === 'cancel') {
+    const open = await openOrder(user.id);
+    if (open) await setStatus(row, open, 'cancelled', { actor: `user:${user.id}`, notify: false }).catch(() => {});
+    await clearState(from.id);
+    await answer(row, cq.id);
+    return render(row, chat, msgId, 'Order cancelled. Send /start to buy USDT again.', []);
+  }
+  if (data.startsWith('st:')) {
+    const id = data.slice(3); await answer(row, cq.id);
+    if (!isUuid(id)) return;
+    const { data: order } = await db.from('tt_orders').select('*').eq('id', id).eq('user_id', user.id).maybeSingle();
+    return order ? showStatus(row, chat, order) : undefined;
+  }
+  if (data === 'b:method') { await answer(row, cq.id); return screenMethod(row, chat, user, msgId); }
+  if (data === 'b:network') { await answer(row, cq.id); return st.method ? screenNetwork(row, chat, user, st, msgId) : screenMethod(row, chat, user, msgId); }
+  if (data === 'b:amount') { await answer(row, cq.id); return st.method && st.network ? screenAmount(row, chat, user, st, msgId) : screenMethod(row, chat, user, msgId); }
+
+  if (data.startsWith('m:')) {
+    const cfg = await botConfig(), p = data.slice(2);
+    if (!cfg.accounts.some((a) => a.provider === p)) return answer(row, cq.id, 'That method is not available.', true);
+    if (p === 'cbe') {
+      const c = await cbeStatus(user.id, cfg);
+      if (!c.ok) return answer(row, cq.id, `CBE unlocks after ${cfg.cbeOrders}+ completed orders, more completed than cancelled, and ${cfg.cbeVolume}+ USDT volume.`, true);
+    }
+    await answer(row, cq.id);
+    const next = { method: p };
+    return cfg.nets.length === 1 ? screenAmount(row, chat, user, { ...next, network: cfg.nets[0] }, msgId) : screenNetwork(row, chat, user, next, msgId);
+  }
+  if (data.startsWith('n:')) {
+    const n = data.slice(2); await answer(row, cq.id);
+    if (!NETWORKS[n] || !st.method) return screenMethod(row, chat, user, msgId);
+    return screenAmount(row, chat, user, { method: st.method, network: n }, msgId);
+  }
+  if (data.startsWith('a:')) {
+    if (!st.method || !st.network) { await answer(row, cq.id); return screenMethod(row, chat, user, msgId); }
+    if (data === 'a:c') {
+      await answer(row, cq.id);
+      const cfg = await botConfig();
+      await setState(from.id, { step: 'custom', method: st.method, network: st.network });
+      return say(row, chat, `Send the amount of USDT you want (${fmtEtb(cfg.min)} to ${fmtEtb(topLimit(cfg))}).`);
+    }
+    const n = round2(data.slice(2)), cfg = await botConfig();
+    if (!(n >= cfg.min) || n > topLimit(cfg)) return answer(row, cq.id, `Choose between ${fmtEtb(cfg.min)} and ${fmtEtb(topLimit(cfg))} USDT.`, true);
+    await answer(row, cq.id);
+    return screenWallet(row, chat, user, { method: st.method, network: st.network, usdt: n }, msgId);
+  }
+  return answer(row, cq.id);
+}
+
+async function onMessage(row, m) {
+  if (!m || !m.chat || m.chat.type !== 'private' || !m.from) return;
+  const chat = m.chat.id, from = m.from, text = (m.text || '').trim();
+  hit('bot', from.id, 60000, 90);
+  const user = await ensureCustomer(from);
+  if (!user) return;
+  if (user.is_blocked) return say(row, chat, 'Your account is blocked.');
+  const cmd = /^\/(\w+)/.exec(text);
+  const st = await getState(from.id);
+
+  if (cmd) {
+    const c = cmd[1].toLowerCase();
+    if (c === 'start' || c === 'buy') {
+      const open = await openOrder(user.id);
+      if (open) { await setState(from.id, { step: 'proof', orderId: open.id }); await say(row, chat, 'You already have an open order. Pay it, or cancel it to start a new one.'); return sendOrderCard(row, chat, open); }
+      return screenMethod(row, chat, user, null);
+    }
+    if (c === 'cancel') {
+      const open = await openOrder(user.id);
+      if (open) await setStatus(row, open, 'cancelled', { actor: `user:${user.id}`, notify: false }).catch(() => {});
+      await clearState(from.id);
+      return say(row, chat, 'Cancelled. Send /start to buy USDT.');
+    }
+    if (c === 'orders') {
+      const { data: orders } = await db.from('tt_orders').select('id,code,service_title,amount,status').eq('user_id', user.id).order('created_at', { ascending: false }).limit(5);
+      if (!(orders || []).length) return say(row, chat, 'You have no orders yet. Send /start to buy USDT.');
+      return say(row, chat, `<b>Your latest orders</b>\n${orders.map((o) => `• <code>${o.code}</code> ${fmtEtb(o.amount)} ETB · ${esc((STATUS_TEXT[o.status] || [o.status])[0])}`).join('\n')}`,
+        { reply_markup: { inline_keyboard: orders.map((o) => [{ text: `${o.code} status`, callback_data: `st:${o.id}` }]) } });
+    }
+    if (c === 'support' || c === 'help') {
+      const cfg = await botConfig();
+      return say(row, chat, 'Need help? Contact our support team.', cfg.support ? { reply_markup: { inline_keyboard: [[{ text: 'Contact support', url: `https://t.me/${cfg.support}` }]] } } : {});
+    }
+    if (c === 'admin') {
+      if (!(await isAdminId(row, from.id))) return;
+      return say(row, chat, 'Admin panel', appButton(row, 'Open admin', '#admin'));
+    }
+    return screenMethod(row, chat, user, null);
+  }
+  if (!text) return;
+
+  if (st.step === 'admin_hash' && (await isAdminId(row, from.id))) return adminSentHash(row, chat, from, st, text);
+
+  if (st.step === 'custom') {
+    const cfg = await botConfig(), n = round2(text.replace(',', '.'));
+    if (!/^\d+([.,]\d+)?$/.test(text) || !(n >= cfg.min) || n > topLimit(cfg)) return say(row, chat, `Enter a number between ${fmtEtb(cfg.min)} and ${fmtEtb(topLimit(cfg))}.`);
+    return screenWallet(row, chat, user, { method: st.method, network: st.network, usdt: n }, null);
+  }
+  if (st.step === 'wallet') {
+    const net = NETWORKS[st.network], wallet = text.replace(/\s/g, '');
+    if (!net || !net.re.test(wallet)) return say(row, chat, `❌ <b>Invalid wallet address.</b>\n\n${net ? net.hint : 'Try again.'}`);
+    const order = await createUsdtOrder(row, user, { ...st, wallet });
+    await setState(from.id, { step: 'proof', orderId: order.id });
+    return sendOrderCard(row, chat, order);
+  }
+  // anything else: if an order is waiting for payment, this is the payment proof
+  const open = await openOrder(user.id);
+  if (open) return handleProof(row, chat, user, open, text);
+  return screenMethod(row, chat, user, null);
+}
+
+// Called when the bot starts or its settings change: commands, menu, and the owner becomes superadmin
 async function onStart(row) {
   rowCache = { at: 0, row: null };
   try {
     await tg(row.token, 'setMyCommands', { commands: [
-      { command: 'start', description: 'Open TOTO TRADER' },
-      { command: 'orders', description: 'My latest orders' },
+      { command: 'start', description: 'Buy USDT' },
+      { command: 'orders', description: 'My orders' },
+      { command: 'cancel', description: 'Cancel the current order' },
       { command: 'support', description: 'Contact support' },
     ] });
-    const url = pageUrl(row);
-    if (url.startsWith('https://')) await tg(row.token, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Open', web_app: { url } } });
+    await tg(row.token, 'setChatMenuButton', { menu_button: { type: 'commands' } });     // the normal Menu button, no mini app
   } catch (e) { console.error('[toto] bot setup failed:', e.message); }
   const owner = Number(row.store_admin_telegram_id);
   if (Number.isSafeInteger(owner) && owner > 0) {
@@ -711,5 +1087,5 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
 
   const timer = setInterval(pollPending, 60000);
   if (timer.unref) timer.unref();
-  return { handleUpdate, onStart };
+  return { handleUpdate, onStart, pollPending };
 };
