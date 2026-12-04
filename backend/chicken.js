@@ -105,7 +105,7 @@ module.exports = function attachChicken(app, db, { miniAuth }) {
     const { data, error } = await db.rpc('chicken_start', { p_bot_id: row.id, p_telegram_id: a.user.id, p_bet: bet, p_diff: diff, p_crash_at: crash, p_username: maskName(a.user) });
     if (error) throw error;
     if (!data.ok) return err(res, data.reason === 'insufficient' ? 'insufficient' : data.reason === 'round_active' ? 'round_active' : 'bad_bet');
-    out(res, { t: 'bet', balance: Number(data.balance) });
+    out(res, { t: 'bet', balance: Number(data.balance), reg_bonus: await playableBonusOf(db, row.id, a.user.id) });
   }));
 
   app.post('/api/mini/:botId/chicken/go', guard(async (a, req, res) => {
