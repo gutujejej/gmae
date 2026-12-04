@@ -511,18 +511,19 @@ function attachHandlers(entry) {
 async function startBot(row) {
   const bot = new TelegramBot(row.token); // webhook mode
   const entry = { row, bot };
-  if (row.bot_type !== 'bonuses' && row.bot_type !== 'sales') attachHandlers(entry); // Ethio Bonuses bots are answered by bonuses.js, sales bots by sales-bot.js
+  if (row.bot_type !== 'bonuses' && row.bot_type !== 'sales' && row.bot_type !== 'toto') attachHandlers(entry); // Ethio Bonuses bots are answered by bonuses.js, sales bots by sales-bot.js, Toto Trade bots by toto.js
   await bot.setWebHook(`${PUBLIC_URL}/telegram/webhook/${row.id}`, {
     secret_token: WEBHOOK_SECRET,
     allowed_updates: row.bot_type === 'sales'
       ? ['message', 'callback_query', 'business_connection', 'business_message', 'edited_business_message', 'deleted_business_messages']
-      : ['p2p', 'store', 'bonuses'].includes(row.bot_type)
+      : ['p2p', 'store', 'bonuses', 'toto'].includes(row.bot_type)
         ? ['message', 'callback_query', 'my_chat_member']
         : ['message', 'callback_query', 'my_chat_member', 'chat_member'], // game bots also hear when somebody leaves a channel (games join gate)
   });
   registry.set(row.id, entry);
   if (row.bot_type === 'bonuses' && bonuses) await bonuses.onStart(row);
   if (row.bot_type === 'sales' && sales) await sales.onStart(row);
+  if (row.bot_type === 'toto' && toto) await toto.onStart(row);
 }
 
 async function stopBot(id) {
@@ -538,6 +539,7 @@ async function stopBot(id) {
 let channels = { handleMyChatMember: async () => {} }; // replaced once mounted below
 let bonuses = null; // Ethio Bonuses bots (bonuses.js), mounted below
 let sales = null;   // subscription sales bots (sales-bot.js), mounted below
+let toto = null;    // Toto Trade bots (toto.js), mounted below
 app.post('/telegram/webhook/:id', (req, res) => {
   if (req.get('X-Telegram-Bot-Api-Secret-Token') !== WEBHOOK_SECRET) {
     return res.sendStatus(401);
@@ -554,6 +556,12 @@ app.post('/telegram/webhook/:id', (req, res) => {
   if (entry.row.bot_type === 'sales') {
     res.sendStatus(200);
     if (sales) sales.handleUpdate(entry.row, req.body || {}).catch((e) => console.error('[sales] update error:', e.message));
+    return;
+  }
+  // Toto Trade bots are handled by toto.js
+  if (entry.row.bot_type === 'toto') {
+    res.sendStatus(200);
+    if (toto) toto.handleUpdate(entry.row, req.body || {}).catch((e) => console.error('[toto] update error:', e.message));
     return;
   }
   if (req.body && req.body.my_chat_member) {
@@ -606,8 +614,6 @@ require('./daily-coupon')(app, db, { requireAdmin, MINIAPP_BASE }); // daily cou
 const kenoApi = require('./keno')(app, db, { miniAuth });      // Fast Keno
 require('./instant-games')(app, db, { miniAuth });             // Mines + Coin Flip (sql/2026-12_mines_coinflip.sql)
 require('./slots')(app, db, { miniAuth });                      // 77 Multi Hot slot (backend/slots.sql)
-require('./jetx')(app, db, { miniAuth });                       // JetX crash game (backend/jetx.sql)
-require('./chicken')(app, db, { miniAuth });                    // Chicken Road (backend/chicken.sql)
 const sportsApi = require('./sports')(app, db, { miniAuth });    // sports betting (needs game-admin loaded first)
 require('./partners')(app, db, { miniAuth, leagues: sportsApi.LEAGUES, paytable: kenoApi.PAYTABLE, port: PORT }); // partner API (sports, Aviator, Keno)
 require('./jb-index')(app, db, { publicUrl: PUBLIC_URL, frontendUrl: FRONTEND_URL }); // Join & Earn platform (own tables jb_*, own admins, routes /jb/*)
@@ -618,6 +624,7 @@ bonuses = require('./bonuses')(app, db, { frontendUrl: MINIAPP_BASE }); // Ethio
 bonuses = packages.wrap(bonuses); // paid-package commands answer first, everything else goes to bonuses.js unchanged
 require('./premium')(app, db, { packages }); // Premium mini-app page API (/api/premium/*) and the public groups/channels list
 sales = require('./sales-bot')(app, db, { packages, frontendUrl: MINIAPP_BASE }); // subscription sales bot (Telegram Business + normal chats)
+toto = require('./toto')(app, db, { miniAuth, frontendUrl: MINIAPP_BASE }); // Toto Trade bot type: marketplace mini app (own tables tt_*, run toto.sql once)
 channels = require('./channels')(app, db, {
   requireAdmin,
   getEntry: (id) => registry.get(Number(id)),
@@ -707,7 +714,7 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
   }
 
   // A bot is either Bingo (default) or P2P. A P2P bot must belong to one platform.
-  const botType = bot_type === 'p2p' ? 'p2p' : bot_type === 'store' ? 'store' : bot_type === 'bonuses' ? 'bonuses' : bot_type === 'sales' ? 'sales' : 'bingo';
+  const botType = bot_type === 'p2p' ? 'p2p' : bot_type === 'store' ? 'store' : bot_type === 'bonuses' ? 'bonuses' : bot_type === 'sales' ? 'sales' : bot_type === 'toto' ? 'toto' : 'bingo';
   let platformId = null;
   if (botType === 'p2p') {
     platformId = Number(p2p_platform_id);
@@ -741,6 +748,15 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
     }
     const { data: have } = await db.from('bots').select('id').eq('bot_type', 'sales').limit(1);
     if (have && have.length) return res.status(409).json({ error: 'A subscription sales bot already exists. Edit it or use Change token.' });
+  }
+  // A Toto Trade bot is a marketplace. Its owner (superadmin) is the controller. Only one is allowed.
+  if (botType === 'toto') {
+    storeAdminId = Number(store_admin_telegram_id);
+    if (!Number.isSafeInteger(storeAdminId) || storeAdminId <= 0) {
+      return res.status(400).json({ error: 'Enter the owner\'s numeric Telegram ID' });
+    }
+    const { data: have } = await db.from('bots').select('id').eq('bot_type', 'toto').limit(1);
+    if (have && have.length) return res.status(409).json({ error: 'A Toto Trade bot already exists. Edit it or use Change token.' });
   }
   if (continue_url && !/^https:\/\/\S+$/i.test(continue_url)) {
     return res.status(400).json({ error: 'Continue redirect must be a valid https:// URL' });
@@ -816,7 +832,7 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     }
   }
   if ('bot_type' in patch) {
-    patch.bot_type = patch.bot_type === 'p2p' ? 'p2p' : patch.bot_type === 'store' ? 'store' : patch.bot_type === 'bonuses' ? 'bonuses' : patch.bot_type === 'sales' ? 'sales' : 'bingo';
+    patch.bot_type = patch.bot_type === 'p2p' ? 'p2p' : patch.bot_type === 'store' ? 'store' : patch.bot_type === 'bonuses' ? 'bonuses' : patch.bot_type === 'sales' ? 'sales' : patch.bot_type === 'toto' ? 'toto' : 'bingo';
     if (patch.bot_type !== 'p2p') patch.p2p_platform_id = null;
     else {
       const pid = Number(patch.p2p_platform_id);
@@ -875,7 +891,7 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
 
   const entry = registry.get(id);
   // Switching to or from Ethio Bonuses needs a fresh start (different handlers).
-  if (data.active && entry && ((entry.row.bot_type === 'bonuses') !== (data.bot_type === 'bonuses') || (entry.row.bot_type === 'sales') !== (data.bot_type === 'sales'))) {
+  if (data.active && entry && ((entry.row.bot_type === 'bonuses') !== (data.bot_type === 'bonuses') || (entry.row.bot_type === 'sales') !== (data.bot_type === 'sales') || (entry.row.bot_type === 'toto') !== (data.bot_type === 'toto'))) {
     await stopBot(id);
     await startBot(data).catch(console.error);
     return res.json(publicBot(data));
@@ -884,6 +900,7 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     entry.row = data;                                         // live update
     if (data.bot_type === 'bonuses' && bonuses) bonuses.onStart(data).catch(() => {});
     if (data.bot_type === 'sales' && sales) sales.onStart(data).catch(() => {});
+    if (data.bot_type === 'toto' && toto) toto.onStart(data).catch(() => {});
   }
   if (data.active && !entry) await startBot(data).catch(console.error);
   if (!data.active && entry) await stopBot(id);
@@ -1098,7 +1115,7 @@ app.post('/api/mini/:botId/click', async (req, res) => {
 });
 
 app.get('/api/public', async (_req, res) => {
-  const { data: bots } = await db.from('bots').select('id,name,bot_username,bonus').eq('active', true).not('bot_type', 'in', '(p2p,store,bonuses,sales)').order('id');
+  const { data: bots } = await db.from('bots').select('id,name,bot_username,bonus').eq('active', true).not('bot_type', 'in', '(p2p,store,bonuses,sales,toto)').order('id');
   const { data: users } = await db.from('bot_users').select('bonus_given');
   res.json({
     bots: bots || [],
