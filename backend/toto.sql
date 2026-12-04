@@ -175,3 +175,8 @@ insert into public.tt_services (slug, title, description, category, kind, icon, 
  '[]', false,
  '[{"key":"type","label":"Request type (buy / sell / other)","required":true,"type":"text"},{"key":"amount","label":"Amount (USDT)","required":true,"type":"text"},{"key":"message","label":"Message","required":false,"type":"textarea"}]', 70)
 on conflict (slug) do nothing;
+
+-- Let the backend (service role) use the tables. Needed on projects where new tables do not get this automatically.
+grant all on public.tt_users, public.tt_admins, public.tt_services, public.tt_orders, public.tt_payments,
+             public.tt_order_history, public.tt_notifications, public.tt_settings, public.tt_audit to service_role;
+grant all on sequence public.tt_order_history_id_seq, public.tt_audit_id_seq to service_role;

@@ -203,7 +203,9 @@ async function runVerification(paymentId) {
     .eq('id', payment.id).eq('status', 'pending').select('id').maybeSingle();
   if (!done) return; // somebody else already handled it
   try { await setStatus(row, order, 'paid', { from: 'payment_verification', actor: 'system', note: 'Payment auto-verified' }); }
-  catch (e) { console.error('[toto] set paid failed:', e.message); }
+  catch (e) { console.error('[toto] set paid failed:', e.message); return; }
+  const dd = order.details || {};
+  if (dd.usdt_amount) notifyAdmins(row, `<b>USDT paid - send now</b>\nOrder ${esc(order.code)}\nAmount: <b>${esc(dd.usdt_amount)} USDT</b>\nBinance UID: <code>${esc(dd.binance_uid || '')}</code>\nPaid: ${esc(order.amount)} ${esc(order.currency)}`).catch(() => {});
 }
 
 async function failPayment(row, payment, order, reason) {
@@ -276,7 +278,7 @@ function readService(b, partial) {
   if (need('title')) { const t = clean(b.title, 80); if (t.length < 2) throw new HttpError(400, 'Title is too short'); out.title = t; }
   if (has('description')) out.description = clean(b.description, 600);
   if (has('category')) out.category = clean(b.category, 30) || 'other';
-  if (has('kind')) { if (!['standard', 'request'].includes(b.kind)) throw new HttpError(400, 'Bad type'); out.kind = b.kind; }
+  if (has('kind')) { if (!['standard', 'request', 'usdt'].includes(b.kind)) throw new HttpError(400, 'Bad type'); out.kind = b.kind; }
   if (has('icon')) out.icon = clean(b.icon, 30) || 'sparkles';
   if (has('image_url')) { const u = clean(b.image_url, 300); if (u && !/^https:\/\//i.test(u)) throw new HttpError(400, 'Image link must start with https://'); out.image_url = u || null; }
   if (has('currency')) out.currency = clean(b.currency, 5) || 'ETB';
@@ -308,10 +310,16 @@ function readService(b, partial) {
   return out;
 }
 
-const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note'];
+const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max'];
 function readSetting(key, value) {
   if (key === 'support_username') return clean(value, 64).replace(/^@/, '');
   if (key === 'usdt_note') return clean(value, 500);
+  if (key === 'usdt_rate' || key === 'usdt_min' || key === 'usdt_max') {
+    const n = round2(String(value ?? '').replace(',', '.'));
+    if (!(n >= 0) || n > 10000000) throw new HttpError(400, 'Enter a number');
+    if (key === 'usdt_rate' && n > 0 && n < 1) throw new HttpError(400, 'The rate is Birr per 1 USDT, for example 160');
+    return n;
+  }
   if (!Array.isArray(value) || value.length > 6) throw new HttpError(400, 'Bad payment accounts');
   const seen = new Set();
   return value.map((a) => {
@@ -443,6 +451,9 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
       paymentAccounts: await paymentAccounts(),
       supportUsername: String(s.support_username || '').replace('@', ''),
       usdtNote: s.usdt_note || '',
+      usdtRate: Number(s.usdt_rate) || 0,
+      usdtMin: Number(s.usdt_min) > 0 ? Number(s.usdt_min) : 5,
+      usdtMax: Number(s.usdt_max) > 0 ? Number(s.usdt_max) : 1000,
     });
   });
 
@@ -482,6 +493,19 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
       amount = round2(Number(pkg.price) * quantity);
       if (!(amount > 0)) throw new HttpError(400, 'Invalid price');
     }
+    // Buy USDT: the customer says how many USDT, the server turns it into Birr with the owner's rate.
+    let usdt = null;
+    if (svc.kind === 'usdt') {
+      const st = await getSettings();
+      const rate = Number(st.usdt_rate) || 0, lo = Number(st.usdt_min) > 0 ? Number(st.usdt_min) : 5, hi = Number(st.usdt_max) > 0 ? Number(st.usdt_max) : 1000;
+      if (!(rate > 0)) throw new HttpError(409, 'USDT is not available right now. Please try again later.');
+      const u = round2(String(b.usdtAmount ?? '').replace(',', '.'));
+      if (!(u >= lo) || u > hi) throw new HttpError(400, `Choose between ${lo} and ${hi} USDT`);
+      amount = round2(u * rate);
+      if (!(amount > 0)) throw new HttpError(400, 'Invalid price');
+      pkg = { id: 'usdt', label: `${u} USDT`, price: rate };
+      usdt = { amount: u, rate };
+    }
     // only the fields this service defines, cleaned
     const given = b.details && typeof b.details === 'object' ? b.details : {};
     const details = {};
@@ -489,6 +513,11 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
       const v = clean(given[f.key], f.type === 'textarea' ? 1000 : 200);
       if (f.required && !v) throw new HttpError(400, `${f.label} is required`);
       if (v) details[f.key] = v;
+    }
+    if (usdt) {
+      const uid = String((given.binance_uid ?? '')).replace(/\s/g, '');
+      if (!/^\d{5,20}$/.test(uid)) throw new HttpError(400, 'Enter your Binance UID (numbers only)');
+      details.binance_uid = uid; details.usdt_amount = String(usdt.amount); details.rate_etb = String(usdt.rate);
     }
     const { count } = await db.from('tt_orders').select('id', { count: 'exact', head: true }).eq('user_id', c.user.id).eq('status', 'pending_payment');
     if ((count || 0) >= 5) throw new HttpError(429, 'You have too many unpaid orders. Pay or cancel one first.');
