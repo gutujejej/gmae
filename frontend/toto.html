@@ -694,6 +694,11 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         '<div class="card p4 stack3"><h2 class="t">USDT price</h2><div><label class="label">Birr per 1 USDT (customers pay this rate)</label><input class="field" id="urate" inputmode="decimal" value="' + esc(s.usdt_rate || '') + '" placeholder="e.g. 160"></div>' +
         '<div class="grid2" style="gap:8px"><div><label class="label">Minimum USDT</label><input class="field" id="umin" inputmode="decimal" value="' + esc(s.usdt_min || '') + '"></div><div><label class="label">Maximum USDT</label><input class="field" id="umax" inputmode="decimal" value="' + esc(s.usdt_max || '') + '"></div></div><div id="m5"></div><button class="btn" id="usav">Save USDT price</button></div>' +
         '<div class="card p4 stack3"><div><label class="label">USDT notice</label><textarea class="field" id="sus" rows="3" maxlength="500">' + esc(s.usdt_note || '') + '</textarea></div><div id="m3"></div><button class="btn ghost" id="sunt">Save notice</button></div>' +
+        '<div class="card p4 stack3"><h2 class="t">Buy USDT in the chat</h2>' +
+        '<div class="grid2" style="gap:8px"><div><label class="label">USDT you have to sell (0 = hide)</label><input class="field" id="uav" inputmode="decimal" value="' + esc(s.usdt_available || 0) + '"></div><div><label class="label">Minutes to pay</label><input class="field" id="umn" inputmode="numeric" value="' + esc(s.order_minutes || 30) + '"></div></div>' +
+        '<div class="grid2" style="gap:8px"><div><label class="label">CBE unlocks after (orders)</label><input class="field" id="ucn" inputmode="numeric" value="' + esc(s.cbe_unlock_orders === undefined ? 5 : s.cbe_unlock_orders) + '"></div><div><label class="label">and (USDT volume)</label><input class="field" id="ucv" inputmode="decimal" value="' + esc(s.cbe_unlock_volume === undefined ? 100 : s.cbe_unlock_volume) + '"></div></div>' +
+        '<label class="label">Networks customers can use, and an extra fee in Birr for each</label>' + ['polygon', 'bep20', 'trc20'].map(function (n) { var on = (Array.isArray(s.usdt_networks) ? s.usdt_networks : ['polygon', 'bep20']).indexOf(n) >= 0, fee = (s.network_fees || {})[n] || 0; return '<div class="grid2" style="gap:8px;align-items:center"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="nw_' + n + '"' + (on ? ' checked' : '') + '> ' + ({ polygon: 'Polygon', bep20: 'BEP20', trc20: 'TRC20' })[n] + '</label><input class="field" id="nf_' + n + '" inputmode="decimal" value="' + esc(fee) + '" placeholder="fee ETB"></div>'; }).join('') +
+        '<p class="muted xs">Customers buy USDT right in the bot chat. CBE stays locked for a customer until he reaches the numbers above (0 switches the rule off).</p><div id="m6"></div><button class="btn" id="ubot">Save chat settings</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">Admins</h2><div id="alist">' + spinner() + '</div>' +
         '<div class="grid2" style="gap:8px"><input class="field" id="atid" inputmode="numeric" placeholder="Telegram ID"><select class="field" id="arole"><option value="admin">Admin</option><option value="superadmin">Owner</option></select></div><div id="m4"></div><button class="btn ghost" id="aadd">Add admin</button></div></div>';
       aput(h);
@@ -710,6 +715,13 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       $('ssav').onclick = function () { put('support_username', $('ssup').value.trim().replace(/^@/, ''), 'm2'); };
       $('usav').onclick = function () { put('usdt_rate', $('urate').value, 'm5').then(function () { return put('usdt_min', $('umin').value, 'm5'); }).then(function () { return put('usdt_max', $('umax').value, 'm5'); }); };
       $('sunt').onclick = function () { put('usdt_note', $('sus').value, 'm3'); };
+      $('ubot').onclick = function () {
+        var nets = ['polygon', 'bep20', 'trc20'].filter(function (n) { return $('nw_' + n).checked; }), fees = {};
+        ['polygon', 'bep20', 'trc20'].forEach(function (n) { fees[n] = $('nf_' + n).value || 0; });
+        put('usdt_available', $('uav').value || 0, 'm6').then(function () { return put('order_minutes', Number($('umn').value) || 30, 'm6'); })
+          .then(function () { return put('cbe_unlock_orders', $('ucn').value || 0, 'm6'); }).then(function () { return put('cbe_unlock_volume', $('ucv').value || 0, 'm6'); })
+          .then(function () { return put('usdt_networks', nets, 'm6'); }).then(function () { return put('network_fees', fees, 'm6'); });
+      };
       function admins() {
         api('/admin/admins').then(function (list) {
           if (!$('alist')) return;
