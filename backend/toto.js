@@ -23,28 +23,83 @@ const clean = (v, max = 500) => (v === null || v === undefined ? '' : String(v)
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 /* ------------------------------------------------------------------ premium (custom) emoji
-   Pack: https://t.me/addemoji/ethiopayment . Paste each custom_emoji_id below (run: node get-emoji-ids.js <BOT_TOKEN>).
-   Leave an id empty '' and the normal fallback emoji is shown instead, so nothing breaks.
-   Premium emoji only show when the bot OWNER has Telegram Premium (or a Fragment username). */
-const CE = {
-  ok:       ['✅', ''],
-  method:   ['✅', ''],
-  network:  ['🌐', ''],
-  rate:     ['💱', ''],
-  avail:    ['🟢', ''],
-  limits:   ['📋', ''],
-  usdt:     ['💵', ''],
-  pay:      ['💰', ''],
-  wallet:   ['👛', ''],
-  clock:    ['⏱', ''],
-  account:  ['👤', ''],
-  telebirr: ['📱', '5796366529855494419'],
-  cbe:      ['🏦', '5796558527778527912'],
-  polygon:  ['🟣', ''],
-  bep20:    ['🟡', ''],
-  trc20:    ['🔴', ''],
+   The admin sets the IDs in the mini app: Admin > Settings > Emoji (saved as setting 'emoji_ids').
+   An empty ID means the normal fallback emoji is shown, so nothing breaks.
+   Premium emoji in messages need the bot OWNER to have Telegram Premium (or a Fragment username). */
+const EMOJI_SLOTS = [
+  // [key, label, fallback, group]  group 'text' = inside the message, 'button' = small icon on a button
+  ['method',   'Method line',            '✅', 'text'],
+  ['network',  'Network line',           '🌐', 'text'],
+  ['rate',     'Rate line',              '💱', 'text'],
+  ['avail',    'Available line',         '🟢', 'text'],
+  ['limits',   'Min / Max line',         '📋', 'text'],
+  ['ok',       'Order title',            '✅', 'text'],
+  ['usdt',     'USDT amount',            '💵', 'text'],
+  ['pay',      'Pay exactly',            '💰', 'text'],
+  ['account',  'Account line',           '👤', 'text'],
+  ['wallet',   'Wallet line',            '👛', 'text'],
+  ['clock',    'Pay within line',        '⏱', 'text'],
+  ['telebirr', 'Telebirr logo',          '📱', 'text'],
+  ['cbe',      'CBE logo',               '🏦', 'text'],
+  ['polygon',  'Polygon logo',           '🟣', 'text'],
+  ['bep20',    'BEP20 logo',             '🟡', 'text'],
+  ['trc20',    'TRC20 logo',             '🔴', 'text'],
+  ['btn_amount',         'Button: 10 / 20 / 50 / 100 USDT', '💵', 'button'],
+  ['btn_custom',         'Button: Type custom amount',      '✏️', 'button'],
+  ['btn_change_network', 'Button: Change network',          '🔁', 'button'],
+  ['btn_change_method',  'Button: Change method',           '🔁', 'button'],
+  ['btn_change_amount',  'Button: Change amount',           '🔁', 'button'],
+  ['btn_cancel',         'Button: Cancel Order',            '❌', 'button'],
+  ['btn_copy_amount',    'Button: Copy amount',             '📋', 'button'],
+  ['btn_copy_account',   'Button: Copy account',            '📋', 'button'],
+  ['btn_status',         'Button: Order status',            '📄', 'button'],
+  ['btn_method_telebirr','Button: Telebirr',                '📱', 'button'],
+  ['btn_method_cbe',     'Button: CBE',                     '🏦', 'button'],
+  ['btn_net_polygon',    'Button: Polygon',                 '🟣', 'button'],
+  ['btn_net_bep20',      'Button: BEP20',                   '🟡', 'button'],
+  ['btn_net_trc20',      'Button: TRC20',                   '🔴', 'button'],
+];
+const EMOJI_FALLBACK = Object.fromEntries(EMOJI_SLOTS.map((x) => [x[0], x[2]]));
+const EMOJI_DEFAULT_IDS = { telebirr: '5796366529855494419', cbe: '5796558527778527912' }; // used until the admin sets his own
+let EMO = { ...EMOJI_DEFAULT_IDS };
+let emoLoadedAt = 0;
+const ID_RE = /^\d{5,25}$/;
+function setEmojiCache(ids) {
+  // before the admin saves anything the built-in Telebirr/CBE ids are used; after that only what he saved
+  const saved = ids && typeof ids === 'object' && !Array.isArray(ids);
+  const next = saved ? {} : { ...EMOJI_DEFAULT_IDS };
+  if (saved) for (const [k, v] of Object.entries(ids)) { if (EMOJI_FALLBACK[k] !== undefined && ID_RE.test(String(v))) next[k] = String(v); }
+  EMO = next; emoLoadedAt = Date.now();
+}
+const E = (k) => {
+  const fb = EMOJI_FALLBACK[k]; if (fb === undefined) return '';
+  return EMO[k] ? `<tg-emoji emoji-id="${EMO[k]}">${fb}</tg-emoji>` : fb;
 };
-const E = (k) => { const c = CE[k]; if (!c) return ''; return c[1] ? `<tg-emoji emoji-id="${c[1]}">${c[0]}</tg-emoji>` : c[0]; };
+// which emoji slot a button uses
+function buttonSlot(b) {
+  const cb = b.callback_data || '';
+  if (b.copy_text) return /^Copy account/i.test(b.text || '') ? 'btn_copy_account' : 'btn_copy_amount';
+  if (cb === 'cancel') return 'btn_cancel';
+  if (cb === 'a:c') return 'btn_custom';
+  if (/^a:\d/.test(cb)) return 'btn_amount';
+  if (cb === 'b:network') return 'btn_change_network';
+  if (cb === 'b:method') return 'btn_change_method';
+  if (cb === 'b:amount') return 'btn_change_amount';
+  if (/^st:/.test(cb)) return 'btn_status';
+  let m = cb.match(/^m:(\w+)$/); if (m) return `btn_method_${m[1]}`;
+  m = cb.match(/^n:(\w+)$/); if (m) return `btn_net_${m[1]}`;
+  return null;
+}
+function withButtonIcons(markup) {
+  if (!markup || !Array.isArray(markup.inline_keyboard)) return markup;
+  return { ...markup, inline_keyboard: markup.inline_keyboard.map((row) => row.map((b) => {
+    const k = buttonSlot(b);
+    return k && EMO[k] ? { ...b, icon_custom_emoji_id: EMO[k] } : b;
+  })) };
+}
+const stripButtonIcons = (markup) => (!markup || !Array.isArray(markup.inline_keyboard) ? markup
+  : { ...markup, inline_keyboard: markup.inline_keyboard.map((row) => row.map(({ icon_custom_emoji_id, ...rest }) => rest)) });
+const stripTgEmoji = (t) => (typeof t === 'string' ? t.replace(/<tg-emoji[^>]*>([\s\S]*?)<\/tg-emoji>/g, '$1') : t);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const like = (s) => clean(s, 60).replace(/[%,()]/g, '');
 const mustUuid = (v, what = 'id') => { if (!isUuid(v)) throw new HttpError(400, `Bad ${what}`); return v; };
@@ -95,13 +150,26 @@ async function totoRow() {
   }
   return rowCache.row;
 }
-async function tg(token, method, body) {
+async function rawTg(token, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => null);
   if (!j || !j.ok) throw new Error((j && j.description) || `Telegram ${method} failed (${r.status})`);
   return j.result;
+}
+async function tg(token, method, body) {
+  if (method !== 'sendMessage' && method !== 'editMessageText') return rawTg(token, method, body);
+  if (Date.now() - emoLoadedAt > 30000 && db) { try { setEmojiCache((await getSettings()).emoji_ids); } catch (_) { /* keep the old cache */ } }
+  const withIcons = body && body.reply_markup ? { ...body, reply_markup: withButtonIcons(body.reply_markup) } : body;
+  try { return await rawTg(token, method, withIcons); } catch (e) {
+    if (/not modified/i.test(e.message)) throw e;
+    // premium emoji refused (owner has no Premium, bad id, old API): send the same message with the normal emoji
+    const plain = { ...body, text: stripTgEmoji(body.text), ...(body.reply_markup ? { reply_markup: stripButtonIcons(body.reply_markup) } : {}) };
+    if (JSON.stringify(plain) === JSON.stringify(withIcons)) throw e;
+    console.warn('[toto] premium emoji not accepted, sent plain:', e.message);
+    return rawTg(token, method, plain);
+  }
 }
 const pageUrl = (row) => (frontendBase ? `${frontendBase}/toto?b=${row.id}` : '');
 const appButton = (row, label, hash = '') => {
@@ -113,7 +181,9 @@ const say = (row, chatId, text, extra = {}) => tg(row.token, 'sendMessage', { ch
 /* ------------------------------------------------------------------ settings, audit */
 async function getSettings() {
   const rows = ok(await db.from('tt_settings').select('key,value'));
-  return Object.fromEntries(rows.map((x) => [x.key, x.value]));
+  const all = Object.fromEntries(rows.map((x) => [x.key, x.value]));
+  setEmojiCache(all.emoji_ids);
+  return all;
 }
 async function paymentAccounts() {
   const s = await getSettings();
@@ -345,8 +415,20 @@ function readService(b, partial) {
   return out;
 }
 
-const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max', 'usdt_available', 'usdt_networks', 'network_fees', 'cbe_unlock_orders', 'cbe_unlock_volume', 'order_minutes'];
+const SETTING_KEYS = ['payment_accounts', 'support_username', 'usdt_note', 'usdt_rate', 'usdt_min', 'usdt_max', 'usdt_available', 'usdt_networks', 'network_fees', 'cbe_unlock_orders', 'cbe_unlock_volume', 'order_minutes', 'emoji_ids'];
 function readSetting(key, value) {
+  if (key === 'emoji_ids') {
+    const src = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const out = {};
+    for (const [k, v] of Object.entries(src)) {
+      if (EMOJI_FALLBACK[k] === undefined) continue;
+      const id = String(v ?? '').replace(/\s+/g, '');
+      if (!id) continue;
+      if (!ID_RE.test(id)) throw new HttpError(400, `"${k}": the emoji ID must be only digits (like 5796366529855494419)`);
+      out[k] = id;
+    }
+    return out;
+  }
   if (key === 'support_username') return clean(value, 64).replace(/^@/, '');
   if (key === 'usdt_note') return clean(value, 500);
   if (key === 'usdt_rate' || key === 'usdt_min' || key === 'usdt_max') {
@@ -1052,12 +1134,17 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
     res.json({ sent: users.length });
   });
 
+  route('get', '/admin/emoji', A, async (_req, res) => {
+    const st = await getSettings();
+    res.json({ slots: EMOJI_SLOTS.map(([key, label, fallback, group]) => ({ key, label, fallback, group })), ids: st.emoji_ids || {}, defaults: EMOJI_DEFAULT_IDS });
+  });
   route('get', '/admin/settings', A, async (_req, res) => { res.json(await getSettings()); });
   route('put', '/admin/settings/:key', S, async (req, res, c) => {
     const key = String(req.params.key);
     if (!SETTING_KEYS.includes(key)) throw new HttpError(400, 'Unknown setting');
     const value = readSetting(key, (req.body || {}).value);
     ok(await db.from('tt_settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
+    if (key === 'emoji_ids') setEmojiCache(value);
     await log(c, 'settings.update', 'setting', key);
     res.json({ ok: true });
   });
