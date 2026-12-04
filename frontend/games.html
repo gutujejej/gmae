@@ -155,6 +155,41 @@ textarea{resize:none}
 .lbbanner .lbtxt{display:grid;min-width:0}
 .lbbanner .lbtxt b{font-family:var(--display);font-weight:800;font-size:22px;line-height:1.1;letter-spacing:.01em}
 .lbbanner .lbtxt span{font-size:12.5px;font-weight:600;opacity:.85}
+/* ---- affiliate page ---- */
+.lbbanner.affb{margin-top:14px;background:linear-gradient(120deg,#0A2B20,var(--pitch))}
+.lbbanner.affb+.lbbanner{margin-top:10px}
+.af{padding:14px 16px 0;color:#fff}
+.af-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.af-top h2{font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:.02em}
+.af-back{width:38px;height:38px;border-radius:12px;background:rgba(13,59,44,.92);color:#fff;font-size:24px;line-height:1;display:grid;place-items:center;border:1px solid rgba(255,255,255,.12)}
+.af-card{background:var(--pitch);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:16px;margin-top:12px}
+.af-card small{display:block;font-weight:800;font-size:12px;letter-spacing:.14em;color:#BFD4C9}
+.af-code{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.af-code b{display:block;font-size:17px;letter-spacing:.06em;margin-top:2px;overflow-wrap:anywhere;user-select:text}
+.af-btn{flex:none;padding:9px 16px;border-radius:999px;font-weight:800;font-size:13px;color:#fff;border:1px solid rgba(255,255,255,.25)}
+.af-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.af-grid .af-card{margin-top:0;padding:14px}
+.af-grid .af-card b{display:block;font-family:var(--display);font-weight:800;font-size:26px;line-height:1.15;margin-top:6px}
+.af-grid .af-card em{display:block;font-style:normal;font-size:12px;color:#BFD4C9;margin-top:2px}
+.af-card.hot{background:var(--flood);border-color:var(--flood);color:var(--flood-ink)}
+.af-card.hot small{color:var(--flood-ink);opacity:.75}
+.af-card.hot em{color:var(--flood-ink);opacity:.75}
+.af-stat{display:flex;align-items:center;gap:12px}
+.af-stat i{width:44px;height:44px;border-radius:13px;flex:none;display:grid;place-items:center;background:rgba(255,206,46,.16);color:var(--flood)}
+.af-stat i.r{background:rgba(217,69,59,.25);color:#fff}
+.af-stat b{margin-top:0!important;font-size:28px!important}
+.af-stat em{margin-top:0!important}
+.af-h{font-weight:800;font-size:13px;letter-spacing:.14em;color:#D6E4DB;margin-bottom:12px}
+.af-plan{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.af-plan div span{display:flex;justify-content:space-between;font-size:14px;font-weight:600;color:#E6EFE9}
+.af-plan div span b{font-weight:800}
+.af-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+.af-bar i{display:block;height:100%;background:var(--flood);border-radius:99px}
+.af-empty{border:1.5px dashed rgba(255,255,255,.25);border-radius:16px;padding:26px 12px;text-align:center;color:#BFD4C9;font-weight:600;margin-top:4px}
+.af-how{display:grid;gap:12px;margin-top:2px}
+.af-how div{display:flex;gap:12px;align-items:flex-start;font-size:14px;font-weight:600;color:#E6EFE9}
+.af-how i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--flood);color:var(--flood-ink);font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px}
+.af-go{display:block;width:100%;margin-top:14px;padding:15px;border-radius:16px;background:var(--flood);color:var(--flood-ink);font-weight:800;font-size:16px}
 .lbbanner .lbgo{margin-left:auto;flex:none;background:var(--flood);color:var(--flood-ink);font-weight:800;font-size:13px;padding:8px 14px;border-radius:999px;position:relative;z-index:1}
 .lobby-note{margin:16px;padding:12px 14px;border-radius:14px;background:#E1EEE7;color:#0F4B35;font-size:13.5px;font-weight:600}
 
@@ -495,6 +530,7 @@ textarea{resize:none}
 <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></symbol>
 <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></symbol>
 <symbol id="i-checkcircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></symbol>
 <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8a15 15 0 0 0-8-3.7M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.9-2.2M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20"/></symbol>
 </svg>
 
@@ -513,6 +549,11 @@ textarea{resize:none}
 
   <!-- ================= LOBBY ================= -->
   <section id="viewLobby">
+    <button class="lbbanner affb" id="tileAff" aria-label="Affiliate">
+      <span class="lbico">🤝</span>
+      <span class="lbtxt"><b>Affiliate</b><span>Invite friends and earn</span></span>
+      <span class="lbgo">Open</span>
+    </button>
     <button class="lbbanner" id="tileLeader" aria-label="Invite and win leaderboard">
       <span class="lbico">🏆</span>
       <span class="lbtxt"><b>Invite and win</b><span>Leaderboard and prizes</span></span>
@@ -644,6 +685,42 @@ textarea{resize:none}
   <!-- ================= PROFILE ================= -->
   <section id="viewProfile" hidden>
     <div id="pfBody"><div class="empty">Loading…</div></div>
+  </section>
+
+  <!-- ================= AFFILIATE ================= -->
+  <section id="viewAffiliate" hidden>
+    <div class="af">
+      <div class="af-top"><button class="af-back" id="afBack" aria-label="Back">‹</button><h2>Affiliate</h2></div>
+      <div class="af-card af-code" style="margin-top:0"><div><small>YOUR CODE</small><b id="afCode">–</b></div><button class="af-btn" id="afCopy">Copy link</button></div>
+      <div class="af-grid">
+        <div class="af-card hot"><small>TOTAL EARNED</small><b id="afTotal">0.00 ETB</b></div>
+        <div class="af-card"><small>DIRECT</small><b id="afDirect">0.00 ETB</b></div>
+        <div class="af-card"><small>NETWORK</small><b id="afNet">0.00 ETB</b></div>
+        <div class="af-card"><small>PAYOUT</small><b>Instant</b><em>Added to your bonus</em></div>
+        <div class="af-card af-stat"><i><svg class="ico"><use href="#i-users"/></svg></i><div><b id="afRefs">0</b><em>Referrals</em></div></div>
+        <div class="af-card af-stat"><i class="r"><svg class="ico"><use href="#i-up"/></svg></i><div><b id="afSubs">0</b><em>Sub-Affiliates</em></div></div>
+      </div>
+      <div class="af-card">
+        <div class="af-h">PLAN: DEFAULT COMMISSION PLAN</div>
+        <div class="af-plan">
+          <div><span>Direct deposits<b id="afPctD">0%</b></span><div class="af-bar"><i id="afBarD" style="width:0"></i></div></div>
+          <div><span>Network<b id="afPctN">0%</b></span><div class="af-bar"><i id="afBarN" style="width:0"></i></div></div>
+        </div>
+      </div>
+      <div class="af-card">
+        <div class="af-h">PROMO BANNERS</div>
+        <div class="af-empty">No banners available yet.</div>
+      </div>
+      <div class="af-card">
+        <div class="af-h">HOW IT WORKS</div>
+        <div class="af-how">
+          <div><i>1</i><span>Share your link with friends.</span></div>
+          <div><i>2</i><span>They join and make a deposit.</span></div>
+          <div><i>3</i><span>You get your commission as bonus, playable in every game.</span></div>
+        </div>
+      </div>
+      <button class="af-go" id="afShare">Share my link</button>
+    </div>
   </section>
 
   <section id="viewWallet" hidden>
@@ -960,11 +1037,12 @@ function setTab(t) {
   if (t === 'bingo') { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }
   tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin'; $('viewProfile').hidden = t !== 'profile';
+  $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin'; $('viewProfile').hidden = t !== 'profile'; $('viewAffiliate').hidden = t !== 'affiliate';
   $('cbFab').hidden = t !== 'wallet' || !(W.data && (W.data.cashbackPct > 0 || W.data.aviatorCashbackPct > 0));
   clearInterval(A.timer);
   if (t === 'wallet') loadWallet();
   if (t === 'profile') loadProfile();
+  if (t === 'affiliate') { loadAffiliate(); window.scrollTo(0, 0); }
   if (t === 'admin') loadAdmin();
   history.replaceState(null, '', t === 'wallet' ? '#wallet' : location.pathname + location.search);
 }
@@ -984,6 +1062,7 @@ $('tileCoin').onclick = () => { location.href = `coinflip?b=${encodeURIComponent
 $('tileSlots').onclick = () => { location.href = `slots?b=${encodeURIComponent(BOT)}`; };
 $('tileJet').onclick = () => { location.href = `jetx?b=${encodeURIComponent(BOT)}`; };
 $('tileRoad').onclick = () => { location.href = `chicken?b=${encodeURIComponent(BOT)}`; };
+$('tileAff').onclick = () => setTab('affiliate');
 $('tileLeader').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
 $('tileAv').onclick = () => openGame();
 document.querySelectorAll('.tile.soon').forEach((t) => { t.onclick = () => toast('Coming soon'); });
@@ -1269,6 +1348,33 @@ $('refShare').onclick = () => {
   const link = $('refLink').value; if (!link) return;
   const text = `Join me and play Aviator & Bingo`;
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+};
+
+/* ---------------- affiliate page ---------------- */
+async function loadAffiliate() {
+  const money = (n) => `${fmt(n || 0)} ETB`;
+  const pct = (n) => `${Number(n) || 0}%`;
+  const bar = (n) => `${Math.max(0, Math.min(100, (Number(n) || 0) * 2))}%`;
+  try {
+    const r = await api(`/api/mini/${BOT}/referral`);
+    const m = String(r.link || '').match(/[?&]start=([^&#]+)/);
+    $('afCode').textContent = m ? decodeURIComponent(m[1]) : (r.link || '–');
+    $('afCode').dataset.link = r.link || '';
+    $('afTotal').textContent = money(r.earned);
+    $('afDirect').textContent = money(r.direct != null ? r.direct : r.earned);
+    $('afNet').textContent = money(r.network);
+    $('afRefs').textContent = r.invited || 0;
+    $('afSubs').textContent = r.subAffiliates || 0;
+    $('afPctD').textContent = pct(r.pct); $('afBarD').style.width = bar(r.pct);
+    $('afPctN').textContent = pct(r.networkPct); $('afBarN').style.width = bar(r.networkPct);
+  } catch (_) { toast('Could not load affiliate info.'); }
+}
+$('afBack').onclick = () => setTab('lobby');
+$('afCopy').onclick = () => { const l = $('afCode').dataset.link; if (l) copy(l); };
+$('afShare').onclick = () => {
+  const link = $('afCode').dataset.link; if (!link) return;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Join me and play')}`;
   if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
 };
 
