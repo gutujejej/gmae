@@ -254,7 +254,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
   function serviceRow(s, extra) {
     return '<button class="row" data-go="service/' + s.id + '"><span class="ico s11">' + ic(s.icon, 20) + '</span><div class="grow"><p class="bold" style="font-size:14.5px">' + esc(s.title) + '</p>' +
       '<p class="muted small trunc">' + esc(s.description) + '</p><div class="flex center gap3 mt2" style="margin-top:4px">' + avail(s.status) +
-      (s.packages.length ? '<span class="xs bold sig">from ' + money(minPrice(s), s.currency) + '</span>' : '') + '</div></div><span class="chev">' + ic('chev', 16) + '</span></button>';
+      (s.kind === 'usdt' ? (S.config.usdtRate > 0 ? '<span class="xs bold sig">1 USDT = ' + money(S.config.usdtRate, 'ETB') + '</span>' : '') : s.packages.length ? '<span class="xs bold sig">from ' + money(minPrice(s), s.currency) + '</span>' : '') + '</div></div><span class="chev">' + ic('chev', 16) + '</span></button>';
   }
   function orderRow(o) {
     return '<button class="row" data-go="order/' + o.id + '"><div class="grow"><p class="bold trunc" style="font-size:14px">' + esc(o.service_title) + '</p>' +
@@ -279,7 +279,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         '<h2 class="t mt6" style="margin-bottom:12px">Services</h2><div class="grid2">';
       services.forEach(function (s) {
         h += '<a href="#service/' + s.id + '" class="card p3 flex col" style="gap:12px"><span class="ico s10">' + ic(s.icon, 20) + '</span><div><p class="bold" style="font-size:14px;line-height:1.3">' + esc(s.title) + '</p>' +
-          '<p class="muted" style="font-size:12.5px;margin-top:2px">' + (s.kind === 'request' ? 'Request a quote' : minPrice(s) !== null ? 'from ' + money(minPrice(s), s.currency) : '') + '</p></div>' + avail(s.status) + '</a>';
+          '<p class="muted" style="font-size:12.5px;margin-top:2px">' + (s.kind === 'request' ? 'Request a quote' : s.kind === 'usdt' ? (S.config.usdtRate > 0 ? '1 USDT = ' + money(S.config.usdtRate, 'ETB') : 'Pay in Birr') : minPrice(s) !== null ? 'from ' + money(minPrice(s), s.currency) : '') + '</p></div>' + avail(s.status) + '</a>';
       });
       h += '</div><div class="flex between center mt6" style="margin-bottom:12px"><h2 class="t">Recent orders</h2>' + (orders.length ? '<a href="#orders" class="sig bold" style="font-size:14px">See all</a>' : '') + '</div>';
       h += orders.length ? '<div class="stack">' + orders.map(orderRow).join('') + '</div>' : '<p class="card muted p4" style="font-size:14px">No orders yet. Pick a service above to place your first order.</p>';
@@ -306,11 +306,17 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       if (tk !== token) return;
       var svc = all.filter(function (x) { return x.id === id; })[0];
       if (!svc) { draw('<p class="muted" style="text-align:center;padding:48px 0">Service not found.</p>', null); return; }
-      var isReq = svc.kind === 'request', pkgId = svc.packages.length === 1 ? svc.packages[0].id : '', qty = 1, details = {};
+      var isReq = svc.kind === 'request', isUsdt = svc.kind === 'usdt', usd = '', pkgId = svc.packages.length === 1 ? svc.packages[0].id : '', qty = 1, details = {};
       var h = '<div class="flex start gap3" style="gap:14px"><span class="ico s14">' + ic(svc.icon, 28) + '</span><div><h1 style="font-family:var(--display);font-size:20px;font-weight:700;line-height:1.25">' + esc(svc.title) + '</h1><div class="mt2" style="margin-top:6px">' + avail(svc.status) + '</div></div></div>' +
         '<p class="muted mt4" style="font-size:14.5px;line-height:1.6">' + esc(svc.description) + '</p>';
       if (isReq) h += '<div class="card flex gap3 p4 mt4 muted" style="font-size:13.5px"><span class="sig" style="margin-top:2px">' + ic('info', 16) + '</span><p>' + esc(S.config.usdtNote) + '</p></div>';
-      if (!isReq) {
+      if (isUsdt) {
+        var rt = S.config.usdtRate, lo = S.config.usdtMin, hi = S.config.usdtMax;
+        h += '<section class="mt6"><div class="card p4 stack3"><div class="flex between center"><span class="muted" style="font-size:13.5px">Rate</span><span class="bold sig">' + (rt > 0 ? '1 USDT = ' + money(rt, 'ETB') : 'Not set yet') + '</span></div>' +
+          '<div><label class="label" for="usd">How many USDT do you want? (' + lo + ' to ' + hi + ')</label><input id="usd" class="field" inputmode="decimal" maxlength="12" placeholder="e.g. 20"></div>' +
+          '<p class="muted xs">You pay in Birr with Telebirr or CBE. The USDT is sent to your Binance UID after your payment is confirmed.</p></div></section>';
+      }
+      if (!isReq && !isUsdt) {
         h += '<section class="mt6"><h2 class="muted" style="font-size:13px;font-weight:700;margin-bottom:10px">Choose a package</h2><div class="stack" id="pkgs" style="gap:8px">';
         svc.packages.forEach(function (p) { h += '<button class="pkg' + (p.id === pkgId ? ' on' : '') + '" data-pkg="' + esc(p.id) + '"><span class="bold">' + esc(p.label) + '</span><span class="pr">' + money(p.price, svc.currency) + '</span></button>'; });
         h += '</div>';
@@ -331,6 +337,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
 
       function total() {
         if (isReq) return;
+        if (isUsdt) { var uv = parseFloat(String(usd).replace(',', '.')); $('tot').textContent = S.config.usdtRate > 0 && uv > 0 ? money(Math.round(uv * S.config.usdtRate * 100) / 100, svc.currency) : '\u2014'; return; }
         var p = svc.packages.filter(function (x) { return x.id === pkgId; })[0];
         $('tot').textContent = p ? money(p.price * (svc.allow_quantity ? qty : 1), svc.currency) : '\u2014';
       }
@@ -339,14 +346,20 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         b.onclick = function () { haptic(); pkgId = b.getAttribute('data-pkg'); [].forEach.call(document.querySelectorAll('[data-pkg]'), function (x) { x.classList.toggle('on', x === b); }); total(); };
       });
       if ($('qm')) { $('qm').onclick = function () { qty = Math.max(1, qty - 1); $('qv').textContent = qty; total(); }; $('qp').onclick = function () { qty = Math.min(svc.max_quantity, qty + 1); $('qv').textContent = qty; total(); }; }
+      if ($('usd')) $('usd').oninput = function () { usd = $('usd').value; total(); };
       [].forEach.call(document.querySelectorAll('[data-f]'), function (el) { el.oninput = function () { details[el.getAttribute('data-f')] = el.value; }; });
       $('go').onclick = function () {
         $('err').innerHTML = '';
         function bad(m) { $('err').innerHTML = errNote(m); }
-        if (!isReq && !pkgId) return bad('Choose a package first');
+        if (isUsdt) {
+          var uv = parseFloat(String(usd).replace(',', '.'));
+          if (!(S.config.usdtRate > 0)) return bad('USDT is not available right now. Please try again later.');
+          if (!(uv >= S.config.usdtMin) || uv > S.config.usdtMax) return bad('Choose between ' + S.config.usdtMin + ' and ' + S.config.usdtMax + ' USDT');
+          if (!/^\d{5,20}$/.test(String(details.binance_uid || '').replace(/\s/g, ''))) return bad('Enter your Binance UID (numbers only)');
+        } else if (!isReq && !pkgId) return bad('Choose a package first');
         for (var i = 0; i < svc.form_fields.length; i++) { var f = svc.form_fields[i]; if (f.required && !(details[f.key] || '').trim()) return bad(f.label + ' is required'); }
         var btn = $('go'); haptic(); setBusy(btn, true);
-        api('/orders', { method: 'POST', body: { serviceId: svc.id, packageId: pkgId || undefined, quantity: qty, details: details } }).then(function (o) {
+        api('/orders', { method: 'POST', body: { serviceId: svc.id, packageId: pkgId || undefined, quantity: qty, details: details, usdtAmount: isUsdt ? usd : undefined } }).then(function (o) {
           haptic('success'); refreshMe(); go('order/' + o.id);
         }).catch(function (e) { haptic('error'); setBusy(btn, false); bad(e.message); });
       };
@@ -505,7 +518,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
           '<p class="muted xs">' + esc(o.code) + ' &middot; ' + (u.username ? '@' + esc(u.username) : esc(u.first_name || '')) + ' &middot; ' + when(o.created_at) + '</p>' + (o.amount > 0 ? '<p class="xs bold" style="margin-top:4px">' + money(o.amount, o.currency) + '</p>' : '') + '</div>' + badge(o.status) + '</button>';
         if (open === o.id) {
           h += '<div class="stack mt3" style="border-top:1px solid var(--line);padding-top:12px">';
-          Object.keys(o.details || {}).forEach(function (k) { h += '<p style="font-size:13px;word-break:break-all"><span class="muted">' + esc(k) + ': </span>' + esc(o.details[k]) + '</p>'; });
+          Object.keys(o.details || {}).forEach(function (k) { h += '<div class="flex between center" style="gap:8px"><p style="font-size:13px;word-break:break-all"><span class="muted">' + esc(nice(k)) + ': </span><b>' + esc(o.details[k]) + '</b></p><button class="copybtn" aria-label="Copy" data-cp="' + esc(o.details[k]) + '">' + ic('copy', 16) + '</button></div>'; });
           if (u.telegram_id) h += '<a class="sig bold" style="font-size:13px" href="tg://user?id=' + u.telegram_id + '">Message customer</a>';
           if ((NEXT[o.status] || []).length) {
             h += '<input id="onote" class="field" maxlength="300" placeholder="Note to customer (optional)" value="' + esc(note) + '"><div class="grid2" style="gap:8px">' +
@@ -522,6 +535,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       if (hadFocus && inq.focus) { inq.focus(); try { inq.setSelectionRange(q.length, q.length); } catch (e) {} }
       $('os').onchange = function () { status = $('os').value; load(); };
       [].forEach.call(document.querySelectorAll('[data-open]'), function (b) { b.onclick = function () { open = open === b.getAttribute('data-open') ? null : b.getAttribute('data-open'); note = ''; load(); }; });
+      [].forEach.call(document.querySelectorAll('[data-cp]'), function (b) { b.onclick = function () { copyText(b.getAttribute('data-cp'), function () { haptic('success'); toast('Copied'); }); }; });
       if ($('onote')) $('onote').oninput = function () { note = $('onote').value; };
       [].forEach.call(document.querySelectorAll('[data-to]'), function (b) {
         b.onclick = function () {
@@ -575,7 +589,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       var h = '<div class="stack"><button class="btn" id="add">' + ic('plus', 16) + ' Add service</button>' + errNote(msg);
       list.forEach(function (s) {
         h += '<div class="card flex center p3" style="gap:12px"><button class="grow" style="text-align:left" data-edit="' + s.id + '"><p class="bold trunc' + (s.is_active ? '' : ' muted line') + '" style="font-size:14px">' + esc(s.title) + '</p>' +
-          '<p class="muted xs">' + (s.kind === 'request' ? 'Request' : s.packages.map(function (p) { return p.price; }).join(' / ') + ' ' + esc(s.currency)) + ' &middot; ' + esc(s.status) + '</p></button>' +
+          '<p class="muted xs">' + (s.kind === 'request' ? 'Request' : s.kind === 'usdt' ? 'USDT purchase' : s.packages.map(function (p) { return p.price; }).join(' / ') + ' ' + esc(s.currency)) + ' &middot; ' + esc(s.status) + '</p></button>' +
           '<button class="chip ' + (s.is_active ? 'on' : '') + '" data-tg="' + s.id + '">' + (s.is_active ? 'On' : 'Off') + '</button></div>';
       });
       aput(h + '</div>');
@@ -593,7 +607,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       function inp(k, l) { return '<div><label class="label">' + l + '</label><input class="field" data-k="' + k + '" value="' + esc(f[k]) + '"></div>'; }
       var h = '<div class="stack3">' + inp('slug', 'Slug (a-z, 0-9, -)') + inp('title', 'Title') + inp('category', 'Category') + inp('icon', 'Icon (send, coins, star, store, megaphone, trending-up, shield, sparkles)') + inp('currency', 'Currency') + inp('sort_order', 'Sort order') +
         '<div><label class="label">Description</label><textarea rows="3" class="field" data-k="description">' + esc(f.description) + '</textarea></div>' +
-        '<div class="grid2" style="gap:8px"><div><label class="label">Type</label><select class="field" data-k="kind"><option value="standard"' + (f.kind === 'standard' ? ' selected' : '') + '>Paid order</option><option value="request"' + (f.kind === 'request' ? ' selected' : '') + '>Request (review)</option></select></div>' +
+        '<div class="grid2" style="gap:8px"><div><label class="label">Type</label><select class="field" data-k="kind"><option value="standard"' + (f.kind === 'standard' ? ' selected' : '') + '>Paid order</option><option value="request"' + (f.kind === 'request' ? ' selected' : '') + '>Request (review)</option><option value="usdt"' + (f.kind === 'usdt' ? ' selected' : '') + '>USDT purchase</option></select></div>' +
         '<div><label class="label">Availability</label><select class="field" data-k="status">' + ['available', 'limited', 'unavailable'].map(function (s) { return '<option value="' + s + '"' + (f.status === s ? ' selected' : '') + '>' + nice(s) + '</option>'; }).join('') + '</select></div></div>' +
         '<div><label class="label">Packages and prices (one per line: id|label|price)</label><textarea rows="4" class="field mono" data-k="packagesText">' + esc(f.packagesText) + '</textarea></div>' +
         '<div><label class="label">Order form fields (key|label|required or optional|text or textarea)</label><textarea rows="3" class="field mono" data-k="fieldsText">' + esc(f.fieldsText) + '</textarea></div>' +
@@ -677,6 +691,8 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         '<div><label class="label">Account holder name</label><input class="field" id="sho" maxlength="60" value="' + esc(holder) + '"></div>' +
         '<p class="muted xs">Leave a method empty to hide it. Payments are checked against exactly these accounts.</p><div id="m1"></div><button class="btn" id="sacc">Save accounts</button></div>' +
         '<div class="card p4 stack3"><div><label class="label">Support username (no @)</label><input class="field" id="ssup" value="' + esc(s.support_username || '') + '"></div><div id="m2"></div><button class="btn ghost" id="ssav">Save support</button></div>' +
+        '<div class="card p4 stack3"><h2 class="t">USDT price</h2><div><label class="label">Birr per 1 USDT (customers pay this rate)</label><input class="field" id="urate" inputmode="decimal" value="' + esc(s.usdt_rate || '') + '" placeholder="e.g. 160"></div>' +
+        '<div class="grid2" style="gap:8px"><div><label class="label">Minimum USDT</label><input class="field" id="umin" inputmode="decimal" value="' + esc(s.usdt_min || '') + '"></div><div><label class="label">Maximum USDT</label><input class="field" id="umax" inputmode="decimal" value="' + esc(s.usdt_max || '') + '"></div></div><div id="m5"></div><button class="btn" id="usav">Save USDT price</button></div>' +
         '<div class="card p4 stack3"><div><label class="label">USDT notice</label><textarea class="field" id="sus" rows="3" maxlength="500">' + esc(s.usdt_note || '') + '</textarea></div><div id="m3"></div><button class="btn ghost" id="sunt">Save notice</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">Admins</h2><div id="alist">' + spinner() + '</div>' +
         '<div class="grid2" style="gap:8px"><input class="field" id="atid" inputmode="numeric" placeholder="Telegram ID"><select class="field" id="arole"><option value="admin">Admin</option><option value="superadmin">Owner</option></select></div><div id="m4"></div><button class="btn ghost" id="aadd">Add admin</button></div></div>';
@@ -692,6 +708,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         put('payment_accounts', list, 'm1');
       };
       $('ssav').onclick = function () { put('support_username', $('ssup').value.trim().replace(/^@/, ''), 'm2'); };
+      $('usav').onclick = function () { put('usdt_rate', $('urate').value, 'm5').then(function () { return put('usdt_min', $('umin').value, 'm5'); }).then(function () { return put('usdt_max', $('umax').value, 'm5'); }); };
       $('sunt').onclick = function () { put('usdt_note', $('sus').value, 'm3'); };
       function admins() {
         api('/admin/admins').then(function (list) {
