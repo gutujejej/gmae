@@ -180,10 +180,10 @@ textarea{resize:none}
 .af-stat b{margin-top:0!important;font-size:28px!important}
 .af-stat em{margin-top:0!important}
 .af-h{font-weight:800;font-size:13px;letter-spacing:.14em;color:#D6E4DB;margin-bottom:12px}
-.af-plan{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
-.af-plan div span{display:flex;justify-content:space-between;font-size:14px;font-weight:600;color:#E6EFE9}
-.af-plan div span b{font-weight:800}
-.af-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+.af-plan{display:grid;grid-template-columns:1fr 1fr;gap:18px 18px}
+.af-plan div span{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:14px;font-weight:500;color:#C9D9CF}
+.af-plan div span b{font-weight:800;color:#fff}
+.af-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
 .af-bar i{display:block;height:100%;background:var(--flood);border-radius:99px}
 .af-empty{border:1.5px dashed rgba(255,255,255,.25);border-radius:16px;padding:26px 12px;text-align:center;color:#BFD4C9;font-weight:600;margin-top:4px}
 .af-how{display:grid;gap:12px;margin-top:2px}
@@ -703,7 +703,7 @@ textarea{resize:none}
       <div class="af-card">
         <div class="af-h">PLAN: DEFAULT COMMISSION PLAN</div>
         <div class="af-plan">
-          <div><span>Direct deposits<b id="afPctD">0%</b></span><div class="af-bar"><i id="afBarD" style="width:0"></i></div></div>
+          <div><span>Direct<b id="afPctD">0%</b></span><div class="af-bar"><i id="afBarD" style="width:0"></i></div></div>
           <div><span>Network<b id="afPctN">0%</b></span><div class="af-bar"><i id="afBarN" style="width:0"></i></div></div>
         </div>
       </div>
@@ -1354,8 +1354,8 @@ $('refShare').onclick = () => {
 /* ---------------- affiliate page ---------------- */
 async function loadAffiliate() {
   const money = (n) => `${fmt(n || 0)} ETB`;
-  const pct = (n) => `${Number(n) || 0}%`;
-  const bar = (n) => `${Math.max(0, Math.min(100, (Number(n) || 0) * 2))}%`;
+  const pct = (n) => `${(Number(n) || 0).toFixed(2)}%`;
+  const bar = (n) => `${Math.max(0, Math.min(100, (Number(n) || 0)))}%`;
   try {
     const r = await api(`/api/mini/${BOT}/referral`);
     const m = String(r.link || '').match(/[?&]start=([^&#]+)/);
