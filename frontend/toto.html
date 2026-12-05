@@ -481,8 +481,8 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
   }
 
   /* ================================================================ ADMIN */
-  var ATABS = ['Products', 'Users', 'Settings'];
-  var atab = 'Products', ordPreset = '';
+  var ATABS = ['Overview', 'Orders', 'Payments', 'Products', 'Users', 'Notify', 'Settings'];
+  var atab = 'Overview', ordPreset = '';
   var NETS = ['polygon', 'bep20', 'erc20', 'arbitrum', 'optimism', 'base', 'avalanche', 'trc20', 'solana', 'ton'], NETLBL = { polygon: 'Polygon', bep20: 'BEP20', erc20: 'ERC20', arbitrum: 'Arbitrum', optimism: 'Optimism', base: 'Base', avalanche: 'Avalanche', trc20: 'TRC20', solana: 'Solana', ton: 'TON' };
   function viewAdmin(tk) {
     var h = '<div class="flex between center" style="margin-bottom:16px"><h1 class="t">Admin</h1><a href="#profile" class="sig bold" style="font-size:14px">Back</a></div><div class="atabs" id="atabs">' +
@@ -497,7 +497,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
   function aput(html) { var el = $('aview'); if (el) el.innerHTML = html; return el; }
   function adminTab(tk) {
     aput(spinner());
-    var f = { Products: aServices, Users: aUsers, Settings: aSettings }[atab];
+    var f = { Overview: aOverview, Orders: aOrders, Payments: aPayments, Products: aServices, Users: aUsers, Notify: aNotify, Settings: aSettings }[atab];
     var myTab = atab;
     Promise.resolve(f(function () { return tk === token && atab === myTab; })).catch(function (e) { if (tk === token) aput(errNote(e.message)); });
   }
@@ -507,16 +507,30 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
     [].forEach.call(document.querySelectorAll('[data-at]'), function (x) { x.classList.toggle('on', x.getAttribute('data-at') === name); });
     adminTab(token);
   }
+  function guide(s, svcs) {
+    var steps = [
+      ['Add your Telebirr / CBE account', Array.isArray(s.payment_accounts) && s.payment_accounts.length > 0, 'Settings'],
+      ['Set the USDT buy price', Number(s.usdt_rate) > 0, 'Settings'],
+      ['Add your products and prices', svcs.length > 0, 'Products'],
+      ['Set the USDT sell price and your wallet address', Number(s.sell_rate) > 0 && Array.isArray(s.sell_addresses) && s.sell_addresses.length > 0, 'Settings'],
+      ['Add your support username', !!s.support_username, 'Settings']
+    ];
+    if (steps.every(function (x) { return x[1]; })) return '';
+    return '<div class="card p4 stack3"><h2 class="t">Quick setup</h2>' + steps.map(function (x) {
+      return '<div class="flex between center" style="gap:8px"><p style="font-size:14px">' + (x[1] ? '&#9989; ' : '&#11036; ') + x[0] + '</p>' + (x[1] ? '' : '<button class="chip on" data-go="' + x[2] + '">Open</button>') + '</div>';
+    }).join('') + '</div>';
+  }
   function aOverview(live) {
-    return Promise.all([api('/admin/stats'), api('/admin/settings')]).then(function (r) {
+    return Promise.all([api('/admin/stats'), api('/admin/settings'), api('/admin/services')]).then(function (r) {
       if (!live()) return;
       var d = r[0], s = r[1], sup = S.me.adminRole === 'superadmin';
       var items = [['Customers', d.users], ['All orders', d.orders], ['Completed', d.completed], ['Payments to review', d.paymentsToReview], ['USDT sold', Number(d.usdtSold || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })], ['Revenue (ETB)', Math.round(d.revenue).toLocaleString()]];
-      var h = '<div class="stack3"><div class="hero"><b>' + (d.waiting || 0) + '</b><p class="bold" style="margin-top:2px">Orders waiting for your USDT</p><p class="muted xs" style="margin:4px 0 12px">Paid by the customer, not sent yet.</p><button class="btn" id="gwait">Open these orders</button></div>' +
+      var h = '<div class="stack3">' + guide(s, r[2]) + '<div class="hero"><b>' + (d.waiting || 0) + '</b><p class="bold" style="margin-top:2px">Orders waiting for your USDT</p><p class="muted xs" style="margin:4px 0 12px">Paid by the customer, not sent yet.</p><button class="btn" id="gwait">Open these orders</button></div>' +
         '<div class="grid2">' + items.map(function (i) { return '<div class="card p4 stat"><b>' + i[1] + '</b><span class="muted" style="font-size:12.5px;margin-top:4px;display:block">' + i[0] + '</span></div>'; }).join('') + '</div>';
       if (sup) h += '<div class="card p4 stack3"><h2 class="t">Quick update</h2><div class="grid2" style="gap:8px"><div><label class="label">Birr per 1 USDT</label><input class="field" id="qrate" inputmode="decimal" value="' + esc(s.usdt_rate || '') + '"></div><div><label class="label">USDT in stock</label><input class="field" id="qav" inputmode="decimal" value="' + esc(s.usdt_available || 0) + '"></div></div><div id="qm"></div><button class="btn" id="qsave">Save</button></div>';
       aput(h + '</div>');
       $('gwait').onclick = function () { ordPreset = 'paid'; gotoAdminTab('Orders'); };
+      [].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { gotoAdminTab(b.getAttribute('data-go')); }; });
       if (sup) $('qsave').onclick = function () {
         var b = $('qsave'); b.disabled = true; $('qm').innerHTML = '';
         api('/admin/settings/usdt_rate', { method: 'PUT', body: { value: $('qrate').value } })
@@ -599,26 +613,29 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
     return load();
   }
 
-  var BLANK = { id: '', slug: '', title: '', description: '', category: 'other', emoji_id: '', kind: 'standard', icon: 'sparkles', currency: 'ETB', packagesText: '', fieldsText: '', allow_quantity: false, max_quantity: 10, status: 'available', is_active: true, sort_order: 100 };
+  var PRESETS = [['wallet', 'Wallet address', true], ['username', 'Telegram username', true], ['txid', 'Transaction ID', false], ['note', 'Extra note', false]];
+  var BLANK = { id: '', slug: '', title: '', description: '', category: 'other', emoji_id: '', kind: 'standard', icon: 'sparkles', currency: 'ETB', pk: [{ id: '', label: '', price: '' }], ask: {}, fieldsText: '', allow_quantity: false, max_quantity: 10, status: 'available', is_active: true, sort_order: 100 };
   function aServices(live) {
     var form = null, msg = '';
     function load() { return api('/admin/services').then(function (list) { if (live()) paintList(list); }); }
     function edit(s) {
-      form = Object.assign({}, s, {
-        packagesText: (s.packages || []).map(function (p) { return p.id + '|' + p.label + '|' + p.price; }).join('\n'),
-        fieldsText: (s.form_fields || []).map(function (x) { return x.key + '|' + x.label + '|' + (x.required ? 'required' : 'optional') + '|' + x.type; }).join('\n')
-      });
+      var ask = {}, rest = [];
+      (s.form_fields || []).forEach(function (x) { if (PRESETS.some(function (p) { return p[0] === x.key; })) ask[x.key] = true; else rest.push(x); });
+      form = Object.assign({}, s, { ask: ask, pk: (s.packages || []).map(function (p) { return { id: p.id, label: p.label, price: p.price }; }),
+        fieldsText: rest.map(function (x) { return x.key + '|' + x.label + '|' + (x.required ? 'required' : 'optional') + '|' + x.type; }).join('\n') });
+      if (!form.pk.length) form.pk.push({ id: '', label: '', price: '' });
       paintForm();
     }
     function paintList(list) {
       var h = '<div class="stack"><button class="btn" id="add">' + ic('plus', 16) + ' Add product</button>' + errNote(msg);
       list.forEach(function (s) {
         h += '<div class="card flex center p3" style="gap:12px"><button class="grow" style="text-align:left" data-edit="' + s.id + '"><p class="bold trunc' + (s.is_active ? '' : ' muted line') + '" style="font-size:14px">' + esc(s.title) + '</p>' +
-          '<p class="muted xs">' + (s.kind === 'request' ? 'Request' : s.kind === 'usdt' ? 'USDT purchase' : s.packages.map(function (p) { return p.price; }).join(' / ') + ' ' + esc(s.currency)) + ' &middot; ' + esc(s.status) + '</p></button>' +
-          '<button class="chip ' + (s.is_active ? 'on' : '') + '" data-tg="' + s.id + '">' + (s.is_active ? 'On' : 'Off') + '</button></div>';
+          '<p class="muted xs">' + (s.kind === 'request' ? 'Request' : s.kind === 'usdt' ? 'USDT purchase' : s.packages.map(function (p) { return p.label + ' ' + p.price; }).join(' / ') + ' ' + esc(s.currency)) + ' &middot; ' + esc(s.status) + (s.emoji_id ? ' &middot; emoji set' : '') + '</p></button>' +
+          '<button class="chip ' + (s.is_active ? 'on' : '') + '" data-tg="' + s.id + '">' + (s.is_active ? 'On' : 'Off') + '</button>' +
+          '<button class="chip red" data-rmp="' + s.id + '">Remove</button></div>';
       });
       aput(h + '</div>');
-      $('add').onclick = function () { form = Object.assign({}, BLANK); paintForm(); };
+      $('add').onclick = function () { form = JSON.parse(JSON.stringify(BLANK)); paintForm(); };
       [].forEach.call(document.querySelectorAll('[data-edit]'), function (b) { b.onclick = function () { edit(list.filter(function (s) { return s.id === b.getAttribute('data-edit'); })[0]); }; });
       [].forEach.call(document.querySelectorAll('[data-tg]'), function (b) {
         b.onclick = function () {
@@ -626,35 +643,49 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
           api('/admin/services/' + s.id, { method: 'PUT', body: { is_active: !s.is_active } }).then(load).catch(function (e) { msg = e.message; load(); });
         };
       });
+      [].forEach.call(document.querySelectorAll('[data-rmp]'), function (b) {
+        b.onclick = function () { if (!confirm2('Remove this product?')) return; api('/admin/services/' + b.getAttribute('data-rmp'), { method: 'DELETE' }).then(function () { msg = ''; return load(); }).catch(function (e) { msg = e.message; load(); }); };
+      });
     }
     function paintForm() {
       var f = form;
-      function inp(k, l) { return '<div><label class="label">' + l + '</label><input class="field" data-k="' + k + '" value="' + esc(f[k]) + '"></div>'; }
-      var h = '<div class="stack3">' + inp('title', 'Product name') + inp('emoji_id', 'Premium emoji ID (icon on the bot button)') + inp('slug', 'Slug (leave empty to auto-make)') + inp('category', 'Category') + inp('icon', 'Icon (send, coins, star, store, megaphone, trending-up, shield, sparkles)') + inp('currency', 'Currency') + inp('sort_order', 'Sort order') +
+      function inp(k, l, ph) { return '<div><label class="label">' + l + '</label><input class="field" data-k="' + k + '" value="' + esc(f[k]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '></div>'; }
+      var rows = f.pk.map(function (p, i) {
+        return '<div class="grid2" style="gap:8px;grid-template-columns:1fr 100px 40px;align-items:center"><input class="field" data-pk="' + i + ':label" placeholder="Name, e.g. 50 Stars" value="' + esc(p.label) + '"><input class="field" inputmode="decimal" data-pk="' + i + ':price" placeholder="Price" value="' + esc(p.price) + '"><button class="chip red" data-rpk="' + i + '">&times;</button></div>';
+      }).join('');
+      var h = '<div class="stack3">' + inp('title', 'Product name') + inp('emoji_id', 'Premium emoji ID (icon on this product\'s bot button)', 'numbers only') +
         '<div><label class="label">Description</label><textarea rows="3" class="field" data-k="description">' + esc(f.description) + '</textarea></div>' +
         '<div class="grid2" style="gap:8px"><div><label class="label">Type</label><select class="field" data-k="kind"><option value="standard"' + (f.kind === 'standard' ? ' selected' : '') + '>Paid order</option><option value="request"' + (f.kind === 'request' ? ' selected' : '') + '>Request (review)</option><option value="usdt"' + (f.kind === 'usdt' ? ' selected' : '') + '>USDT purchase</option></select></div>' +
         '<div><label class="label">Availability</label><select class="field" data-k="status">' + ['available', 'limited', 'unavailable'].map(function (s) { return '<option value="' + s + '"' + (f.status === s ? ' selected' : '') + '>' + nice(s) + '</option>'; }).join('') + '</select></div></div>' +
-        '<div><label class="label">Prices (one per line: id|name|price in ETB)</label><textarea rows="4" class="field mono" data-k="packagesText">' + esc(f.packagesText) + '</textarea></div>' +
-        '<div><label class="label">Order form fields (key|label|required or optional|text or textarea)</label><textarea rows="3" class="field mono" data-k="fieldsText">' + esc(f.fieldsText) + '</textarea></div>' +
+        '<div><label class="label">Prices (' + esc(f.currency) + ')</label><div class="stack" style="gap:8px">' + rows + '<button class="btn ghost" id="addpk">' + ic('plus', 16) + ' Add price</button></div></div>' +
+        '<div><label class="label">Customer must enter</label>' + PRESETS.map(function (p) { return '<label class="chk"><input type="checkbox" data-ask="' + p[0] + '"' + (f.ask[p[0]] ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') + '</div>' +
+        '<div><label class="label">Other fields (optional): key|label|required or optional|text or textarea</label><textarea rows="2" class="field mono" data-k="fieldsText">' + esc(f.fieldsText) + '</textarea></div>' +
+        inp('currency', 'Currency') + inp('sort_order', 'Order in list (small = first)') + inp('category', 'Category') +
         '<label class="chk"><input type="checkbox" data-c="allow_quantity"' + (f.allow_quantity ? ' checked' : '') + '> Allow quantity</label>' +
         '<label class="chk"><input type="checkbox" data-c="is_active"' + (f.is_active ? ' checked' : '') + '> Visible to customers</label><div id="ferr">' + errNote(msg) + '</div>' +
-        '<button class="btn" id="save">Save product</button>' + (f.id ? '<button class="btn danger" id="del">Delete product</button>' : '') + '<button class="btn ghost" id="cancelf">Cancel</button></div>';
+        '<button class="btn" id="save">Save product</button>' + (f.id ? '<button class="btn danger" id="del">Remove product</button>' : '') + '<button class="btn ghost" id="cancelf">Cancel</button></div>';
       aput(h); msg = '';
       [].forEach.call(document.querySelectorAll('[data-k]'), function (el) { el.oninput = el.onchange = function () { f[el.getAttribute('data-k')] = el.value; }; });
       [].forEach.call(document.querySelectorAll('[data-c]'), function (el) { el.onchange = function () { f[el.getAttribute('data-c')] = el.checked; }; });
+      [].forEach.call(document.querySelectorAll('[data-ask]'), function (el) { el.onchange = function () { f.ask[el.getAttribute('data-ask')] = el.checked; }; });
+      [].forEach.call(document.querySelectorAll('[data-pk]'), function (el) { el.oninput = function () { var p = el.getAttribute('data-pk').split(':'); f.pk[+p[0]][p[1]] = el.value; }; });
+      [].forEach.call(document.querySelectorAll('[data-rpk]'), function (el) { el.onclick = function () { f.pk.splice(+el.getAttribute('data-rpk'), 1); if (!f.pk.length) f.pk.push({ id: '', label: '', price: '' }); paintForm(); }; });
+      $('addpk').onclick = function () { f.pk.push({ id: '', label: '', price: '' }); paintForm(); };
       $('cancelf').onclick = function () { form = null; load(); };
       $('save').onclick = function () {
         try {
-          var packages = f.packagesText.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); var price = Number(p[2]); if (!p[0] || !p[1] || !(price > 0)) throw new Error('Package line needs id|label|price: ' + l); return { id: p[0], label: p[1], price: price }; });
-          var fields = f.fieldsText.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); if (!p[0] || !p[1]) throw new Error('Field line needs key|label|required|type: ' + l); return { key: p[0], label: p[1], required: p[2] === 'required', type: p[3] === 'textarea' ? 'textarea' : 'text' }; });
-          var body = { emoji_id: String(f.emoji_id || '').trim(), slug: f.slug || (String(f.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 45) || 'item') + '-' + Date.now().toString(36).slice(-4), title: f.title, description: f.description, category: f.category, kind: f.kind, icon: f.icon, currency: f.currency, packages: packages, form_fields: fields, allow_quantity: !!f.allow_quantity, max_quantity: Number(f.max_quantity) || 10, status: f.status, is_active: !!f.is_active, sort_order: Number(f.sort_order) || 100 };
+          var packages = f.kind === 'usdt' || f.kind === 'request' ? [] : f.pk.filter(function (p) { return String(p.label).trim() || String(p.price).trim(); }).map(function (p, i) { var price = Number(p.price); if (!String(p.label).trim() || !(price > 0)) throw new Error('Every price needs a name and an amount above 0'); return { id: p.id || ('p' + Date.now().toString(36) + i), label: String(p.label).trim(), price: price }; });
+          var fields = PRESETS.filter(function (p) { return f.ask[p[0]]; }).map(function (p) { return { key: p[0], label: p[1], required: p[2], type: p[0] === 'note' ? 'textarea' : 'text' }; });
+          f.fieldsText.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); if (!p[0] || !p[1]) throw new Error('Field line needs key|label|required|type: ' + l); fields.push({ key: p[0], label: p[1], required: p[2] === 'required', type: p[3] === 'textarea' ? 'textarea' : 'text' }); });
+          var slug = f.slug || (String(f.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 45) || 'item') + '-' + Date.now().toString(36).slice(-4);
+          var body = { emoji_id: String(f.emoji_id || '').trim(), slug: slug, title: f.title, description: f.description, category: f.category, kind: f.kind, icon: f.icon, currency: f.currency, packages: packages, form_fields: fields, allow_quantity: !!f.allow_quantity, max_quantity: Number(f.max_quantity) || 10, status: f.status, is_active: !!f.is_active, sort_order: Number(f.sort_order) || 100 };
           var btn = $('save'); btn.disabled = true;
           (f.id ? api('/admin/services/' + f.id, { method: 'PUT', body: body }) : api('/admin/services', { method: 'POST', body: body }))
             .then(function () { form = null; return load(); }).catch(function (e) { btn.disabled = false; $('ferr').innerHTML = errNote(e.message); });
         } catch (e) { $('ferr').innerHTML = errNote(e.message); }
       };
       if ($('del')) $('del').onclick = function () {
-        if (!confirm2('Delete this service?')) return;
+        if (!confirm2('Remove this product?')) return;
         api('/admin/services/' + f.id, { method: 'DELETE' }).then(function () { form = null; return load(); }).catch(function (e) { $('ferr').innerHTML = errNote(e.message); });
       };
     }
@@ -727,9 +758,9 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         '<div class="card p4 stack3"><h2 class="t">Sell USDT (customers send you USDT, you send Birr)</h2>' +
         '<div class="grid2" style="gap:8px"><div><label class="label">Birr you pay per 1 USDT</label><input class="field" id="srate" inputmode="decimal" value="' + esc(s.sell_rate || '') + '"></div><div><label class="label">Min USDT</label><input class="field" id="smin" inputmode="decimal" value="' + esc(s.sell_min || '') + '"></div></div>' +
         '<div><label class="label">Max USDT</label><input class="field" id="smax" inputmode="decimal" value="' + esc(s.sell_max || '') + '"></div>' +
-        '<div><label class="label">Where customers send USDT (one per line: name|address), e.g. Binance Pay ID|123456 or Bybit TRC20|T...</label><textarea class="field mono" id="sadr" rows="4">' + esc((Array.isArray(s.sell_addresses) ? s.sell_addresses : []).map(function (a) { return a.label + '|' + a.address; }).join('\n')) + '</textarea></div><div id="m7"></div><button class="btn" id="ssell">Save sell settings</button></div>' +
+        '<div><label class="label">Your wallet addresses where customers send USDT (one per line: name|address), e.g. Binance Pay ID|123456 or Bybit TRC20|T...</label><textarea class="field mono" id="sadr" rows="4">' + esc((Array.isArray(s.sell_addresses) ? s.sell_addresses : []).map(function (a) { return a.label + '|' + a.address; }).join('\n')) + '</textarea></div><div id="m7"></div><button class="btn" id="ssell">Save sell settings</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">Policy text</h2><textarea class="field" id="spt" rows="6" maxlength="3000" placeholder="Leave empty for the default refund policy">' + esc(s.policy_text || '') + '</textarea><div id="m8"></div><button class="btn ghost" id="spol">Save policy</button></div>' +
-        '<div class="card p4 stack3"><h2 class="t">Premium emoji for bot buttons</h2><textarea class="field mono" id="semo" rows="6" placeholder="products|5368324170671202286">' + esc(Object.keys(s.button_emojis || {}).map(function (k) { return k + '|' + s.button_emojis[k]; }).join('\n')) + '</textarea><p class="muted xs">One per line: button|emoji ID. Buttons: products, profile, support, policy, refresh, sell. Product icons are set inside each product. Needs the bot owner to have Telegram Premium.</p><div id="m9"></div><button class="btn" id="semob">Save emojis</button></div>' +
+        '<div class="card p4 stack3"><h2 class="t">Premium emoji for bot buttons</h2><textarea class="field mono" id="semo" rows="6" placeholder="products|5368324170671202286">' + esc(['products', 'profile', 'support', 'policy', 'refresh', 'sell'].map(function (k) { return k + '|' + ((s.button_emojis || {})[k] || ''); }).join('\n')) + '</textarea><p class="muted xs">One per line: button|emoji ID. Buttons: products, profile, support, policy, refresh, sell. Product icons are set inside each product. Needs the bot owner to have Telegram Premium.</p><div id="m9"></div><button class="btn" id="semob">Save emojis</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">Admins</h2><div id="alist">' + spinner() + '</div>' +
         '<div class="grid2" style="gap:8px"><input class="field" id="atid" inputmode="numeric" placeholder="Telegram ID"><select class="field" id="arole"><option value="admin">Admin</option><option value="superadmin">Owner</option></select></div><div id="m4"></div><button class="btn ghost" id="aadd">Add admin</button></div></div>';
       aput(h);
