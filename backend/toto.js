@@ -432,8 +432,20 @@ async function cbeStatus(userId, cfg) {
 }
 
 /* per-person conversation state (kept in the database so a restart does not lose it) */
-async function getState(tid) { const { data } = await db.from('tt_bot_state').select('state').eq('telegram_id', tid).maybeSingle(); return (data && data.state) || {}; }
-async function setState(tid, state) { await db.from('tt_bot_state').upsert({ telegram_id: tid, state, updated_at: new Date().toISOString() }, { onConflict: 'telegram_id' }); }
+const memState = new Map();
+async function getState(tid) {
+  const { data, error } = await db.from('tt_bot_state').select('state').eq('telegram_id', tid).maybeSingle();
+  if (error) console.error('[toto] getState failed:', error.message);
+  const st = data && data.state;
+  if (st && Object.keys(st).length) return st;
+  const m = memState.get(tid);
+  return m && Date.now() - m.at < 3600000 ? m.state : {};
+}
+async function setState(tid, state) {
+  memState.set(tid, { state, at: Date.now() });
+  const { error } = await db.from('tt_bot_state').upsert({ telegram_id: tid, state, updated_at: new Date().toISOString() }, { onConflict: 'telegram_id' });
+  if (error) console.error('[toto] setState failed:', error.message);
+}
 const clearState = (tid) => setState(tid, {});
 
 async function render(row, chat, msgId, text, kb) {
@@ -491,20 +503,20 @@ async function screenMethod(row, chat, user, msgId) {
 }
 async function screenNetwork(row, chat, user, st, msgId) {
   const cfg = await botConfig();
-  const btns = cfg.nets.map((n) => ({ text: NETWORKS[n].label, callback_data: `n:${n}` }));
+  const btns = cfg.nets.map((n) => ({ text: NETWORKS[n].label, callback_data: `n:${n}:${st.method}` }));
   await setState(user.telegram_id, { step: 'network', method: st.method });
   return render(row, chat, msgId, `<b>Buy USDT</b>\n\n${stepBar(2)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\n\nChoose the network your USDT will be sent on:`, [...rows2(btns), [{ text: 'Change method', callback_data: 'b:method' }, cancelBtn]]);
 }
 async function screenAmount(row, chat, user, st, msgId, note) {
   const cfg = await botConfig(), hi = topLimit(cfg), fee = feeOf(cfg, st.network);
-  const quick = QUICK_USDT.filter((n) => n >= cfg.min && n <= hi).map((n) => ({ text: `${n} USDT`, callback_data: `a:${n}` }));
+  const quick = QUICK_USDT.filter((n) => n >= cfg.min && n <= hi).map((n) => ({ text: `${n} USDT`, callback_data: `a:${n}:${st.method}:${st.network}` }));
   await setState(user.telegram_id, { step: 'amount', method: st.method, network: st.network });
   let t = `<b>Buy USDT</b>\n\n${stepBar(3)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\nNetwork: <b>${esc(NETWORKS[st.network].label)}</b>\nRate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
   if (cfg.avail > 0) t += `Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
   t += `Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
   if (fee > 0) t += `\n<i>A network fee of ${fmtEtb(fee)} ETB is added to your total.</i>`;
   if (note) t = `${note}\n\n${t}`;
-  return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: 'a:c' }], cfg.nets.length > 1 ? [{ text: 'Change network', callback_data: 'b:network' }, cancelBtn] : [cancelBtn]].filter((r) => r.length));
+  return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: `a:c:${st.method}:${st.network}` }], cfg.nets.length > 1 ? [{ text: 'Change network', callback_data: 'b:network' }, cancelBtn] : [cancelBtn]].filter((r) => r.length));
 }
 async function screenWallet(row, chat, user, st, msgId, note) {
   const cfg = await botConfig(), fee = feeOf(cfg, st.network), pay = round2(st.usdt * cfg.rate + fee);
@@ -916,22 +928,24 @@ async function onCallback(row, cq) {
     return cfg.nets.length === 1 ? screenAmount(row, chat, user, { ...next, network: cfg.nets[0] }, msgId) : screenNetwork(row, chat, user, next, msgId);
   }
   if (data.startsWith('n:')) {
-    const n = data.slice(2); await answer(row, cq.id);
-    if (!NETWORKS[n] || !st.method) return screenMethod(row, chat, user, msgId);
-    return screenAmount(row, chat, user, { method: st.method, network: n }, msgId);
+    const [, n, pm] = data.split(':'), method = BANKS[pm] ? pm : st.method;
+    await answer(row, cq.id);
+    if (!NETWORKS[n] || !method) return screenMethod(row, chat, user, msgId);
+    return screenAmount(row, chat, user, { method, network: n }, msgId);
   }
   if (data.startsWith('a:')) {
-    if (!st.method || !st.network) { await answer(row, cq.id); return screenMethod(row, chat, user, msgId); }
-    if (data === 'a:c') {
+    const parts = data.split(':'), method = BANKS[parts[2]] ? parts[2] : st.method, network = NETWORKS[parts[3]] ? parts[3] : st.network;
+    if (!method || !network) { await answer(row, cq.id); return screenMethod(row, chat, user, msgId); }
+    if (parts[1] === 'c') {
       await answer(row, cq.id);
       const cfg = await botConfig();
-      await setState(from.id, { step: 'custom', method: st.method, network: st.network });
+      await setState(from.id, { step: 'custom', method, network });
       return say(row, chat, `${stepBar(3)}\n\nSend the amount of USDT you want (${fmtEtb(cfg.min)} to ${fmtEtb(topLimit(cfg))}).`);
     }
-    const n = round2(data.slice(2)), cfg = await botConfig();
+    const n = round2(parts[1]), cfg = await botConfig();
     if (!(n >= cfg.min) || n > topLimit(cfg)) return answer(row, cq.id, `Choose between ${fmtEtb(cfg.min)} and ${fmtEtb(topLimit(cfg))} USDT.`, true);
     await answer(row, cq.id);
-    return screenWallet(row, chat, user, { method: st.method, network: st.network, usdt: n }, msgId);
+    return screenWallet(row, chat, user, { method, network, usdt: n }, msgId);
   }
   return answer(row, cq.id);
 }
