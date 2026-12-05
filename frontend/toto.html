@@ -279,7 +279,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         '<a href="#profile" aria-label="Profile">' + (u.photo_url ? '<img src="' + esc(u.photo_url) + '" alt="" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--line);object-fit:cover">'
           : '<span class="flex center" style="width:36px;height:36px;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--raised);font-weight:800;color:var(--signal)">' + esc(name.charAt(0).toUpperCase()) + '</span>') + '</a></header>' +
         '<section class="card hero p5"><p class="muted" style="font-size:14px">Welcome back</p><h1 style="font-family:var(--display);font-size:24px;font-weight:700;line-height:1.2;margin-top:4px">' + esc(name) + '</h1>' +
-        '<p class="muted" style="font-size:14px;max-width:28ch;margin-top:8px">Digital services, paid with Telebirr or CBE and verified in seconds.</p>' +
+        '<p class="muted" style="font-size:14px;max-width:28ch;margin-top:8px">Digital services, paid with Telebirr, CBE, Abyssinia or Awash.</p>' +
         '<div class="flex gap3 mt4 sig bold" style="gap:20px;font-size:13px"><span class="flex center gap2" style="gap:6px">' + ic('zap', 16) + 'Auto-verified</span><span class="flex center gap2" style="gap:6px">' + ic('shieldcheck', 16) + 'Server-checked</span></div>' +
         (S.me.activeOrders > 0 ? '<a href="#orders" class="track"><span>' + S.me.activeOrders + ' active ' + (S.me.activeOrders === 1 ? 'order' : 'orders') + '</span><span>Track</span></a>' : '') + '</section>' +
         '<h2 class="t mt6" style="margin-bottom:12px">Services</h2><div class="grid2">';
@@ -320,7 +320,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         var rt = S.config.usdtRate, lo = S.config.usdtMin, hi = S.config.usdtMax;
         h += '<section class="mt6"><div class="card p4 stack3"><div class="flex between center"><span class="muted" style="font-size:13.5px">Rate</span><span class="bold sig">' + (rt > 0 ? '1 USDT = ' + money(rt, 'ETB') : 'Not set yet') + '</span></div>' +
           '<div><label class="label" for="usd">How many USDT do you want? (' + lo + ' to ' + hi + ')</label><input id="usd" class="field" inputmode="decimal" maxlength="12" placeholder="e.g. 20"></div>' +
-          '<p class="muted xs">You pay in Birr with Telebirr or CBE. The USDT is sent to your Binance UID after your payment is confirmed.</p></div></section>';
+          '<p class="muted xs">You pay in Birr with Telebirr, CBE, Abyssinia or Awash. The USDT is sent to your Binance UID after your payment is confirmed.</p></div></section>';
       }
       if (!isReq && !isUsdt) {
         h += '<section class="mt6"><h2 class="muted" style="font-size:13px;font-weight:700;margin-bottom:10px">Choose a package</h2><div class="stack" id="pkgs" style="gap:8px">';
@@ -412,11 +412,11 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         if (!accounts.length) {
           h += '<p class="muted" style="font-size:14px">Payment is not set up yet. Please contact support.</p>';
         } else {
-          h += '<ol class="steps"><li>Send exactly <b>' + money(o.amount, o.currency) + '</b> to the account below.</li><li>Copy the transaction ID from your receipt or SMS.</li><li>Paste it here. We verify it automatically.</li></ol>' +
+          h += '<ol class="steps"><li><b>Choose</b> your bank below.</li><li>Send exactly <b>' + money(o.amount, o.currency) + '</b> to the account shown.</li><li>Copy the <b>transaction ID</b> from your receipt or SMS.</li><li>Paste it in the box and tap <b>Verify payment</b>. We check it automatically.</li></ol>' +
             '<div class="grid2" style="gap:8px">' + accounts.map(function (a) { return '<button class="pill' + (a.provider === provider ? ' on' : '') + '" data-prov="' + esc(a.provider) + '">' + esc(a.label) + '</button>'; }).join('') + '</div>';
           if (account) h += '<div class="acct"><div class="flex between center"><div><p class="muted xs">Account</p><p style="font-family:var(--display);font-size:15px;font-weight:700">' + esc(account.account) + '</p></div><button class="copybtn" id="cp" aria-label="Copy">' + ic('copy', 16) + '</button></div>' +
             (account.name ? '<p class="muted xs mt2">Name: <b style="color:var(--text)">' + esc(account.name) + '</b></p>' : '') + '</div>';
-          h += '<div><label class="label" for="ref">Transaction ID</label><input id="ref" class="field upper" autocapitalize="characters" autocomplete="off" maxlength="400" placeholder="' + (provider === 'cbe' ? 'FT24XXXXXXXX' : 'CE12345678') + '" value="' + esc(ref) + '"></div>';
+          h += '<div><label class="label" for="ref">Transaction ID</label><input id="ref" class="field upper" autocapitalize="characters" autocomplete="off" maxlength="400" placeholder="' + ({ cbe: 'FT24XXXXXXXX', telebirr: 'CE12345678' }[provider] || 'Reference from your receipt') + '" value="' + esc(ref) + '"></div>';
           if (lastFail && !error) h += errNote(lastFail.failure_reason || 'Last attempt could not be verified.');
           h += '<div id="err">' + errNote(error) + '</div><button class="btn" id="pay"' + (ref.length < 6 ? ' disabled' : '') + '>Verify payment</button>';
         }
@@ -510,7 +510,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
   }
   function guide(s, svcs) {
     var steps = [
-      ['Add your Telebirr / CBE account', Array.isArray(s.payment_accounts) && s.payment_accounts.length > 0, 'Settings'],
+      ['Add your payment accounts', Array.isArray(s.payment_accounts) && s.payment_accounts.length > 0, 'Settings'],
       ['Set the USDT buy price', Number(s.usdt_rate) > 0, 'Settings'],
       ['Add your products and prices', svcs.length > 0, 'Products'],
       ['Set the USDT sell price and your wallet address', Number(s.sell_rate) > 0 && Array.isArray(s.sell_addresses) && s.sell_addresses.length > 0, 'Settings'],
@@ -740,22 +740,24 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       if (!live()) return;
       if (!superadmin) { aput('<p class="muted" style="font-size:14px">Only the owner can change settings.</p>'); return; }
       var accts = Array.isArray(s.payment_accounts) ? s.payment_accounts : [];
-      var tb = accts.filter(function (a) { return a.provider === 'telebirr'; })[0] || {}, cb = accts.filter(function (a) { return a.provider === 'cbe'; })[0] || {};
-      var holder = tb.name || cb.name || '';
+      var pick = function (p) { return accts.filter(function (a) { return a.provider === p; })[0] || {}; };
+      var tb = pick('telebirr'), cb = pick('cbe'), ab = pick('abyssinia'), aw = pick('awash');
+      var holder = tb.name || cb.name || ab.name || aw.name || '';
       var h = '<div class="stack3"><div class="card p4 stack3"><h2 class="t">Where customers pay</h2>' +
         '<div><label class="label">Telebirr phone number</label><input class="field" id="stb" inputmode="numeric" value="' + esc(tb.account || '') + '" placeholder="09..."></div>' +
         '<div><label class="label">CBE account number</label><input class="field" id="scb" inputmode="numeric" value="' + esc(cb.account || '') + '" placeholder="1000..."></div>' +
+        '<div><label class="label">Bank of Abyssinia account number</label><input class="field" id="sab" inputmode="numeric" value="' + esc(ab.account || '') + '"></div>' +
+        '<div><label class="label">Awash Bank account number</label><input class="field" id="saw" inputmode="numeric" value="' + esc(aw.account || '') + '"></div>' +
         '<div><label class="label">Account holder name</label><input class="field" id="sho" maxlength="60" value="' + esc(holder) + '"></div>' +
-        '<p class="muted xs">Leave a method empty to hide it. Payments are checked against exactly these accounts.</p><div id="m1"></div><button class="btn" id="sacc">Save accounts</button></div>' +
+        '<p class="muted xs">Leave a method empty to hide it. Telebirr and CBE payments are checked automatically. Abyssinia and Awash payments reach you in the bot to approve.</p><div id="m1"></div><button class="btn" id="sacc">Save accounts</button></div>' +
         '<div class="card p4 stack3"><div><label class="label">Support username (no @)</label><input class="field" id="ssup" value="' + esc(s.support_username || '') + '"></div><div id="m2"></div><button class="btn ghost" id="ssav">Save support</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">USDT price</h2><div><label class="label">Birr per 1 USDT (customers pay this rate)</label><input class="field" id="urate" inputmode="decimal" value="' + esc(s.usdt_rate || '') + '" placeholder="e.g. 160"></div>' +
         '<div class="grid2" style="gap:8px"><div><label class="label">Minimum USDT</label><input class="field" id="umin" inputmode="decimal" value="' + esc(s.usdt_min || '') + '"></div><div><label class="label">Maximum USDT</label><input class="field" id="umax" inputmode="decimal" value="' + esc(s.usdt_max || '') + '"></div></div><div id="m5"></div><button class="btn" id="usav">Save USDT price</button></div>' +
         '<div class="card p4 stack3"><div><label class="label">USDT notice</label><textarea class="field" id="sus" rows="3" maxlength="500">' + esc(s.usdt_note || '') + '</textarea></div><div id="m3"></div><button class="btn ghost" id="sunt">Save notice</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">Buy USDT in the chat</h2>' +
         '<div class="grid2" style="gap:8px"><div><label class="label">USDT you have to sell (0 = hide)</label><input class="field" id="uav" inputmode="decimal" value="' + esc(s.usdt_available || 0) + '"></div><div><label class="label">Minutes to pay</label><input class="field" id="umn" inputmode="numeric" value="' + esc(s.order_minutes || 30) + '"></div></div>' +
-        '<div class="grid2" style="gap:8px"><div><label class="label">CBE unlocks after (orders)</label><input class="field" id="ucn" inputmode="numeric" value="' + esc(s.cbe_unlock_orders === undefined ? 5 : s.cbe_unlock_orders) + '"></div><div><label class="label">and (USDT volume)</label><input class="field" id="ucv" inputmode="decimal" value="' + esc(s.cbe_unlock_volume === undefined ? 100 : s.cbe_unlock_volume) + '"></div></div>' +
         '<label class="label">Networks customers can use, and an extra fee in Birr for each</label>' + NETS.map(function (n) { var on = (Array.isArray(s.usdt_networks) ? s.usdt_networks : ['polygon', 'bep20']).indexOf(n) >= 0, fee = (s.network_fees || {})[n] || 0; return '<div class="grid2" style="gap:8px;align-items:center"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="nw_' + n + '"' + (on ? ' checked' : '') + '> ' + (NETLBL[n] || n) + '</label><input class="field" id="nf_' + n + '" inputmode="decimal" value="' + esc(fee) + '" placeholder="fee ETB"></div>'; }).join('') +
-        '<p class="muted xs">Customers buy USDT right in the bot chat. CBE stays locked for a customer until he reaches the numbers above (0 switches the rule off).</p><div id="m6"></div><button class="btn" id="ubot">Save chat settings</button></div>' +
+        '<p class="muted xs">Customers buy USDT right in the bot chat.</p><div id="m6"></div><button class="btn" id="ubot">Save chat settings</button></div>' +
         '<div class="card p4 stack3"><h2 class="t">Sell USDT (customers send you USDT, you send Birr)</h2>' +
         '<div class="grid2" style="gap:8px"><div><label class="label">Birr you pay per 1 USDT</label><input class="field" id="srate" inputmode="decimal" value="' + esc(s.sell_rate || '') + '"></div><div><label class="label">Min USDT</label><input class="field" id="smin" inputmode="decimal" value="' + esc(s.sell_min || '') + '"></div></div>' +
         '<div><label class="label">Max USDT</label><input class="field" id="smax" inputmode="decimal" value="' + esc(s.sell_max || '') + '"></div>' +
@@ -773,6 +775,8 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         var list = [], name = $('sho').value.trim();
         if ($('stb').value.trim()) list.push({ provider: 'telebirr', account: $('stb').value.trim(), name: name });
         if ($('scb').value.trim()) list.push({ provider: 'cbe', account: $('scb').value.trim(), name: name });
+        if ($('sab').value.trim()) list.push({ provider: 'abyssinia', account: $('sab').value.trim(), name: name });
+        if ($('saw').value.trim()) list.push({ provider: 'awash', account: $('saw').value.trim(), name: name });
         put('payment_accounts', list, 'm1');
       };
       $('ssav').onclick = function () { put('support_username', $('ssup').value.trim().replace(/^@/, ''), 'm2'); };
@@ -782,7 +786,6 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
         var nets = NETS.filter(function (n) { return $('nw_' + n).checked; }), fees = {};
         NETS.forEach(function (n) { fees[n] = $('nf_' + n).value || 0; });
         put('usdt_available', $('uav').value || 0, 'm6').then(function () { return put('order_minutes', Number($('umn').value) || 30, 'm6'); })
-          .then(function () { return put('cbe_unlock_orders', $('ucn').value || 0, 'm6'); }).then(function () { return put('cbe_unlock_volume', $('ucv').value || 0, 'm6'); })
           .then(function () { return put('usdt_networks', nets, 'm6'); }).then(function () { return put('network_fees', fees, 'm6'); });
       };
       $('ssell').onclick = function () {
