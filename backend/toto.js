@@ -72,13 +72,67 @@ async function totoRow() {
   }
   return rowCache.row;
 }
-async function tg(token, method, body) {
+async function tgRaw(token, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => null);
   if (!j || !j.ok) throw new Error((j && j.description) || `Telegram ${method} failed (${r.status})`);
   return j.result;
+}
+
+/* ---------- premium (custom) emojis: the admin sends one, it replaces the normal emoji in every message and button ---------- */
+const EMOJI_SLOTS = ['✅', '❌', '⬅️', '🔄', '➕', '✏️', '🗑', '💬', '📣', '📦', '👤', '🛠', '🛍', '📜', '🔒', '🟢', '👋', '🧾', '📱', '🏦', '📋', '🛒', '⏭', '🔁', '💵', '💰'];
+// Default premium emoji IDs, taken from public packs listed in github.com/Zulut30/premium-telegram-emoji (NewsEmoji and TgAndroidIcons).
+// Admin choices (Admin menu > Premium emojis) override these; an empty value means "use the normal emoji".
+const DEFAULT_EMOJI = {
+  '✅': '5206607081334906820', '❌': '5210952531676504517', '⬅️': '5877536313623711363', '🔄': '5375338737028841420',
+  '➕': '5397916757333654639', '✏️': '5395444784611480792', '🗑': '5879896690210639947', '💬': '5443038326535759644',
+  '📣': '5424818078833715060', '📦': '5924720918826848520', '👤': '5879770735999717115', '🛠': '5988023995125993550',
+  '🛍': '5983399041197675256', '📜': '5877597667231534929', '🔒': '5296369303661067030', '👋': '5870734657384877785',
+  '📱': '5769403330761593044', '🏦': '5927169041595634481', '📋': '5877301185639091664', '🛒': '5985433648810171091',
+  '⏭': '5875506366050734240', '🔁': '4970142833605345805', '💵': '5409048419211682843', '💰': '5449683594425410231',
+};
+let emoCache = { at: 0, map: {} };
+async function emojiMap() {
+  if (Date.now() - emoCache.at < 20000) return emoCache.map;
+  try { const st = await getSettings(); emoCache = { at: Date.now(), map: { ...DEFAULT_EMOJI, ...(st.emoji_map && typeof st.emoji_map === 'object' ? st.emoji_map : {}) } }; } catch (_) { emoCache.at = Date.now(); }
+  return emoCache.map;
+}
+const reEsc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function wrapEmoji(text, map, keys) {
+  const re = new RegExp(keys.map(reEsc).join('|'), 'g');
+  // never touch tags, links or code blocks
+  return text.split(/(<code>[\s\S]*?<\/code>|<pre[\s\S]*?<\/pre>|<[^>]+>)/).map((seg, i) => (i % 2 ? seg : seg.replace(re, (m) => `<tg-emoji emoji-id="${map[m]}">${m}</tg-emoji>`))).join('');
+}
+function decorateButton(b, map, keys) {
+  if (!b || typeof b !== 'object' || typeof b.text !== 'string' || b.icon_custom_emoji_id) return b;
+  const k = keys.find((x) => b.text.startsWith(x));
+  if (!k) return b;
+  const rest = b.text.slice(k.length).trim();
+  return rest ? { ...b, text: rest, icon_custom_emoji_id: String(map[k]) } : b;
+}
+async function decorateEmoji(body) {
+  const map = await emojiMap();
+  const keys = Object.keys(map).filter((k) => map[k]).sort((a, b) => b.length - a.length);
+  if (!keys.length || !body) return null;
+  const out = { ...body };
+  if (typeof out.text === 'string' && (out.parse_mode || '').toLowerCase() === 'html') out.text = wrapEmoji(out.text, map, keys);
+  const rm = out.reply_markup;
+  if (rm && rm.inline_keyboard) out.reply_markup = { ...rm, inline_keyboard: rm.inline_keyboard.map((r) => r.map((b) => decorateButton(b, map, keys))) };
+  else if (rm && rm.keyboard) out.reply_markup = { ...rm, keyboard: rm.keyboard.map((r) => r.map((b) => decorateButton(b, map, keys))) };
+  return out;
+}
+async function tg(token, method, body) {
+  if (method === 'sendMessage' || method === 'editMessageText') {
+    let dec = null;
+    try { dec = await decorateEmoji(body); } catch (_) { dec = null; }
+    if (dec) {
+      try { return await tgRaw(token, method, dec); }
+      catch (e) { if (!/entit|emoji|button|parse|premium/i.test(String(e.message))) throw e; /* fall back to normal emojis */ }
+    }
+  }
+  return tgRaw(token, method, body);
 }
 const pageUrl = (row) => (frontendBase ? `${frontendBase}/toto?b=${row.id}` : '');
 const appButton = (row, label, hash = '') => {
@@ -106,7 +160,7 @@ async function audit(actor, action, entity, entityId, meta = {}) {
 async function notifyUser(row, user, { title, body, orderId = null, hash = '' }) {
   const { data: n } = await db.from('tt_notifications').insert({ user_id: user.id, order_id: orderId, title, body }).select('id').single();
   try {
-    await say(row, user.telegram_id, `<b>${esc(title)}</b>\n${esc(body)}`, orderId ? { reply_markup: { inline_keyboard: [[{ text: 'Order status', callback_data: `st:${orderId}` }]] } } : {});
+    await say(row, user.telegram_id, `<b>${esc(title)}</b>\n${esc(body)}`, orderId ? { reply_markup: { inline_keyboard: [[{ text: '🧾 Order status', callback_data: `st:${orderId}` }]] } } : {});
     if (n) await db.from('tt_notifications').update({ telegram_sent: true }).eq('id', n.id);
   } catch (e) { console.warn('[toto] telegram send failed:', e.message); } // the user may have blocked the bot
 }
@@ -486,7 +540,7 @@ function stepBar(n) {
   return BUY_STEPS.map((l, i) => (i + 1 === n ? `<b>${i + 1} ${l}</b>` : i + 1 < n ? `✅ ${l}` : `${i + 1} ${l}`)).join('  ➜  ');
 }
 function introText(cfg, cbe, locked) {
-  let t = `<b>Buy USDT</b>\n\n${stepBar(1)}\n`;
+  let t = `💵 <b>Buy USDT</b>\n\n${stepBar(1)}\n`;
   if (cfg.avail > 0) t += `\nAvailable: <b>${fmtUsdt(cfg.avail)} USDT</b>`;
   t += `\nLimits: ${fmtEtb(cfg.min)}–${fmtEtb(cfg.max)} USDT`;
   if (locked) t += `\n\nCBE unlocks after ${cfg.cbeOrders}+ completed orders, more completed than cancelled, and ${cfg.cbeVolume}+ USDT volume. You have ${cbe.done} completed, ${cbe.cancel} cancelled, ${fmtUsdt(cbe.vol)} USDT.`;
@@ -508,36 +562,36 @@ async function screenNetwork(row, chat, user, st, msgId) {
   const cfg = await botConfig();
   const btns = cfg.nets.map((n) => ({ text: NETWORKS[n].label, callback_data: `n:${n}:${st.method}` }));
   await setState(user.telegram_id, { step: 'network', method: st.method });
-  return render(row, chat, msgId, `<b>Buy USDT</b>\n\n${stepBar(2)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\n\nChoose the network your USDT will be sent on:`, [...rows2(btns), [{ text: 'Change method', callback_data: 'b:method' }, cancelBtn]]);
+  return render(row, chat, msgId, `💵 <b>Buy USDT</b>\n\n${stepBar(2)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\n\nChoose the network your USDT will be sent on:`, [...rows2(btns), [{ text: '🔄 Change method', callback_data: 'b:method' }, cancelBtn]]);
 }
 async function screenAmount(row, chat, user, st, msgId, note) {
   const cfg = await botConfig(), hi = topLimit(cfg), fee = feeOf(cfg, st.network);
   const quick = QUICK_USDT.filter((n) => n >= cfg.min && n <= hi).map((n) => ({ text: `${n} USDT`, callback_data: `a:${n}:${st.method}:${st.network}` }));
   await setState(user.telegram_id, { step: 'amount', method: st.method, network: st.network });
-  let t = `<b>Buy USDT</b>\n\n${stepBar(3)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\nNetwork: <b>${esc(NETWORKS[st.network].label)}</b>\nRate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
+  let t = `💵 <b>Buy USDT</b>\n\n${stepBar(3)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\nNetwork: <b>${esc(NETWORKS[st.network].label)}</b>\nRate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
   if (cfg.avail > 0) t += `Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
   t += `Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
   if (fee > 0) t += `\n<i>A network fee of ${fmtEtb(fee)} ETB is added to your total.</i>`;
   if (note) t = `${note}\n\n${t}`;
-  return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: `a:c:${st.method}:${st.network}` }], cfg.nets.length > 1 ? [{ text: 'Change network', callback_data: 'b:network' }, cancelBtn] : [cancelBtn]].filter((r) => r.length));
+  return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: `a:c:${st.method}:${st.network}` }], cfg.nets.length > 1 ? [{ text: '🔄 Change network', callback_data: 'b:network' }, cancelBtn] : [cancelBtn]].filter((r) => r.length));
 }
 async function screenWallet(row, chat, user, st, msgId, note) {
   const cfg = await botConfig(), fee = feeOf(cfg, st.network), pay = round2(st.usdt * cfg.rate + fee);
   await setState(user.telegram_id, { step: 'wallet', method: st.method, network: st.network, usdt: st.usdt });
-  const t = `${note ? note + '\n\n' : ''}<b>Buy USDT</b>\n\n${stepBar(4)}\n\n<b>${fmtUsdt(st.usdt)} USDT</b> · ${esc(NETWORKS[st.network].label)}\nMethod: ${esc(BANKS[st.method].label)}\nRate: ${fmtEtb(cfg.rate)} ETB/USDT\n${fee > 0 ? `Network fee: ${fmtEtb(fee)} ETB\n` : ''}Pay: <b>${fmtEtb(pay)} ETB</b>\n\nEnter your wallet address (${NETWORKS[st.network].ex}):`;
-  return render(row, chat, msgId, t, [[{ text: 'Change amount', callback_data: 'b:amount' }, cancelBtn]]);
+  const t = `${note ? note + '\n\n' : ''}💵 <b>Buy USDT</b>\n\n${stepBar(4)}\n\n<b>${fmtUsdt(st.usdt)} USDT</b> · ${esc(NETWORKS[st.network].label)}\nMethod: ${esc(BANKS[st.method].label)}\nRate: ${fmtEtb(cfg.rate)} ETB/USDT\n${fee > 0 ? `Network fee: ${fmtEtb(fee)} ETB\n` : ''}Pay: <b>${fmtEtb(pay)} ETB</b>\n\nEnter your wallet address (${NETWORKS[st.network].ex}):`;
+  return render(row, chat, msgId, t, [[{ text: '🔄 Change amount', callback_data: 'b:amount' }, cancelBtn]]);
 }
 
 /* ---------- the order ---------- */
 function orderCardText(order, acct) {
   const d = order.details || {};
-  return `<b>Order ${esc(order.code)}</b>\n\n<b>${fmtUsdt(d.usdt_amount)} USDT</b>\nPay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${esc(BANKS[d.method].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\nNetwork: ${esc(NETWORKS[d.network].label)}\nWallet: <code>${esc(d.wallet)}</code>\n\nPay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
+  return `🧾 <b>Order ${esc(order.code)}</b>\n\n<b>${fmtUsdt(d.usdt_amount)} USDT</b>\nPay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${esc(BANKS[d.method].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\nNetwork: ${esc(NETWORKS[d.network].label)}\nWallet: <code>${esc(d.wallet)}</code>\n\nPay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
 }
 function orderCardKb(order, acct) {
   return [
-    [{ text: `Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: 'Copy account', copy_text: { text: acct.account } }],
+    [{ text: `📋 Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: '📋 Copy account', copy_text: { text: acct.account } }],
     [cancelBtn],
-    [{ text: 'Order status', callback_data: `st:${order.id}` }],
+    [{ text: '🧾 Order status', callback_data: `st:${order.id}` }],
   ];
 }
 async function sendOrderCard(row, chat, order) {
@@ -572,7 +626,7 @@ async function showStatus(row, chat, order) {
   const [title, body] = STATUS_TEXT[order.status] || [order.status, ''];
   const p = payments && payments[0];
   const kb = order.status === 'pending_payment' ? [[{ text: 'Cancel Order', callback_data: 'cancel' }]] : [];
-  return say(row, chat, `<b>Order ${esc(order.code)}</b>\n${(order.details || {}).usdt_amount ? `${fmtUsdt(order.details.usdt_amount)} USDT` : `${esc(order.service_title)}${(order.package || {}).label && !['quote', 'channel'].includes(order.package.id) ? ` · ${esc(order.package.label)}` : ''}`}${order.amount > 0 ? ` · ${fmtEtb(order.amount)} ETB` : ''}\n\nStatus: <b>${esc(title)}</b>\n${esc(body)}${p && p.failure_reason && order.status === 'pending_payment' ? `\n\nLast check: ${esc(p.failure_reason)}` : ''}${(order.admin_note || '') ? `\n\nNote: ${esc(order.admin_note)}` : ''}`, kb.length ? { reply_markup: { inline_keyboard: kb } } : {});
+  return say(row, chat, `🧾 <b>Order ${esc(order.code)}</b>\n${(order.details || {}).usdt_amount ? `${fmtUsdt(order.details.usdt_amount)} USDT` : `${esc(order.service_title)}${(order.package || {}).label && !['quote', 'channel'].includes(order.package.id) ? ` · ${esc(order.package.label)}` : ''}`}${order.amount > 0 ? ` · ${fmtEtb(order.amount)} ETB` : ''}\n\nStatus: <b>${esc(title)}</b>\n${esc(body)}${p && p.failure_reason && order.status === 'pending_payment' ? `\n\nLast check: ${esc(p.failure_reason)}` : ''}${(order.admin_note || '') ? `\n\nNote: ${esc(order.admin_note)}` : ''}`, kb.length ? { reply_markup: { inline_keyboard: kb } } : {});
 }
 
 // the customer sends the SMS or the transaction ID
@@ -581,7 +635,7 @@ async function handleProof(row, chat, user, order, text) {
   if (!(order.details || {}).method) return payChoice(row, chat, order, null, 'Choose how you are paying first.', false);
   try {
     await submitPayment(row, { order, user, provider: (order.details || {}).method, input: text });
-    await say(row, chat, 'Checking your payment... this usually takes under a minute. You will get a message here.', { reply_markup: { inline_keyboard: [[{ text: 'Order status', callback_data: `st:${order.id}` }]] } });
+    await say(row, chat, 'Checking your payment... this usually takes under a minute. You will get a message here.', { reply_markup: { inline_keyboard: [[{ text: '🧾 Order status', callback_data: `st:${order.id}` }]] } });
   } catch (e) {
     if (e instanceof HttpError) return say(row, chat, esc(e.message));
     console.error('[toto] proof:', e.message);
@@ -684,6 +738,7 @@ function adminMenuKb(row) {
   kb.push([{ text: 'Orders to deliver', callback_data: 'am:q' }, { text: 'Requests to quote', callback_data: 'am:r' }]);
   kb.push([{ text: 'Channels for sale', callback_data: 'am:ch' }, { text: 'Products & prices', callback_data: 'am:pr' }]);
   kb.push([{ text: 'Last 24 hours', callback_data: 'am:s' }, { text: 'Prepare services', callback_data: 'am:prep' }]);
+  kb.push([{ text: '✨ Premium emojis', callback_data: 'am:em' }]);
   kb.push([{ text: 'Set rate', callback_data: 'am:rate' }, { text: 'Set USDT in stock', callback_data: 'am:avail' }]);
   return kb;
 }
@@ -701,6 +756,7 @@ async function onAdminMenu(row, cq, action) {
     const s = await adminStats();
     return say(row, chat, `<b>Last 24 hours</b>\nOrders created: ${s.made}\nCompleted: ${s.done}\nUSDT sent: <b>${fmtUsdt(s.usdt)}</b>\nBirr received: ${fmtEtb(s.etb)} ETB`);
   }
+  if (action === 'em') return adminEmojis(row, chat, null);
   if (action === 'ch') return adminChannels(row, chat, null);
   if (action === 'pr') { if (!(await isOwnerId(row, from.id))) return say(row, chat, 'Only the owner can change prices.'); return adminProducts(row, chat, null); }
   if (action === 'prep') {
@@ -806,7 +862,7 @@ async function showPolicy(row, chat) {
 }
 
 /* ---------- Sell USDT: the customer sends USDT to an address you set, then you send Birr ---------- */
-const cancelSell = { text: 'Cancel', callback_data: 'sx' };
+const cancelSell = { text: '❌ Cancel', callback_data: 'sx' };
 const SELL_STEPS = ['Send from', 'Amount', 'Birr to', 'Account'];
 function sellBar(n) {
   return SELL_STEPS.map((l, i) => (i + 1 === n ? `<b>${i + 1} ${l}</b>` : i + 1 < n ? `✅ ${l}` : `${i + 1} ${l}`)).join('  ➜  ');
@@ -824,19 +880,19 @@ async function screenSell(row, chat, user, msgId) {
   const sc = await sellConfig();
   if (!(sc.rate > 0) || !sc.list.length || !(await usdtService())) return render(row, chat, msgId, 'Selling USDT is not available right now.', []);
   await setState(user.telegram_id, { step: 'sell_dep' });
-  return render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(1)}\n\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nWhere will you send your USDT from?`,
+  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(1)}\n\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nWhere will you send your USDT from?`,
     [...rows2(sc.list.map((a, i) => ({ text: a.label, callback_data: `sd:${i}` }))), [cancelSell]]);
 }
 async function sellAmount(row, chat, user, st, msgId) {
   const sc = await sellConfig();
   const quick = QUICK_USDT.filter((n) => n >= sc.min && n <= sc.max).map((n) => ({ text: `${n} USDT`, callback_data: `sa:${n}:${st.dep}` }));
   await setState(user.telegram_id, { step: 'sell_amt', dep: st.dep });
-  return render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(2)}\n\nFrom: <b>${esc(sc.list[st.dep].label)}</b>\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nHow much USDT do you want to sell?`, [quick, [{ text: 'Type custom amount', callback_data: `sa:c:${st.dep}` }], [{ text: 'Change address', callback_data: 'sb:dep' }, cancelSell]].filter((r) => r.length));
+  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(2)}\n\nFrom: <b>${esc(sc.list[st.dep].label)}</b>\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nHow much USDT do you want to sell?`, [quick, [{ text: 'Type custom amount', callback_data: `sa:c:${st.dep}` }], [{ text: '🔄 Change address', callback_data: 'sb:dep' }, cancelSell]].filter((r) => r.length));
 }
 async function sellPayout(row, chat, user, st, msgId) {
   const sc = await sellConfig();
   await setState(user.telegram_id, { step: 'sell_pay', dep: st.dep, usdt: st.usdt });
-  return render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[{ text: 'Telebirr', callback_data: `sp:telebirr:${st.dep}:${st.usdt}` }, { text: 'CBE', callback_data: `sp:cbe:${st.dep}:${st.usdt}` }], [{ text: 'Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
+  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[{ text: '📱 Telebirr', callback_data: `sp:telebirr:${st.dep}:${st.usdt}` }, { text: '🏦 CBE', callback_data: `sp:cbe:${st.dep}:${st.usdt}` }], [{ text: '🔄 Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
 }
 async function createSellOrder(row, user, st) {
   const sc = await sellConfig(), svc = await usdtService(), dep = sc.list[st.dep];
@@ -857,7 +913,7 @@ async function createSellOrder(row, user, st) {
 async function sendSellCard(row, chat, order) {
   const d = order.details || {};
   return say(row, chat, `<b>Sell USDT · ${esc(order.code)}</b>\n\nSend exactly <b>${fmtUsdt(d.usdt_amount)} USDT</b> to:\n<b>${esc(d.deposit_label)}</b>\n<code>${esc(d.deposit_address)}</code>\n\nYou will receive <b>${fmtEtb(order.amount)} ETB</b> on ${esc(BANKS[d.payout_method].label)} <code>${esc(d.payout_account)}</code>.\n\nAfter sending, send the <b>transaction hash / ID</b> or a <b>screenshot</b> here.`,
-    { reply_markup: { inline_keyboard: [[{ text: 'Copy address', copy_text: { text: String(d.deposit_address).slice(0, 256) } }], [{ text: 'Cancel order', callback_data: `sc:${order.id}` }]] } });
+    { reply_markup: { inline_keyboard: [[{ text: 'Copy address', copy_text: { text: String(d.deposit_address).slice(0, 256) } }], [{ text: '❌ Cancel order', callback_data: `sc:${order.id}` }]] } });
 }
 async function sellProof(row, chat, user, order, m) {
   const proof = clean(m.text || m.caption || '', 300) || 'screenshot';
@@ -895,7 +951,7 @@ async function onShopCallback(row, cq, user, st, data) {
   const mth = parts[1], usdt = Number(parts[3]) > 0 ? Number(parts[3]) : st.usdt;
   if (!BANKS[mth] || !(usdt > 0)) { await screenSell(row, chat, user, msgId); return true; }
   await setState(tid, { step: 'sell_acct', dep, usdt, method: mth });
-  await render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(4)}\n\nSend your ${BANKS[mth].label} ${mth === 'cbe' ? 'account number' : 'phone number'} (digits only). Your Birr will be sent there.`, [[cancelSell]]);
+  await render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(4)}\n\nSend your ${BANKS[mth].label} ${mth === 'cbe' ? 'account number' : 'phone number'} (digits only). Your Birr will be sent there.`, [[cancelSell]]);
   return true;
 }
 async function onReviewCallback(row, cq, action, id) {
@@ -968,7 +1024,7 @@ async function svcPackages(row, chat, svc, msgId) {
 async function svcQuantity(row, chat, svc, pi, msgId) {
   const max = svc.max_quantity || 10, p = svc.packages[pi];
   const quick = [1, 2, 3, 5, 10].filter((n) => n <= max).map((n) => ({ text: String(n), callback_data: `q:${svc.id}:${pi}:${n}` }));
-  const kb = [quick, [{ text: 'Type another number', callback_data: `q:${svc.id}:${pi}:c` }], [{ text: 'Change package', callback_data: `p:${svc.id}` }, cancelSell]].filter((r) => r.length);
+  const kb = [quick, [{ text: 'Type another number', callback_data: `q:${svc.id}:${pi}:c` }], [{ text: '🔄 Change package', callback_data: `p:${svc.id}` }, cancelSell]].filter((r) => r.length);
   return render(row, chat, msgId, `<b>${esc(svc.title)}</b>\n\n${svcBar(svc, 'Quantity')}\n\nPackage: <b>${esc(p.label)}</b> · ${priceTxt(p.price, svc.currency)} each\n\nHow many do you want? (1 to ${max})`, kb);
 }
 async function svcAsk(row, chat, user, svc, ctx, i, msgId) {
@@ -977,7 +1033,7 @@ async function svcAsk(row, chat, user, svc, ctx, i, msgId) {
   const f = fields[i];
   await setState(user.telegram_id, { step: 'svc_field', ...ctx, i });
   const kb = [];
-  if (!f.required) kb.push([{ text: 'Skip', callback_data: `fs:${svc.id}` }]);
+  if (!f.required) kb.push([{ text: '⏭ Skip', callback_data: `fs:${svc.id}` }]);
   kb.push([cancelSell]);
   return render(row, chat, msgId, `<b>${esc(svc.title)}</b>\n\n${svcBar(svc, svc.kind === 'request' ? 'Request' : 'Details')}\n\n<b>${esc(f.label)}</b>${f.required ? '' : ' (optional)'} · ${i + 1}/${fields.length}\n\nType your answer:`, kb);
 }
@@ -989,7 +1045,7 @@ async function svcConfirm(row, chat, user, svc, ctx, msgId) {
   if (p) t += `Package: <b>${esc(p.label)}</b>${ctx.qty > 1 ? ` × ${ctx.qty}` : ''}\n`;
   const dt = detailsText(ctx.d, labels); if (dt) t += `${dt}\n`;
   t += p ? `\nTotal: <b>${priceTxt(round2(p.price * ctx.qty), svc.currency)}</b>` : '\nPrice: we will send you a quote after we review your request.';
-  return render(row, chat, msgId, t, [[{ text: p ? '✅ Confirm order' : '✅ Send request', callback_data: `sk:${svc.id}` }], [{ text: 'Start over', callback_data: `p:${svc.id}` }, cancelSell]]);
+  return render(row, chat, msgId, t, [[{ text: p ? '✅ Confirm order' : '✅ Send request', callback_data: `sk:${svc.id}` }], [{ text: '🔁 Start over', callback_data: `p:${svc.id}` }, cancelSell]]);
 }
 async function createServiceOrder(row, user, ctx) {
   hit('order', user.id, 10 * 60000, 20);
@@ -1036,20 +1092,20 @@ async function payChoice(row, chat, order, msgId, note, force) {
   if (!accts.length) return render(row, chat, msgId, 'Payment is not set up yet. Please contact support.', []);
   if (accts.length === 1 && !force) return svcCard(row, chat, { ...order, details: { ...(order.details || {}), method: accts[0].provider } }, msgId, true);
   const p = order.package || {};
-  const btns = accts.map((a) => ({ text: BANKS[a.provider].label, callback_data: `sm:${order.id}:${a.provider}` }));
+  const btns = accts.map((a) => ({ text: `${a.provider === 'cbe' ? '🏦' : '📱'} ${BANKS[a.provider].label}`, callback_data: `sm:${order.id}:${a.provider}` }));
   return render(row, chat, msgId, `${note ? `${note}\n\n` : ''}<b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\nTotal: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n\nHow will you pay?`,
-    [...rows2(btns), [{ text: 'Cancel order', callback_data: 'cancel' }]]);
+    [...rows2(btns), [{ text: '❌ Cancel order', callback_data: 'cancel' }]]);
 }
 async function svcCard(row, chat, order, msgId, saveMethod) {
   const d = order.details || {}, acct = (await paymentAccounts()).find((a) => a.provider === d.method);
   if (!acct) return payChoice(row, chat, order, msgId, null, true);
   if (saveMethod) await db.from('tt_orders').update({ details: d }).eq('id', order.id).eq('status', 'pending_payment');
   const p = order.package || {};
-  const t = `<b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\n\nPay exactly: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n${esc(BANKS[acct.provider].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}${d.quote_note ? `\nNote: ${esc(d.quote_note)}\n` : ''}\n<b>After paying, send one of these here:</b>\n• The full ${esc(BANKS[acct.provider].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
+  const t = `🧾 <b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\n\nPay exactly: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n${esc(BANKS[acct.provider].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}${d.quote_note ? `\nNote: ${esc(d.quote_note)}\n` : ''}\n<b>After paying, send one of these here:</b>\n• The full ${esc(BANKS[acct.provider].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
   return render(row, chat, msgId, t, [
-    [{ text: `Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: 'Copy account', copy_text: { text: acct.account } }],
-    [{ text: 'Change method', callback_data: `sy:${order.id}` }, { text: 'Cancel order', callback_data: 'cancel' }],
-    [{ text: 'Order status', callback_data: `st:${order.id}` }],
+    [{ text: `📋 Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: '📋 Copy account', copy_text: { text: acct.account } }],
+    [{ text: '🔄 Change method', callback_data: `sy:${order.id}` }, { text: '❌ Cancel order', callback_data: 'cancel' }],
+    [{ text: '🧾 Order status', callback_data: `st:${order.id}` }],
   ]);
 }
 async function onServiceCallback(row, cq, user, st, data) {
@@ -1092,7 +1148,7 @@ async function onServiceCallback(row, cq, user, st, data) {
   const order = await createServiceOrder(row, user, st);
   if (order.status === 'pending_review') {
     await render(row, chat, msgId, `<b>Request sent ✅</b>\nOrder ${esc(order.code)} · ${esc(order.service_title)}\n\nAn administrator will review it and send you a price here in the chat.`,
-      [[{ text: 'Cancel request', callback_data: `sc:${order.id}` }], [{ text: 'Order status', callback_data: `st:${order.id}` }]]);
+      [[{ text: '❌ Cancel request', callback_data: `sc:${order.id}` }], [{ text: '🧾 Order status', callback_data: `st:${order.id}` }]]);
   } else {
     await payChoice(row, chat, order, msgId, null, false);
   }
@@ -1257,7 +1313,7 @@ async function chanView(row, chat, id, msgId) {
   const c = (await freshListings()).find((x) => x.id === id);
   if (!c || c.status !== 'available') return render(row, chat, msgId, 'This channel is no longer available.', [[{ text: '⬅️ Channels', callback_data: 'ch:list' }]]);
   const t = `<b>📣 ${esc(c.name)}</b>\n${c.topic ? `Topic: <b>${esc(c.topic)}</b>\n` : ''}${c.subs ? `Subscribers: <b>${esc(c.subs)}</b>\n` : ''}Price: <b>${fmtEtb(c.price)} ETB</b>${c.note ? `\n\n${esc(c.note)}` : ''}\n\n<i>The channel link and ownership transfer are sent to you here after payment.</i>`;
-  return render(row, chat, msgId, t, [[{ text: `Buy · ${fmtEtb(c.price)} ETB`, callback_data: `ch:b:${c.id}` }], [{ text: '⬅️ Channels', callback_data: 'ch:list' }]]);
+  return render(row, chat, msgId, t, [[{ text: `🛒 Buy · ${fmtEtb(c.price)} ETB`, callback_data: `ch:b:${c.id}` }], [{ text: '⬅️ Channels', callback_data: 'ch:list' }]]);
 }
 async function chanBuy(row, user, id) {
   hit('order', user.id, 10 * 60000, 20);
@@ -1403,6 +1459,42 @@ async function onAdminCatalogText(row, chat, from, st, text) {
   }
 }
 
+
+async function adminEmojis(row, chat, msgId) {
+  const map = await emojiMap(), set = EMOJI_SLOTS.filter((k) => map[k]).length;
+  const btns = EMOJI_SLOTS.map((k, i) => ({ text: map[k] ? `${k} ✓` : k, callback_data: `ae:${i}` }));
+  const kb = []; for (let i = 0; i < btns.length; i += 4) kb.push(btns.slice(i, i + 4));
+  kb.push([{ text: '🔄 Default emojis', callback_data: 'ae:reset' }, { text: 'Normal emojis', callback_data: 'ae:off' }]);
+  return render(row, chat, msgId, `<b>Premium emojis</b>\n\n${set} of ${EMOJI_SLOTS.length} set. Tap an emoji, then send the premium emoji you want instead. Default premium emojis are already set (✓). It replaces that emoji in every message and button.\n\nPremium emojis show only if the bot owner has Telegram Premium (or the bot has Fragment usernames). Others see the normal emoji.`, kb);
+}
+async function onAdminEmoji(row, cq, data) {
+  const from = cq.from, chat = cq.message.chat.id, msgId = cq.message.message_id;
+  if (!(await isAdminId(row, from.id))) return answer(row, cq.id, 'Admins only.', true);
+  await answer(row, cq.id);
+  if (data === 'ae:reset') { await saveEmojiMap({}); return adminEmojis(row, chat, msgId); }
+  if (data === 'ae:off') { await saveEmojiMap(Object.fromEntries(EMOJI_SLOTS.map((k) => [k, '']))); return adminEmojis(row, chat, msgId); }
+  const k = EMOJI_SLOTS[Number(data.slice(3))];
+  if (!k) return adminEmojis(row, chat, msgId);
+  await setState(from.id, { step: 'ae_set', key: k });
+  return say(row, chat, `Send the premium emoji to use instead of ${k}. Send <code>-</code> to go back to the normal one.`);
+}
+async function saveEmojiMap(map) {
+  ok(await db.from('tt_settings').upsert({ key: 'emoji_map', value: map, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
+  emoCache = { at: Date.now(), map: { ...DEFAULT_EMOJI, ...map } };
+}
+async function getSavedEmoji() { try { const st = await getSettings(); return st.emoji_map && typeof st.emoji_map === 'object' ? { ...st.emoji_map } : {}; } catch (_) { return {}; } }
+async function onEmojiSet(row, chat, from, st, m) {
+  const map = await getSavedEmoji();
+  const text = (m.text || '').trim();
+  if (text === '-') { map[st.key] = ''; await saveEmojiMap(map); await clearState(from.id); await say(row, chat, `${esc(st.key)} now shows as the normal emoji.`); return adminEmojis(row, chat, null); }
+  const ce = (m.entities || []).find((e) => e.type === 'custom_emoji');
+  if (!ce || !ce.custom_emoji_id) return say(row, chat, 'That is not a premium emoji. Open the emoji panel, pick an animated or premium emoji and send it, or send <code>-</code> to use the normal one.');
+  map[st.key] = String(ce.custom_emoji_id);
+  await saveEmojiMap(map); await clearState(from.id);
+  await say(row, chat, `Saved. ${esc(st.key)} now shows as your premium emoji.`);
+  return adminEmojis(row, chat, null);
+}
+
 /* ---------- updates ---------- */
 async function handleUpdate(row, update) {
   try {
@@ -1420,6 +1512,7 @@ async function onCallback(row, cq) {
   hit('bot', from.id, 60000, 90);
   if (data.startsWith('aq:')) return onAdminQuote(row, cq, data.slice(3));
   if (/^(ach|ap):/.test(data)) return onAdminCatalog(row, cq, data);
+  if (data.startsWith('ae:')) return onAdminEmoji(row, cq, data);
   if (/^(adone|arej):/.test(data)) { const [a, id] = data.split(':'); return onAdminCallback(row, cq, a, id); }
   if (/^(pa|pr):/.test(data)) return onReviewCallback(row, cq, data.startsWith('pa:') ? 'approve' : 'reject', data.slice(3));
   if (data.startsWith('am:')) return onAdminMenu(row, cq, data.slice(3));
@@ -1535,6 +1628,7 @@ async function onMessage(row, m) {
   if (!text) { if (m.photo || m.document) { const sl = await openSell(user.id); if (sl) return sellProof(row, chat, user, sl, m); } return; }
 
   if (st.step === 'admin_deliver' && (await isAdminId(row, from.id))) return adminDelivered(row, chat, from, st, m);
+  if (st.step === 'ae_set' && (await isAdminId(row, from.id))) return onEmojiSet(row, chat, from, st, m);
   if (/^(ach|ap)_/.test(st.step || '') && (await isAdminId(row, from.id))) return onAdminCatalogText(row, chat, from, st, text);
   if (st.step === 'admin_quote' && (await isAdminId(row, from.id))) return adminQuoted(row, chat, from, st, text);
   if (st.step === 'admin_hash' && (await isAdminId(row, from.id))) return adminSentHash(row, chat, from, st, text);
@@ -1934,4 +2028,3 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
   if (timer.unref) timer.unref();
   return { handleUpdate, onStart, pollPending };
 };
-          
