@@ -129,6 +129,9 @@ async function setStatus(row, order, to, { from = order.status, actor = 'system'
   if (error) throw new HttpError(500, 'Database error');
   if (!data) throw new HttpError(409, 'Order status changed, please refresh');
   ok(await db.from('tt_order_history').insert({ order_id: order.id, from_status: from, to_status: to, actor, note }));
+  const cl = (data.details || {}).channel_listing;
+  if (cl && ['cancelled', 'rejected'].includes(to)) setListingStatus(cl, 'available').catch(() => {});
+  if (cl && to === 'completed') setListingStatus(cl, 'sold').catch(() => {});
 
   if (notify) {
     const { data: user } = await db.from('tt_users').select('*').eq('id', order.user_id).single();
@@ -474,7 +477,7 @@ async function usdtService() {
 }
 async function openOrder(userId) {
   const { data } = await db.from('tt_orders').select('*').eq('user_id', userId).eq('status', 'pending_payment').order('created_at', { ascending: false }).limit(1);
-  return data && data[0] && data[0].details && data[0].details.wallet ? data[0] : null;
+  return data && data[0] && data[0].details && (data[0].details.wallet || data[0].details.service_chat) ? data[0] : null;
 }
 
 /* ---------- the wizard screens ---------- */
@@ -538,6 +541,7 @@ function orderCardKb(order, acct) {
   ];
 }
 async function sendOrderCard(row, chat, order) {
+  if ((order.details || {}).service_chat) return (order.details || {}).method ? svcCard(row, chat, order, null) : payChoice(row, chat, order, null, null, false);
   const acct = (await paymentAccounts()).find((a) => a.provider === (order.details || {}).method);
   if (!acct) return say(row, chat, 'This payment method is not available any more. Send /start to begin again.');
   return say(row, chat, orderCardText(order, acct), { reply_markup: { inline_keyboard: orderCardKb(order, acct) } });
@@ -568,12 +572,13 @@ async function showStatus(row, chat, order) {
   const [title, body] = STATUS_TEXT[order.status] || [order.status, ''];
   const p = payments && payments[0];
   const kb = order.status === 'pending_payment' ? [[{ text: 'Cancel Order', callback_data: 'cancel' }]] : [];
-  return say(row, chat, `<b>Order ${esc(order.code)}</b>\n${fmtUsdt((order.details || {}).usdt_amount || 0)} USDT · ${fmtEtb(order.amount)} ETB\n\nStatus: <b>${esc(title)}</b>\n${esc(body)}${p && p.failure_reason && order.status === 'pending_payment' ? `\n\nLast check: ${esc(p.failure_reason)}` : ''}${(order.admin_note || '') ? `\n\nNote: ${esc(order.admin_note)}` : ''}`, kb.length ? { reply_markup: { inline_keyboard: kb } } : {});
+  return say(row, chat, `<b>Order ${esc(order.code)}</b>\n${(order.details || {}).usdt_amount ? `${fmtUsdt(order.details.usdt_amount)} USDT` : `${esc(order.service_title)}${(order.package || {}).label && !['quote', 'channel'].includes(order.package.id) ? ` · ${esc(order.package.label)}` : ''}`}${order.amount > 0 ? ` · ${fmtEtb(order.amount)} ETB` : ''}\n\nStatus: <b>${esc(title)}</b>\n${esc(body)}${p && p.failure_reason && order.status === 'pending_payment' ? `\n\nLast check: ${esc(p.failure_reason)}` : ''}${(order.admin_note || '') ? `\n\nNote: ${esc(order.admin_note)}` : ''}`, kb.length ? { reply_markup: { inline_keyboard: kb } } : {});
 }
 
 // the customer sends the SMS or the transaction ID
 async function handleProof(row, chat, user, order, text) {
   hit('proof', user.id, 10 * 60000, 8);
+  if (!(order.details || {}).method) return payChoice(row, chat, order, null, 'Choose how you are paying first.', false);
   try {
     await submitPayment(row, { order, user, provider: (order.details || {}).method, input: text });
     await say(row, chat, 'Checking your payment... this usually takes under a minute. You will get a message here.', { reply_markup: { inline_keyboard: [[{ text: 'Order status', callback_data: `st:${order.id}` }]] } });
@@ -604,8 +609,12 @@ async function onAdminCallback(row, cq, action, orderId) {
   if (!(await isAdminId(row, from.id)) || !isUuid(orderId)) return answer(row, cq.id, 'Admins only.', true);
   const { data: order } = await db.from('tt_orders').select('*').eq('id', orderId).maybeSingle();
   if (!order) return answer(row, cq.id, 'Order not found.', true);
-  if (!(['paid', 'processing'].includes(order.status) || (order.status === 'pending_review' && (order.details || {}).sell))) return answer(row, cq.id, `Already ${order.status}.`, true);
+  if (!(['paid', 'processing'].includes(order.status) || (order.status === 'pending_review' && ((order.details || {}).sell || ((order.details || {}).service_chat && action === 'arej'))))) return answer(row, cq.id, `Already ${order.status}.`, true);
   await answer(row, cq.id);
+  if (action === 'adone' && !(order.details || {}).wallet && !(order.details || {}).sell) {
+    await setState(from.id, { step: 'admin_deliver', orderId });
+    return say(row, chat, `Send what the customer should receive for <b>${esc(order.code)}</b>: text (account login, code, message), a photo or a file. Send <code>-</code> to only mark it done.`);
+  }
   if (action === 'adone' && !(order.details || {}).wallet) {
     await setStatus(row, order, 'completed', { from: order.status, actor: `admin:${from.id}`, note: (order.details || {}).sell ? 'Your Birr was sent to your account.' : null });
     await audit({ type: 'admin', id: from.id }, 'order.status', 'order', order.id, { to: 'completed', via: 'bot' });
@@ -615,7 +624,7 @@ async function onAdminCallback(row, cq, action, orderId) {
     await setState(from.id, { step: 'admin_hash', orderId });
     return say(row, chat, `Send the transaction hash for <b>${esc(order.code)}</b> (or send <code>-</code> to skip).`);
   }
-  await setStatus(row, order, 'rejected', { actor: `admin:${from.id}`, note: 'Rejected by admin. Contact support about your refund.' });
+  await setStatus(row, order, 'rejected', { actor: `admin:${from.id}`, note: order.status === 'pending_review' ? 'We could not accept this request. Contact support if you have questions.' : 'Rejected by admin. Contact support about your refund.' });
   await audit({ type: 'admin', id: from.id }, 'order.status', 'order', order.id, { to: 'rejected', via: 'bot' });
   return say(row, chat, `Order ${esc(order.code)} rejected. The customer was told to contact support.`);
 }
@@ -667,12 +676,14 @@ async function adminStats() {
 }
 async function adminMenuText() {
   const cfg = await botConfig(), s = await adminStats();
-  return `<b>Admin</b>\nRate: ${fmtEtb(cfg.rate)} ETB per USDT\nUSDT in stock: ${fmtUsdt(cfg.avail)}\nOrders waiting for USDT: <b>${s.waiting}</b>`;
+  return `<b>Admin</b>\nRate: ${fmtEtb(cfg.rate)} ETB per USDT\nUSDT in stock: ${fmtUsdt(cfg.avail)}\nOrders waiting for you: <b>${s.waiting}</b>`;
 }
 function adminMenuKb(row) {
   const url = pageUrl(row), kb = [];
   if (url.startsWith('https://')) kb.push([{ text: 'Open admin panel', web_app: { url: url + '#admin' } }]);
-  kb.push([{ text: 'Orders to send', callback_data: 'am:q' }, { text: 'Last 24 hours', callback_data: 'am:s' }]);
+  kb.push([{ text: 'Orders to deliver', callback_data: 'am:q' }, { text: 'Requests to quote', callback_data: 'am:r' }]);
+  kb.push([{ text: 'Channels for sale', callback_data: 'am:ch' }, { text: 'Products & prices', callback_data: 'am:pr' }]);
+  kb.push([{ text: 'Last 24 hours', callback_data: 'am:s' }, { text: 'Prepare services', callback_data: 'am:prep' }]);
   kb.push([{ text: 'Set rate', callback_data: 'am:rate' }, { text: 'Set USDT in stock', callback_data: 'am:avail' }]);
   return kb;
 }
@@ -690,11 +701,30 @@ async function onAdminMenu(row, cq, action) {
     const s = await adminStats();
     return say(row, chat, `<b>Last 24 hours</b>\nOrders created: ${s.made}\nCompleted: ${s.done}\nUSDT sent: <b>${fmtUsdt(s.usdt)}</b>\nBirr received: ${fmtEtb(s.etb)} ETB`);
   }
+  if (action === 'ch') return adminChannels(row, chat, null);
+  if (action === 'pr') { if (!(await isOwnerId(row, from.id))) return say(row, chat, 'Only the owner can change prices.'); return adminProducts(row, chat, null); }
+  if (action === 'prep') {
+    if (!(await isOwnerId(row, from.id))) return say(row, chat, 'Only the owner can do this.');
+    const lines = await prepareServices();
+    return say(row, chat, `<b>Services prepared</b>\n${lines.map(esc).join('\n')}\n\nSet your real prices in the admin panel (Products). The questions each customer is asked are ready.`);
+  }
+  if (action === 'r') {
+    const { data: reqs } = await db.from('tt_orders').select('*').eq('status', 'pending_review').order('created_at', { ascending: true }).limit(10);
+    const list = (reqs || []).filter((o) => !(o.details || {}).sell);
+    if (!list.length) return say(row, chat, 'No requests are waiting for a quote.');
+    for (const o of list) {
+      const { data: u } = await db.from('tt_users').select('*').eq('id', o.user_id).maybeSingle();
+      await say(row, chat, `<b>Request ${esc(o.code)}</b>\n${esc(o.service_title)}${u ? `\nFrom: ${userTag(u)}` : ''}\n\n${await orderDetailsText(o)}`,
+        { reply_markup: { inline_keyboard: [[{ text: '💬 Send quote', callback_data: `aq:${o.id}` }, { text: 'Reject', callback_data: `arej:${o.id}` }]] } });
+    }
+    return;
+  }
   if (action === 'q') {
     const { data: list } = await db.from('tt_orders').select('*').in('status', ['paid', 'processing']).order('created_at', { ascending: true }).limit(10);
-    if (!(list || []).length) return say(row, chat, 'No orders are waiting for USDT.');
+    if (!(list || []).length) return say(row, chat, 'No orders are waiting for you.');
     for (const o of list) {
       const d = o.details || {};
+      if (!d.wallet) { await say(row, chat, await adminPaidText(o), { reply_markup: { inline_keyboard: [[{ text: '✅ Deliver', callback_data: `adone:${o.id}` }, { text: 'Reject', callback_data: `arej:${o.id}` }]] } }); continue; }
       await say(row, chat, `<b>Order ${esc(o.code)}</b>\nAmount: <b>${fmtUsdt(d.usdt_amount)} USDT</b>\nNetwork: ${esc((NETWORKS[d.network] || {}).label || d.network)}\nWallet: <code>${esc(d.wallet)}</code>\nPaid: ${fmtEtb(o.amount)} ${esc(o.currency)}`,
         { reply_markup: { inline_keyboard: [[{ text: 'Mark as sent', callback_data: `adone:${o.id}` }, { text: 'Reject', callback_data: `arej:${o.id}` }]] } });
     }
@@ -731,10 +761,7 @@ async function notifyAdminsKb(row, text, kb) {
   for (const id of await adminIds(row)) { try { await say(row, id, text, { reply_markup: { inline_keyboard: kb } }); } catch (_) { /* ignore */ } }
 }
 async function notifyPaidOrder(row, order) {
-  const d = order.details || {};
-  const lines = Object.keys(d).map((k) => `${esc(k)}: <code>${esc(d[k])}</code>`).join('\n');
-  await notifyAdminsKb(row, `<b>Paid order - process now</b>\n${esc(order.service_title)} · ${esc(order.code)}\n${esc((order.package || {}).label || '')} x${order.quantity || 1}\nPaid: ${fmtEtb(order.amount)} ${esc(order.currency)}\n${lines}`,
-    [[{ text: 'Mark as done', callback_data: `adone:${order.id}` }, { text: 'Reject', callback_data: `arej:${order.id}` }]]);
+  await notifyAdminsKb(row, await adminPaidText(order), [[{ text: '✅ Deliver', callback_data: `adone:${order.id}` }, { text: 'Reject', callback_data: `arej:${order.id}` }]]);
 }
 async function menuKb() {
   const e = (await emojis()).b;
@@ -747,13 +774,15 @@ async function sendProducts(row, chat, user, msgId) {
   const url = pageUrl(row), web = url.startsWith('https://'), kb = [];
   for (const s of svcs || []) {
     const isUsdt = s.kind === 'usdt';
-    const out = s.status === 'unavailable' || (isUsdt && !(cfg.rate > 0)) || (!isUsdt && !web);
+    const out = s.status === 'unavailable' || (isUsdt && !(cfg.rate > 0)) || (s.kind === 'standard' && !(s.packages || []).length);
     const prices = (s.packages || []).map((p) => Number(p.price)).filter((n) => n > 0);
     const price = isUsdt ? (cfg.rate > 0 ? `${fmtEtb(cfg.rate)} ETB` : '') : s.kind === 'request' ? 'Request' : prices.length ? `from ${fmtEtb(Math.min(...prices))} ETB` : '';
     const text = `${s.title} | 📦 ${out ? 0 : s.status === 'limited' ? 'Limited' : '∞'}${price ? ` | ${price}` : ''}`;
-    const btn = out ? { text, callback_data: 'out' } : isUsdt ? { text, callback_data: 'buy' } : { text, web_app: { url: `${url}#service/${s.id}` } };
+    const btn = out ? { text, callback_data: 'out' } : isUsdt ? { text, callback_data: 'buy' } : { text, callback_data: `p:${s.id}` };
     kb.push([withIcon(btn, em.v[s.id], out ? 'danger' : undefined)]);
   }
+  const chans = (await freshListings()).filter((c) => c.status === 'available');
+  if (chans.length) kb.push([{ text: `📣 Channels for sale | 📦 ${chans.length} | from ${fmtEtb(Math.min(...chans.map((c) => c.price)))} ETB`, callback_data: 'ch:list' }]);
   if (sc.rate > 0 && sc.list.length) kb.push([withIcon({ text: `Sell USDT | 📦 ∞ | ${fmtEtb(sc.rate)} ETB`, callback_data: 'sell' }, em.b.sell)]);
   kb.push([withIcon({ text: '🔄 Refresh', callback_data: 'prod:r' }, em.b.refresh)]);
   return render(row, chat, msgId, kb.length > 1 ? 'Select product you want to buy' : 'No products yet. Please check again soon.', kb);
@@ -883,6 +912,497 @@ async function onReviewCallback(row, cq, action, id) {
   }
 }
 
+/* ---------- Services in the chat: accounts, coins, stars, channels, ads ----------
+   Customer: pick a service > package > quantity > details > confirm > pay > receive the delivery here.
+   Admin: gets the paid order with a Deliver button (sends text, photo or file to the customer), or a request with a Send quote button. */
+const HIDE_KEYS = new Set(['source', 'service_chat', 'method', 'quote_note', 'minutes', 'expires_at', 'channel_listing']);
+const niceKey = (k) => { const t = String(k).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+const userTag = (u) => `${u.username ? `@${esc(u.username)}` : `<a href="tg://user?id=${u.telegram_id}">${esc(u.first_name || 'Customer')}</a>`} (<code>${u.telegram_id}</code>)`;
+function detailsText(d, labels) {
+  return Object.keys(d || {}).filter((k) => !HIDE_KEYS.has(k) && d[k] !== '' && d[k] != null)
+    .map((k) => `${esc(String((labels && labels[k]) || niceKey(k)).replace(/[?:\s]+$/, ''))}: <b>${esc(d[k])}</b>`).join('\n');
+}
+async function orderDetailsText(order) {
+  const labels = {};
+  if (order.service_id) {
+    const { data: svc } = await db.from('tt_services').select('form_fields').eq('id', order.service_id).maybeSingle();
+    for (const f of (svc && svc.form_fields) || []) labels[f.key] = f.label;
+  }
+  return detailsText(order.details, labels);
+}
+async function svcOne(id) {
+  if (!isUuid(id)) return null;
+  const { data } = await db.from('tt_services').select('*').eq('id', id).eq('is_active', true).maybeSingle();
+  return data && data.kind !== 'usdt' ? data : null;
+}
+function svcSteps(svc) {
+  const a = [];
+  if (svc.kind === 'standard') a.push('Package');
+  if (svc.kind === 'standard' && svc.allow_quantity) a.push('Quantity');
+  if ((svc.form_fields || []).length) a.push(svc.kind === 'request' ? 'Request' : 'Details');
+  a.push('Confirm');
+  return a;
+}
+function svcBar(svc, name) {
+  const a = svcSteps(svc), n = a.indexOf(name) + 1;
+  return a.map((l, i) => (i + 1 === n ? `<b>${i + 1} ${l}</b>` : i + 1 < n ? `✅ ${l}` : `${i + 1} ${l}`)).join('  ➜  ');
+}
+const priceTxt = (p, cur) => `${fmtEtb(p)} ${cur || 'ETB'}`;
+const backProducts = { text: '⬅️ Products', callback_data: 'prod:r' };
+
+async function svcStart(row, chat, user, id, msgId) {
+  const svc = await svcOne(id);
+  if (!svc || svc.status === 'unavailable' || (svc.kind === 'standard' && !(svc.packages || []).length)) {
+    await clearState(user.telegram_id);
+    return render(row, chat, msgId, 'This service is not available right now.', [[backProducts]]);
+  }
+  await setState(user.telegram_id, { step: 'svc', sid: svc.id });
+  if (svc.kind === 'standard') return svcPackages(row, chat, svc, msgId);
+  return svcAsk(row, chat, user, svc, { sid: svc.id, pi: -1, qty: 1, d: {} }, 0, msgId);
+}
+async function svcPackages(row, chat, svc, msgId) {
+  const kb = svc.packages.map((p, i) => [{ text: `${p.label} · ${priceTxt(p.price, svc.currency)}`, callback_data: `pk:${svc.id}:${i}` }]);
+  kb.push([backProducts, cancelSell]);
+  return render(row, chat, msgId, `<b>${esc(svc.title)}</b>\n\n${svcBar(svc, 'Package')}\n\n${svc.description ? `${esc(svc.description)}\n\n` : ''}Choose a package:`, kb);
+}
+async function svcQuantity(row, chat, svc, pi, msgId) {
+  const max = svc.max_quantity || 10, p = svc.packages[pi];
+  const quick = [1, 2, 3, 5, 10].filter((n) => n <= max).map((n) => ({ text: String(n), callback_data: `q:${svc.id}:${pi}:${n}` }));
+  const kb = [quick, [{ text: 'Type another number', callback_data: `q:${svc.id}:${pi}:c` }], [{ text: 'Change package', callback_data: `p:${svc.id}` }, cancelSell]].filter((r) => r.length);
+  return render(row, chat, msgId, `<b>${esc(svc.title)}</b>\n\n${svcBar(svc, 'Quantity')}\n\nPackage: <b>${esc(p.label)}</b> · ${priceTxt(p.price, svc.currency)} each\n\nHow many do you want? (1 to ${max})`, kb);
+}
+async function svcAsk(row, chat, user, svc, ctx, i, msgId) {
+  const fields = svc.form_fields || [];
+  if (i >= fields.length) return svcConfirm(row, chat, user, svc, ctx, msgId);
+  const f = fields[i];
+  await setState(user.telegram_id, { step: 'svc_field', ...ctx, i });
+  const kb = [];
+  if (!f.required) kb.push([{ text: 'Skip', callback_data: `fs:${svc.id}` }]);
+  kb.push([cancelSell]);
+  return render(row, chat, msgId, `<b>${esc(svc.title)}</b>\n\n${svcBar(svc, svc.kind === 'request' ? 'Request' : 'Details')}\n\n<b>${esc(f.label)}</b>${f.required ? '' : ' (optional)'} · ${i + 1}/${fields.length}\n\nType your answer:`, kb);
+}
+async function svcConfirm(row, chat, user, svc, ctx, msgId) {
+  await setState(user.telegram_id, { step: 'svc_confirm', ...ctx });
+  const p = ctx.pi >= 0 ? svc.packages[ctx.pi] : null, labels = {};
+  for (const f of svc.form_fields || []) labels[f.key] = f.label;
+  let t = `<b>${esc(svc.title)}</b>\n\n${svcBar(svc, 'Confirm')}\n\n`;
+  if (p) t += `Package: <b>${esc(p.label)}</b>${ctx.qty > 1 ? ` × ${ctx.qty}` : ''}\n`;
+  const dt = detailsText(ctx.d, labels); if (dt) t += `${dt}\n`;
+  t += p ? `\nTotal: <b>${priceTxt(round2(p.price * ctx.qty), svc.currency)}</b>` : '\nPrice: we will send you a quote after we review your request.';
+  return render(row, chat, msgId, t, [[{ text: p ? '✅ Confirm order' : '✅ Send request', callback_data: `sk:${svc.id}` }], [{ text: 'Start over', callback_data: `p:${svc.id}` }, cancelSell]]);
+}
+async function createServiceOrder(row, user, ctx) {
+  hit('order', user.id, 10 * 60000, 20);
+  const svc = await svcOne(ctx.sid);
+  if (!svc || svc.status === 'unavailable') throw new HttpError(409, 'This service is not available right now.');
+  let pkg = null, amount = 0, quantity = 1;
+  if (svc.kind === 'standard') {
+    pkg = (svc.packages || [])[ctx.pi];
+    if (!pkg) throw new HttpError(400, 'Choose a package first.');
+    quantity = svc.allow_quantity ? Math.min(Math.max(Math.round(Number(ctx.qty) || 1), 1), svc.max_quantity || 10) : 1;
+    amount = round2(Number(pkg.price) * quantity);
+    if (!(amount > 0)) throw new HttpError(400, 'Invalid price.');
+  }
+  const details = {};
+  for (const f of svc.form_fields || []) {
+    const v = clean((ctx.d || {})[f.key], f.type === 'textarea' ? 1000 : 200);
+    if (f.required && !v) throw new HttpError(400, `${f.label} is required.`);
+    if (v) details[f.key] = v;
+  }
+  details.source = 'bot'; details.service_chat = 'true';
+  // one open order at a time in the chat: an older unpaid one is closed first
+  const { data: old } = await db.from('tt_orders').select('*').eq('user_id', user.id).eq('status', 'pending_payment');
+  for (const o of old || []) {
+    const od = o.details || {};
+    if (od.service_chat || od.wallet) { try { await setStatus(row, o, 'cancelled', { actor: `user:${user.id}`, notify: false, note: 'Replaced by a new order' }); } catch (_) { /* ignore */ } }
+  }
+  const isReq = svc.kind === 'request';
+  const order = ok(await db.from('tt_orders').insert({
+    code: newOrderCode(), user_id: user.id, service_id: svc.id, service_title: svc.title,
+    package: pkg ? { id: pkg.id, label: pkg.label, price: pkg.price } : null, quantity, details, amount, currency: svc.currency || 'ETB',
+    status: isReq ? 'pending_review' : 'pending_payment',
+  }).select('*').single());
+  ok(await db.from('tt_order_history').insert({ order_id: order.id, from_status: null, to_status: order.status, actor: `user:${user.id}` }));
+  await audit({ type: 'user', id: user.telegram_id }, 'order.create', 'order', order.id, { amount, via: 'bot' });
+  if (isReq) {
+    const dt = await orderDetailsText(order);
+    notifyAdminsKb(row, `<b>New request</b> ${esc(order.code)}\n${esc(svc.title)}\nFrom: ${userTag(user)}\n\n${dt}`,
+      [[{ text: '💬 Send quote', callback_data: `aq:${order.id}` }, { text: 'Reject', callback_data: `arej:${order.id}` }]]).catch(() => {});
+  }
+  return order;
+}
+async function payChoice(row, chat, order, msgId, note, force) {
+  const accts = await paymentAccounts();
+  if (!accts.length) return render(row, chat, msgId, 'Payment is not set up yet. Please contact support.', []);
+  if (accts.length === 1 && !force) return svcCard(row, chat, { ...order, details: { ...(order.details || {}), method: accts[0].provider } }, msgId, true);
+  const p = order.package || {};
+  const btns = accts.map((a) => ({ text: BANKS[a.provider].label, callback_data: `sm:${order.id}:${a.provider}` }));
+  return render(row, chat, msgId, `${note ? `${note}\n\n` : ''}<b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\nTotal: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n\nHow will you pay?`,
+    [...rows2(btns), [{ text: 'Cancel order', callback_data: 'cancel' }]]);
+}
+async function svcCard(row, chat, order, msgId, saveMethod) {
+  const d = order.details || {}, acct = (await paymentAccounts()).find((a) => a.provider === d.method);
+  if (!acct) return payChoice(row, chat, order, msgId, null, true);
+  if (saveMethod) await db.from('tt_orders').update({ details: d }).eq('id', order.id).eq('status', 'pending_payment');
+  const p = order.package || {};
+  const t = `<b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\n\nPay exactly: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n${esc(BANKS[acct.provider].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}${d.quote_note ? `\nNote: ${esc(d.quote_note)}\n` : ''}\n<b>After paying, send one of these here:</b>\n• The full ${esc(BANKS[acct.provider].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
+  return render(row, chat, msgId, t, [
+    [{ text: `Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: 'Copy account', copy_text: { text: acct.account } }],
+    [{ text: 'Change method', callback_data: `sy:${order.id}` }, { text: 'Cancel order', callback_data: 'cancel' }],
+    [{ text: 'Order status', callback_data: `st:${order.id}` }],
+  ]);
+}
+async function onServiceCallback(row, cq, user, st, data) {
+  const m = /^(p|pk|q|fs|sk|sm|sy):/.exec(data);
+  if (!m) return false;
+  const chat = cq.message.chat.id, msgId = cq.message.message_id, tid = user.telegram_id, parts = data.split(':');
+  await answer(row, cq.id);
+  if (m[1] === 'p') { await svcStart(row, chat, user, parts[1], msgId); return true; }
+  if (m[1] === 'sm' || m[1] === 'sy') {
+    if (!isUuid(parts[1])) return true;
+    const { data: order } = await db.from('tt_orders').select('*').eq('id', parts[1]).eq('user_id', user.id).maybeSingle();
+    if (!order || order.status !== 'pending_payment') { await render(row, chat, msgId, 'This order is not waiting for payment.', []); return true; }
+    if (m[1] === 'sy') { await payChoice(row, chat, order, msgId, null, true); return true; }
+    if (!(await paymentAccounts()).some((a) => a.provider === parts[2])) { await answer(row, cq.id, 'That method is not available.', true); return true; }
+    await svcCard(row, chat, { ...order, details: { ...(order.details || {}), method: parts[2] } }, msgId, true);
+    return true;
+  }
+  const svc = await svcOne(parts[1]);
+  if (!svc || svc.status === 'unavailable') { await render(row, chat, msgId, 'This service is not available right now.', [[backProducts]]); return true; }
+  if (m[1] === 'pk') {
+    const pi = Number(parts[2]);
+    if (!(svc.packages || [])[pi]) { await svcStart(row, chat, user, svc.id, msgId); return true; }
+    if (svc.allow_quantity) { await setState(tid, { step: 'svc', sid: svc.id, pi }); await svcQuantity(row, chat, svc, pi, msgId); return true; }
+    await svcAsk(row, chat, user, svc, { sid: svc.id, pi, qty: 1, d: {} }, 0, msgId); return true;
+  }
+  if (m[1] === 'q') {
+    const pi = Number(parts[2]), max = svc.max_quantity || 10;
+    if (!(svc.packages || [])[pi]) { await svcStart(row, chat, user, svc.id, msgId); return true; }
+    if (parts[3] === 'c') { await setState(tid, { step: 'svc_qty', sid: svc.id, pi }); await say(row, chat, `${svcBar(svc, 'Quantity')}\n\nSend the quantity you want (1 to ${max}).`); return true; }
+    const qty = Math.min(Math.max(Math.round(Number(parts[3]) || 1), 1), max);
+    await svcAsk(row, chat, user, svc, { sid: svc.id, pi, qty, d: {} }, 0, msgId); return true;
+  }
+  if (m[1] === 'fs') {
+    if (st.step !== 'svc_field' || st.sid !== svc.id) { await svcStart(row, chat, user, svc.id, msgId); return true; }
+    await svcAsk(row, chat, user, svc, { sid: svc.id, pi: st.pi, qty: st.qty, d: st.d || {} }, st.i + 1, msgId); return true;
+  }
+  // sk: confirm
+  if (st.step !== 'svc_confirm' || st.sid !== svc.id) { await svcStart(row, chat, user, svc.id, msgId); return true; }
+  await clearState(tid);
+  const order = await createServiceOrder(row, user, st);
+  if (order.status === 'pending_review') {
+    await render(row, chat, msgId, `<b>Request sent ✅</b>\nOrder ${esc(order.code)} · ${esc(order.service_title)}\n\nAn administrator will review it and send you a price here in the chat.`,
+      [[{ text: 'Cancel request', callback_data: `sc:${order.id}` }], [{ text: 'Order status', callback_data: `st:${order.id}` }]]);
+  } else {
+    await payChoice(row, chat, order, msgId, null, false);
+  }
+  return true;
+}
+// typed answers in the service steps
+async function onServiceText(row, chat, user, st, text) {
+  const tid = user.telegram_id;
+  const svc = await svcOne(st.sid);
+  if (!svc || svc.status === 'unavailable') { await clearState(tid); return say(row, chat, 'This service is not available any more. Send /start to choose again.'); }
+  if (st.step === 'svc_qty') {
+    const max = svc.max_quantity || 10, n = Number(text);
+    if (!/^\d{1,3}$/.test(text) || !(n >= 1) || n > max || !(svc.packages || [])[st.pi]) return say(row, chat, `Enter a whole number from 1 to ${max}.`);
+    return svcAsk(row, chat, user, svc, { sid: svc.id, pi: st.pi, qty: n, d: {} }, 0, null);
+  }
+  const f = (svc.form_fields || [])[st.i];
+  if (!f) return svcConfirm(row, chat, user, svc, { sid: svc.id, pi: st.pi, qty: st.qty, d: st.d || {} }, null);
+  const v = clean(text, f.type === 'textarea' ? 1000 : 200);
+  if (!v) return say(row, chat, 'Please send your answer as text.');
+  return svcAsk(row, chat, user, svc, { sid: svc.id, pi: st.pi, qty: st.qty, d: { ...(st.d || {}), [f.key]: v } }, st.i + 1, null);
+}
+
+/* ---------- admin: quote a request, deliver a paid order ---------- */
+async function onAdminQuote(row, cq, orderId) {
+  const from = cq.from, chat = cq.message.chat.id;
+  if (!(await isAdminId(row, from.id)) || !isUuid(orderId)) return answer(row, cq.id, 'Admins only.', true);
+  const { data: order } = await db.from('tt_orders').select('*').eq('id', orderId).maybeSingle();
+  if (!order || order.status !== 'pending_review' || (order.details || {}).sell) return answer(row, cq.id, 'This request is not waiting for a quote.', true);
+  await answer(row, cq.id);
+  await setState(from.id, { step: 'admin_quote', orderId });
+  return say(row, chat, `Send the price in ETB for <b>${esc(order.code)}</b> (${esc(order.service_title)}). You can add a note after the price, for example:\n<code>500 includes 3 posts</code>`);
+}
+async function adminQuoted(row, chat, from, st, text) {
+  const mm = /^(\d+(?:[.,]\d+)?)\s*([\s\S]*)$/.exec(text.trim());
+  const amount = mm ? round2(mm[1].replace(',', '.')) : 0;
+  if (!(amount > 0) || amount > 10000000) return say(row, chat, 'Send the price as a number, for example <code>500</code> or <code>500 includes 3 posts</code>.');
+  const note = clean(mm[2], 300);
+  await clearState(from.id);
+  const { data: order } = await db.from('tt_orders').select('*').eq('id', st.orderId).maybeSingle();
+  if (!order || order.status !== 'pending_review') return say(row, chat, 'That request is not waiting for a quote any more.');
+  const d = { ...(order.details || {}), ...(note ? { quote_note: note } : {}) };
+  ok(await db.from('tt_orders').update({ amount, package: { id: 'quote', label: 'Quote', price: amount }, details: d, updated_at: new Date().toISOString() }).eq('id', order.id).eq('status', 'pending_review'));
+  const upd = await setStatus(row, order, 'pending_payment', { from: 'pending_review', actor: `admin:${from.id}`, notify: false, note: note || null });
+  await audit({ type: 'admin', id: from.id }, 'order.quote', 'order', order.id, { amount, via: 'bot' });
+  const { data: user } = await db.from('tt_users').select('*').eq('id', order.user_id).single();
+  try { await payChoice(row, user.telegram_id, upd, null, `<b>Your request ${esc(order.code)} was reviewed ✅</b>${note ? `\n${esc(note)}` : ''}`, false); }
+  catch (e) { return say(row, chat, 'Quote saved, but the customer could not be messaged (he may have blocked the bot).'); }
+  return say(row, chat, `Quote of <b>${fmtEtb(amount)} ETB</b> sent for ${esc(order.code)}. You will get the order when it is paid.`);
+}
+async function adminDelivered(row, chat, from, st, m) {
+  const text = (m.text || m.caption || '').trim();
+  const { data: order } = await db.from('tt_orders').select('*').eq('id', st.orderId).maybeSingle();
+  await clearState(from.id);
+  if (!order || !['paid', 'processing'].includes(order.status)) return say(row, chat, 'That order is not waiting for delivery any more.');
+  const { data: user } = await db.from('tt_users').select('*').eq('id', order.user_id).single();
+  let note = null;
+  if (m.photo || m.document || m.video) {
+    try { await tg(row.token, 'copyMessage', { chat_id: user.telegram_id, from_chat_id: chat, message_id: m.message_id }); }
+    catch (e) { return say(row, chat, 'Could not send the file to the customer. Tap Deliver again to retry.'); }
+    note = text ? clean(text, 1500) : 'Your delivery was sent in this chat.';
+  } else if (text && text !== '-') {
+    note = clean(text, 1500);
+  }
+  await setStatus(row, order, 'completed', { from: order.status, actor: `admin:${from.id}`, note });
+  await audit({ type: 'admin', id: from.id }, 'order.status', 'order', order.id, { to: 'completed', via: 'bot' });
+  return say(row, chat, `Order ${esc(order.code)} completed. The customer received it.`);
+}
+async function adminPaidText(order) {
+  const { data: user } = await db.from('tt_users').select('*').eq('id', order.user_id).maybeSingle();
+  const dt = await orderDetailsText(order), p = order.package || {};
+  let link = '';
+  if ((order.details || {}).channel_listing) { const c = (await getListings()).find((x) => x.id === order.details.channel_listing); if (c) link = `\nChannel link: ${esc(c.link)}`; }
+  return `<b>Paid order - deliver now</b>\n${esc(order.service_title)} · ${esc(order.code)}\n${p.label ? `${esc(p.label)} × ${order.quantity || 1}\n` : ''}Paid: ${fmtEtb(order.amount)} ${esc(order.currency)}${user ? `\nCustomer: ${userTag(user)}` : ''}${dt ? `\n\n${dt}` : ''}${link}`;
+}
+
+/* ---------- ready-made services (owner: Admin menu > Prepare services) ---------- */
+const PRESETS = [
+  { slug: 'telegram-accounts', title: 'Telegram accounts', category: 'accounts', icon: 'user', kind: 'standard', allow_quantity: true, max_quantity: 10,
+    description: 'Ready Telegram accounts. After payment we send you the login details here in the chat.',
+    packages: [{ id: 'acc-new', label: 'New account', price: 150 }, { id: 'acc-aged', label: 'Aged account (1+ year)', price: 300 }],
+    form_fields: [{ key: 'country', label: 'Country or number type you prefer', required: false, type: 'text' }, { key: 'note', label: 'Anything else we should know', required: false, type: 'textarea' }] },
+  { slug: 'tiktok-coins', title: 'TikTok coins', category: 'tiktok', icon: 'coins', kind: 'standard', allow_quantity: false, max_quantity: 1,
+    description: 'TikTok coins sent to your account. We do not need your password.',
+    packages: [{ id: 'tt-100', label: '100 coins', price: 120 }, { id: 'tt-500', label: '500 coins', price: 550 }, { id: 'tt-1000', label: '1000 coins', price: 1050 }],
+    form_fields: [{ key: 'tiktok_username', label: 'Your TikTok username', required: true, type: 'text' }] },
+  { slug: 'telegram-stars', title: 'Telegram Stars', category: 'stars', icon: 'star', kind: 'standard', allow_quantity: true, max_quantity: 10,
+    description: 'Telegram Stars sent to your Telegram account.',
+    packages: [{ id: 'st-50', label: '50 Stars', price: 120 }, { id: 'st-100', label: '100 Stars', price: 230 }, { id: 'st-500', label: '500 Stars', price: 1100 }],
+    form_fields: [{ key: 'telegram_username', label: 'Telegram username that will receive the Stars (with @)', required: true, type: 'text' }] },
+  { slug: 'telegram-premium', title: 'Telegram Premium', category: 'premium', icon: 'sparkles', kind: 'standard', allow_quantity: false, max_quantity: 1,
+    description: 'Telegram Premium for your account. Choose how long, pay, and we activate it for you.',
+    packages: [{ id: 'pr-1m', label: '1 month', price: 400 }, { id: 'pr-3m', label: '3 months', price: 1100 }, { id: 'pr-6m', label: '6 months', price: 2000 }, { id: 'pr-12m', label: '1 year', price: 3500 }],
+    form_fields: [{ key: 'telegram_username', label: 'Telegram username to activate Premium on (with @)', required: true, type: 'text' }] },
+  { slug: 'channel-marketplace', title: 'Channel marketplace', category: 'channels', icon: 'store', kind: 'request', allow_quantity: false, max_quantity: 1,
+    description: 'Buy or sell a Telegram channel. Tell us what you need and we will reply with a price or a buyer.',
+    packages: [],
+    form_fields: [{ key: 'action', label: 'Do you want to BUY or SELL a channel?', required: true, type: 'text' }, { key: 'category', label: 'Channel topic or category', required: true, type: 'text' }, { key: 'subscribers', label: 'Subscribers (about)', required: false, type: 'text' }, { key: 'price_or_budget', label: 'Your asking price or budget (ETB)', required: true, type: 'text' }, { key: 'channel_link', label: 'Channel link (if you sell)', required: false, type: 'text' }, { key: 'details', label: 'More details', required: false, type: 'textarea' }] },
+  { slug: 'channel-promotion', title: 'Channel promotion & ads', category: 'ads', icon: 'megaphone', kind: 'standard', allow_quantity: true, max_quantity: 10,
+    description: 'We promote your channel or post. Send your link and your ad text.',
+    packages: [{ id: 'ad-1', label: '1 ad post', price: 300 }, { id: 'ad-3', label: '3 ad posts', price: 800 }, { id: 'ad-week', label: 'Weekly promotion', price: 1500 }],
+    form_fields: [{ key: 'channel_link', label: 'Your channel or post link', required: true, type: 'text' }, { key: 'ad_text', label: 'Your ad text', required: true, type: 'textarea' }, { key: 'wanted_date', label: 'Preferred date (optional)', required: false, type: 'text' }] },
+];
+async function prepareServices() {
+  const { data: all } = await db.from('tt_services').select('id,slug,title,packages,form_fields');
+  const out = [];
+  let order = 10;
+  for (const p of PRESETS) {
+    order += 10;
+    const have = (all || []).find((s) => s.slug === p.slug || String(s.title).toLowerCase() === p.title.toLowerCase());
+    if (!have) {
+      const { error } = await db.from('tt_services').insert({ ...p, currency: 'ETB', status: 'available', is_active: true, sort_order: order });
+      out.push(error ? `❌ ${p.title}: ${error.message}` : `➕ ${p.title}: created`);
+      continue;
+    }
+    const patch = {};
+    if (!(have.form_fields || []).length) patch.form_fields = p.form_fields;
+    if (!(have.packages || []).length && p.packages.length) patch.packages = p.packages;
+    if (!Object.keys(patch).length) { out.push(`✔️ ${p.title}: already set`); continue; }
+    const { error } = await db.from('tt_services').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', have.id);
+    out.push(error ? `❌ ${p.title}: ${error.message}` : `✏️ ${p.title}: added ${Object.keys(patch).map((k) => k.replace('_', ' ')).join(' and ')}`);
+  }
+  return out;
+}
+
+/* ---------- Channels for sale: admin lists channels, customers browse and buy ---------- */
+async function getListings() { const s = await getSettings(); return Array.isArray(s.channel_listings) ? s.channel_listings : []; }
+async function saveListings(list) { ok(await db.from('tt_settings').upsert({ key: 'channel_listings', value: list, updated_at: new Date().toISOString() }, { onConflict: 'key' })); }
+async function setListingStatus(id, status, orderId) {
+  try {
+    const list = await getListings(), c = list.find((x) => x.id === id);
+    if (!c) return;
+    c.status = status; c.order = status === 'reserved' ? orderId : null; c.res_at = status === 'reserved' ? Date.now() : null;
+    await saveListings(list);
+  } catch (e) { console.error('[toto] listing status:', e.message); }
+}
+// a reserved channel goes back on sale when its order was cancelled, rejected or never paid
+async function freshListings() {
+  const list = await getListings();
+  let changed = false;
+  for (const c of list) {
+    if (c.status !== 'reserved') continue;
+    const { data: o } = c.order ? await db.from('tt_orders').select('id,status,created_at').eq('id', c.order).maybeSingle() : { data: null };
+    if (!o || ['cancelled', 'rejected'].includes(o.status)) { c.status = 'available'; c.order = null; changed = true; }
+    else if (o.status === 'completed') { c.status = 'sold'; changed = true; }
+    else if (o.status === 'pending_payment' && Date.now() - new Date(o.created_at).getTime() > 2 * 3600000) {
+      try { await setStatus(await totoRow(), o, 'cancelled', { actor: 'system', notify: false, note: 'Payment time ended' }); } catch (_) { /* ignore */ }
+      c.status = 'available'; c.order = null; changed = true;
+    }
+  }
+  if (changed) await saveListings(list);
+  return list;
+}
+const chanLine = (c) => `${c.name}${c.subs ? ` · ${c.subs}` : ''} · ${fmtEtb(c.price)} ETB`.slice(0, 60);
+async function chanList(row, chat, msgId) {
+  const avail = (await freshListings()).filter((c) => c.status === 'available');
+  if (!avail.length) return render(row, chat, msgId, 'No channels are for sale right now. Check again soon.', [[backProducts]]);
+  const kb = avail.slice(0, 30).map((c) => [{ text: chanLine(c), callback_data: `ch:v:${c.id}` }]);
+  kb.push([backProducts]);
+  return render(row, chat, msgId, `<b>📣 Channels for sale</b>\n\n${avail.length} channel${avail.length > 1 ? 's' : ''} listed. Tap one to see the details.`, kb);
+}
+async function chanView(row, chat, id, msgId) {
+  const c = (await freshListings()).find((x) => x.id === id);
+  if (!c || c.status !== 'available') return render(row, chat, msgId, 'This channel is no longer available.', [[{ text: '⬅️ Channels', callback_data: 'ch:list' }]]);
+  const t = `<b>📣 ${esc(c.name)}</b>\n${c.topic ? `Topic: <b>${esc(c.topic)}</b>\n` : ''}${c.subs ? `Subscribers: <b>${esc(c.subs)}</b>\n` : ''}Price: <b>${fmtEtb(c.price)} ETB</b>${c.note ? `\n\n${esc(c.note)}` : ''}\n\n<i>The channel link and ownership transfer are sent to you here after payment.</i>`;
+  return render(row, chat, msgId, t, [[{ text: `Buy · ${fmtEtb(c.price)} ETB`, callback_data: `ch:b:${c.id}` }], [{ text: '⬅️ Channels', callback_data: 'ch:list' }]]);
+}
+async function chanBuy(row, user, id) {
+  hit('order', user.id, 10 * 60000, 20);
+  const c = (await freshListings()).find((x) => x.id === id);
+  if (!c || c.status !== 'available') throw new HttpError(409, 'This channel is no longer available.');
+  const { data: svcs } = await db.from('tt_services').select('id,title,currency,slug').eq('is_active', true);
+  const svc = (svcs || []).find((s) => /channel market/i.test(`${s.title} ${s.slug}`)) || (svcs || []).find((s) => /channel/i.test(s.title)) || (svcs || [])[0];
+  if (!svc) throw new HttpError(409, 'Channels are not available right now.');
+  const { data: old } = await db.from('tt_orders').select('*').eq('user_id', user.id).eq('status', 'pending_payment');
+  for (const o of old || []) {
+    const od = o.details || {};
+    if (od.service_chat || od.wallet) { try { await setStatus(row, o, 'cancelled', { actor: `user:${user.id}`, notify: false, note: 'Replaced by a new order' }); } catch (_) { /* ignore */ } }
+  }
+  const details = { channel: c.name, ...(c.topic ? { topic: c.topic } : {}), ...(c.subs ? { subscribers: c.subs } : {}), buyer: user.username ? `@${user.username}` : String(user.telegram_id), source: 'bot', service_chat: 'true', channel_listing: c.id };
+  const order = ok(await db.from('tt_orders').insert({
+    code: newOrderCode(), user_id: user.id, service_id: svc.id, service_title: `Channel: ${c.name}`.slice(0, 80),
+    package: { id: 'channel', label: c.name, price: c.price }, quantity: 1, details, amount: round2(c.price), currency: 'ETB', status: 'pending_payment',
+  }).select('*').single());
+  ok(await db.from('tt_order_history').insert({ order_id: order.id, from_status: null, to_status: 'pending_payment', actor: `user:${user.id}` }));
+  await setListingStatus(c.id, 'reserved', order.id);
+  await audit({ type: 'user', id: user.telegram_id }, 'order.create', 'order', order.id, { amount: order.amount, channel: c.name, via: 'bot' });
+  return order;
+}
+async function onChannelCallback(row, cq, user, st, data) {
+  if (!data.startsWith('ch:')) return false;
+  const chat = cq.message.chat.id, msgId = cq.message.message_id, parts = data.split(':');
+  await answer(row, cq.id);
+  if (parts[1] === 'list') { await chanList(row, chat, msgId); return true; }
+  if (parts[1] === 'v') { await chanView(row, chat, parts[2], msgId); return true; }
+  if (parts[1] === 'b') {
+    await clearState(user.telegram_id);
+    const order = await chanBuy(row, user, parts[2]);
+    await payChoice(row, chat, order, msgId, '<b>Channel reserved for you ✅</b>', false);
+    return true;
+  }
+  return true;
+}
+
+/* ---------- admin: list channels, set prices, in the chat ---------- */
+async function adminChannels(row, chat, msgId) {
+  const list = await freshListings(), shown = list.filter((c) => c.status !== 'sold');
+  let t = '<b>📣 Channels for sale</b>\n';
+  t += shown.length ? shown.map((c, i) => `\n${i + 1}. <b>${esc(c.name)}</b> · ${esc(c.subs || '-')} · ${fmtEtb(c.price)} ETB · ${c.status === 'reserved' ? '🔒 reserved' : '🟢 for sale'}`).join('') : '\nNo channels listed yet.';
+  const kb = shown.slice(0, 20).map((c) => [{ text: `✏️ ${c.name}`.slice(0, 30), callback_data: `ach:pr:${c.id}` }, { text: '🗑 Remove', callback_data: `ach:rm:${c.id}` }]);
+  kb.push([{ text: '➕ Add a channel', callback_data: 'ach:add' }]);
+  return render(row, chat, msgId, t, kb);
+}
+async function adminProducts(row, chat, msgId) {
+  const { data: svcs } = await db.from('tt_services').select('id,title,kind,packages').eq('is_active', true).order('sort_order');
+  const list = (svcs || []).filter((s) => s.kind === 'standard');
+  const kb = list.map((s) => [{ text: `${s.title} (${(s.packages || []).length})`.slice(0, 40), callback_data: `ap:s:${s.id}` }]);
+  return render(row, chat, msgId, list.length ? '<b>Products & prices</b>\n\nChoose a product to set its packages and prices.' : 'No products with packages yet. Use Prepare services first.', kb);
+}
+async function adminPackages(row, chat, sid, msgId) {
+  const { data: svc } = await db.from('tt_services').select('id,title,packages,currency').eq('id', sid).maybeSingle();
+  if (!svc) return render(row, chat, msgId, 'Product not found.', []);
+  const pk = svc.packages || [];
+  const t = `<b>${esc(svc.title)}</b>\n${pk.length ? pk.map((p, i) => `\n${i + 1}. ${esc(p.label)} · <b>${fmtEtb(p.price)} ${esc(svc.currency || 'ETB')}</b>`).join('') : '\nNo packages yet.'}\n\nTap a package to change its price.`;
+  const kb = pk.map((p, i) => [{ text: `✏️ ${p.label}`.slice(0, 30), callback_data: `ap:k:${svc.id}:${i}` }, { text: '🗑', callback_data: `ap:d:${svc.id}:${i}` }]);
+  kb.push([{ text: '➕ Add package', callback_data: `ap:a:${svc.id}` }], [{ text: '⬅️ Products', callback_data: 'ap:l' }]);
+  return render(row, chat, msgId, t, kb);
+}
+async function onAdminCatalog(row, cq, data) {
+  const from = cq.from, chat = cq.message.chat.id, msgId = cq.message.message_id, parts = data.split(':');
+  const isPrice = parts[0] === 'ap';
+  if (!(await (isPrice ? isOwnerId : isAdminId)(row, from.id))) return answer(row, cq.id, isPrice ? 'Only the owner can change prices.' : 'Admins only.', true);
+  await answer(row, cq.id);
+  if (!isPrice) {
+    if (parts[1] === 'add') { await setState(from.id, { step: 'ach_name' }); return say(row, chat, 'Add a channel · 1/6\n\nSend the <b>channel name</b>.'); }
+    const list = await getListings(), c = list.find((x) => x.id === parts[2]);
+    if (!c) return adminChannels(row, chat, msgId);
+    if (parts[1] === 'rm') {
+      if (c.status === 'reserved') return say(row, chat, 'This channel is reserved by a buyer. Cancel or finish that order first.');
+      await saveListings(list.filter((x) => x.id !== c.id));
+      return adminChannels(row, chat, msgId);
+    }
+    if (parts[1] === 'pr') { await setState(from.id, { step: 'ach_newprice', id: c.id }); return say(row, chat, `Send the new price in ETB for <b>${esc(c.name)}</b> (now ${fmtEtb(c.price)}).`); }
+    return adminChannels(row, chat, msgId);
+  }
+  if (parts[1] === 'l') return adminProducts(row, chat, msgId);
+  const sid = parts[2];
+  if (parts[1] === 's') return adminPackages(row, chat, sid, msgId);
+  const { data: svc } = await db.from('tt_services').select('id,packages').eq('id', sid).maybeSingle();
+  if (!svc) return adminProducts(row, chat, msgId);
+  const pk = svc.packages || [], idx = Number(parts[3]);
+  if (parts[1] === 'a') { await setState(from.id, { step: 'ap_add', sid }); return say(row, chat, 'Send the new package as <code>name | price</code>, for example:\n<code>Premium 3 months | 650</code>'); }
+  if (!pk[idx]) return adminPackages(row, chat, sid, msgId);
+  if (parts[1] === 'k') { await setState(from.id, { step: 'ap_price', sid, idx }); return say(row, chat, `Send the new price in ETB for <b>${esc(pk[idx].label)}</b> (now ${fmtEtb(pk[idx].price)}).`); }
+  if (parts[1] === 'd') {
+    pk.splice(idx, 1);
+    ok(await db.from('tt_services').update({ packages: pk, updated_at: new Date().toISOString() }).eq('id', sid));
+    return adminPackages(row, chat, sid, msgId);
+  }
+  return adminPackages(row, chat, sid, msgId);
+}
+async function onAdminCatalogText(row, chat, from, st, text) {
+  const num = (v) => { const n = round2(String(v).replace(',', '.')); return /^\d+([.,]\d+)?$/.test(String(v).trim()) && n > 0 && n <= 10000000 ? n : 0; };
+  const keep = (id, patch) => setState(from.id, { ...st, ...patch, step: id });
+  const skip = (v) => (v === '-' ? '' : clean(v, 120));
+  if (st.step === 'ach_name') { const v = clean(text, 40); if (v.length < 2) return say(row, chat, 'Send the channel name.'); await keep('ach_subs', { name: v }); return say(row, chat, 'Add a channel · 2/6\n\nHow many <b>subscribers</b>? For example <code>12k</code>. Send <code>-</code> to skip.'); }
+  if (st.step === 'ach_subs') { await keep('ach_topic', { subs: skip(text).slice(0, 20) }); return say(row, chat, 'Add a channel · 3/6\n\nThe <b>topic</b>, for example News, Sports, Music. Send <code>-</code> to skip.'); }
+  if (st.step === 'ach_topic') { await keep('ach_price', { topic: skip(text).slice(0, 30) }); return say(row, chat, 'Add a channel · 4/6\n\nThe <b>price in ETB</b>.'); }
+  if (st.step === 'ach_price') { const n = num(text); if (!n) return say(row, chat, 'Send the price as a number, for example <code>2500</code>.'); await keep('ach_link', { price: n }); return say(row, chat, 'Add a channel · 5/6\n\nThe <b>channel link</b>. Only you see it. The buyer gets it after paying.'); }
+  if (st.step === 'ach_link') { const v = clean(text, 200); if (v.length < 3) return say(row, chat, 'Send the channel link.'); await keep('ach_note', { link: v }); return say(row, chat, 'Add a channel · 6/6\n\nA short <b>note for buyers</b> (age, engagement, anything useful). Send <code>-</code> to skip.'); }
+  if (st.step === 'ach_note') {
+    const list = await getListings();
+    if (list.length >= 100) { await clearState(from.id); return say(row, chat, 'You have too many channels listed. Remove some first.'); }
+    const c = { id: crypto.randomBytes(4).toString('hex'), name: st.name, subs: st.subs || '', topic: st.topic || '', price: st.price, link: st.link, note: text === '-' ? '' : clean(text, 300), status: 'available', created: Date.now() };
+    await saveListings([...list, c]);
+    await clearState(from.id);
+    await say(row, chat, `<b>${esc(c.name)}</b> is now for sale at <b>${fmtEtb(c.price)} ETB</b>. Customers see it in Products > Channels for sale.`);
+    return adminChannels(row, chat, null);
+  }
+  if (st.step === 'ach_newprice') {
+    const n = num(text); if (!n) return say(row, chat, 'Send the price as a number.');
+    const list = await getListings(), c = list.find((x) => x.id === st.id);
+    await clearState(from.id);
+    if (!c) return say(row, chat, 'That channel is not listed any more.');
+    c.price = n; await saveListings(list);
+    return adminChannels(row, chat, null);
+  }
+  if (st.step === 'ap_price') {
+    const n = num(text); if (!n) return say(row, chat, 'Send the price as a number.');
+    const { data: svc } = await db.from('tt_services').select('id,packages').eq('id', st.sid).maybeSingle();
+    await clearState(from.id);
+    if (!svc || !(svc.packages || [])[st.idx]) return say(row, chat, 'That package is not there any more.');
+    const pk = svc.packages; pk[st.idx] = { ...pk[st.idx], price: n };
+    ok(await db.from('tt_services').update({ packages: pk, updated_at: new Date().toISOString() }).eq('id', svc.id));
+    return adminPackages(row, chat, svc.id, null);
+  }
+  if (st.step === 'ap_add') {
+    const mm = /^(.{2,60}?)\s*[|,]\s*(\d+(?:[.,]\d+)?)\s*$/.exec(text.trim());
+    const price = mm ? num(mm[2]) : 0;
+    if (!mm || !price) return say(row, chat, 'Send it as <code>name | price</code>, for example <code>Premium 3 months | 650</code>.');
+    const { data: svc } = await db.from('tt_services').select('id,packages').eq('id', st.sid).maybeSingle();
+    await clearState(from.id);
+    if (!svc) return say(row, chat, 'Product not found.');
+    const pk = svc.packages || [];
+    if (pk.length >= 30) return say(row, chat, 'This product already has 30 packages.');
+    pk.push({ id: `p${crypto.randomBytes(3).toString('hex')}`, label: clean(mm[1], 60), price });
+    ok(await db.from('tt_services').update({ packages: pk, updated_at: new Date().toISOString() }).eq('id', svc.id));
+    return adminPackages(row, chat, svc.id, null);
+  }
+}
+
 /* ---------- updates ---------- */
 async function handleUpdate(row, update) {
   try {
@@ -898,6 +1418,8 @@ async function onCallback(row, cq) {
   if (!cq.message || !cq.message.chat || cq.message.chat.type !== 'private') return answer(row, cq.id);
   const from = cq.from, chat = cq.message.chat.id, msgId = cq.message.message_id, data = String(cq.data || '');
   hit('bot', from.id, 60000, 90);
+  if (data.startsWith('aq:')) return onAdminQuote(row, cq, data.slice(3));
+  if (/^(ach|ap):/.test(data)) return onAdminCatalog(row, cq, data);
   if (/^(adone|arej):/.test(data)) { const [a, id] = data.split(':'); return onAdminCallback(row, cq, a, id); }
   if (/^(pa|pr):/.test(data)) return onReviewCallback(row, cq, data.startsWith('pa:') ? 'approve' : 'reject', data.slice(3));
   if (data.startsWith('am:')) return onAdminMenu(row, cq, data.slice(3));
@@ -906,6 +1428,8 @@ async function onCallback(row, cq) {
   const st = await getState(from.id);
 
   if (await onShopCallback(row, cq, user, st, data)) return;
+  if (await onServiceCallback(row, cq, user, st, data)) return;
+  if (await onChannelCallback(row, cq, user, st, data)) return;
   if (data === 'cancel') {
     const open = await openOrder(user.id);
     if (open) await setStatus(row, open, 'cancelled', { actor: `user:${user.id}`, notify: false }).catch(() => {});
@@ -1007,11 +1531,16 @@ async function onMessage(row, m) {
     const k = mk[1].toLowerCase(); await clearState(from.id);
     return k === 'products' ? sendProducts(row, chat, user, null) : k === 'profile' ? showProfile(row, chat, user) : k === 'support' ? showSupport(row, chat) : showPolicy(row, chat);
   }
+  if (!text && st.step === 'admin_deliver' && (m.photo || m.document || m.video) && (await isAdminId(row, from.id))) return adminDelivered(row, chat, from, st, m);
   if (!text) { if (m.photo || m.document) { const sl = await openSell(user.id); if (sl) return sellProof(row, chat, user, sl, m); } return; }
 
+  if (st.step === 'admin_deliver' && (await isAdminId(row, from.id))) return adminDelivered(row, chat, from, st, m);
+  if (/^(ach|ap)_/.test(st.step || '') && (await isAdminId(row, from.id))) return onAdminCatalogText(row, chat, from, st, text);
+  if (st.step === 'admin_quote' && (await isAdminId(row, from.id))) return adminQuoted(row, chat, from, st, text);
   if (st.step === 'admin_hash' && (await isAdminId(row, from.id))) return adminSentHash(row, chat, from, st, text);
   if ((st.step === 'admin_rate' || st.step === 'admin_avail') && (await isAdminId(row, from.id))) return adminSetValue(row, chat, from, st, text);
 
+  if (st.step === 'svc_field' || st.step === 'svc_qty') return onServiceText(row, chat, user, st, text);
   if (st.step === 'custom') {
     const cfg = await botConfig(), n = round2(text.replace(',', '.'));
     if (!/^\d+([.,]\d+)?$/.test(text) || !(n >= cfg.min) || n > topLimit(cfg)) return say(row, chat, `Enter a number between ${fmtEtb(cfg.min)} and ${fmtEtb(topLimit(cfg))}.`);
@@ -1405,3 +1934,4 @@ module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}
   if (timer.unref) timer.unref();
   return { handleUpdate, onStart, pollPending };
 };
+          
