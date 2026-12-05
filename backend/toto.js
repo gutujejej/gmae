@@ -94,16 +94,38 @@ const DEFAULT_EMOJI = {
   '⏭': '5875506366050734240', '🔁': '4970142833605345805', '💵': '5409048419211682843', '💰': '5449683594425410231',
 };
 let emoCache = { at: 0, map: {} };
+let lblCache = { map: {} }; // premium emojis for networks and payment methods: 'net:polygon', 'bank:telebirr'
+const NET_FALLBACK = { polygon: '🟣', bep20: '🟡', erc20: '🔷', arbitrum: '🔵', optimism: '🔴', base: '🔵', avalanche: '🔺', trc20: '🔴', solana: '🟢', ton: '💎' };
+const BANK_FALLBACK = { telebirr: '📱', cbe: '🏦' };
+const lblEmoji = (key, fb) => (lblCache.map[key] ? `<tg-emoji emoji-id="${lblCache.map[key]}">${fb}</tg-emoji> ` : '');
+const netTxt = (n) => `${lblEmoji(`net:${n}`, NET_FALLBACK[n] || '🔹')}${esc((NETWORKS[n] || {}).label || n)}`;
+const bankTxt = (m) => `${lblEmoji(`bank:${m}`, BANK_FALLBACK[m] || '💳')}${esc((BANKS[m] || {}).label || m)}`;
+// a button with a premium icon if one is set, otherwise the normal text (with a plain emoji if fb is given)
+function lblBtn(key, text, fb, extra) {
+  const id = lblCache.map[key];
+  return id ? { text, icon_custom_emoji_id: id, ...extra } : { text: fb ? `${fb} ${text}` : text, ...extra };
+}
+async function labelEmojis() { await emojiMap(); return lblCache.map; }
+function plainBody(body) {
+  const out = { ...body };
+  if (typeof out.text === 'string') out.text = out.text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+  const strip = (b) => { if (!b || typeof b !== 'object' || !b.icon_custom_emoji_id) return b; const { icon_custom_emoji_id: _i, ...r } = b; return r; };
+  const rm = out.reply_markup;
+  if (rm && rm.inline_keyboard) out.reply_markup = { ...rm, inline_keyboard: rm.inline_keyboard.map((r) => r.map(strip)) };
+  else if (rm && rm.keyboard) out.reply_markup = { ...rm, keyboard: rm.keyboard.map((r) => r.map(strip)) };
+  return out;
+}
 async function emojiMap() {
   if (Date.now() - emoCache.at < 20000) return emoCache.map;
-  try { const st = await getSettings(); emoCache = { at: Date.now(), map: { ...DEFAULT_EMOJI, ...(st.emoji_map && typeof st.emoji_map === 'object' ? st.emoji_map : {}) } }; } catch (_) { emoCache.at = Date.now(); }
+  try { const st = await getSettings(); emoCache = { at: Date.now(), map: { ...DEFAULT_EMOJI, ...(st.emoji_map && typeof st.emoji_map === 'object' ? st.emoji_map : {}) } };
+    lblCache = { map: st.label_emojis && typeof st.label_emojis === 'object' ? st.label_emojis : {} }; } catch (_) { emoCache.at = Date.now(); }
   return emoCache.map;
 }
 const reEsc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function wrapEmoji(text, map, keys) {
   const re = new RegExp(keys.map(reEsc).join('|'), 'g');
   // never touch tags, links or code blocks
-  return text.split(/(<code>[\s\S]*?<\/code>|<pre[\s\S]*?<\/pre>|<[^>]+>)/).map((seg, i) => (i % 2 ? seg : seg.replace(re, (m) => `<tg-emoji emoji-id="${map[m]}">${m}</tg-emoji>`))).join('');
+  return text.split(/(<tg-emoji[^>]*>[\s\S]*?<\/tg-emoji>|<code>[\s\S]*?<\/code>|<pre[\s\S]*?<\/pre>|<[^>]+>)/).map((seg, i) => (i % 2 ? seg : seg.replace(re, (m) => `<tg-emoji emoji-id="${map[m]}">${m}</tg-emoji>`))).join('');
 }
 function decorateButton(b, map, keys) {
   if (!b || typeof b !== 'object' || typeof b.text !== 'string' || b.icon_custom_emoji_id) return b;
@@ -124,15 +146,14 @@ async function decorateEmoji(body) {
   return out;
 }
 async function tg(token, method, body) {
-  if (method === 'sendMessage' || method === 'editMessageText') {
-    let dec = null;
-    try { dec = await decorateEmoji(body); } catch (_) { dec = null; }
-    if (dec) {
-      try { return await tgRaw(token, method, dec); }
-      catch (e) { if (!/entit|emoji|button|parse|premium/i.test(String(e.message))) throw e; /* fall back to normal emojis */ }
-    }
+  if (method !== 'sendMessage' && method !== 'editMessageText') return tgRaw(token, method, body);
+  let first = body;
+  try { first = (await decorateEmoji(body)) || body; } catch (_) { first = body; }
+  try { return await tgRaw(token, method, first); }
+  catch (e) {
+    if (!/entit|emoji|button|parse|premium/i.test(String(e.message))) throw e;
+    return tgRaw(token, method, plainBody(body)); // premium emojis not allowed: send normal emojis instead
   }
-  return tgRaw(token, method, body);
 }
 const pageUrl = (row) => (frontendBase ? `${frontendBase}/toto?b=${row.id}` : '');
 const appButton = (row, label, hash = '') => {
@@ -548,53 +569,58 @@ function introText(cfg, cbe, locked) {
   return t;
 }
 async function screenMethod(row, chat, user, msgId) {
+  await labelEmojis();
   const cfg = await botConfig(), svc = await usdtService();
   if (!svc || !(cfg.rate > 0) || !cfg.accounts.length) {
     await clearState(user.telegram_id);
     return render(row, chat, msgId, 'USDT is not available right now. Please try again later.', cfg.support ? [[{ text: 'Contact support', url: `https://t.me/${cfg.support}` }]] : []);
   }
   const cbe = cfg.accounts.some((a) => a.provider === 'cbe') ? await cbeStatus(user.id, cfg) : { ok: true };
-  const btns = cfg.accounts.map((a) => ({ text: a.provider === 'cbe' && !cbe.ok ? 'CBE (locked)' : BANKS[a.provider].label, callback_data: `m:${a.provider}` }));
+  const btns = cfg.accounts.map((a) => lblBtn(`bank:${a.provider}`, a.provider === 'cbe' && !cbe.ok ? 'CBE (locked)' : BANKS[a.provider].label, '', { callback_data: `m:${a.provider}` }));
   await setState(user.telegram_id, { step: 'method' });
   return render(row, chat, msgId, introText(cfg, cbe, cfg.accounts.some((a) => a.provider === 'cbe') && !cbe.ok), [...rows2(btns), [cancelBtn]]);
 }
 async function screenNetwork(row, chat, user, st, msgId) {
   const cfg = await botConfig();
-  const btns = cfg.nets.map((n) => ({ text: NETWORKS[n].label, callback_data: `n:${n}:${st.method}` }));
+  await labelEmojis();
+  const btns = cfg.nets.map((n) => lblBtn(`net:${n}`, NETWORKS[n].label, '', { callback_data: `n:${n}:${st.method}` }));
   await setState(user.telegram_id, { step: 'network', method: st.method });
-  return render(row, chat, msgId, `💵 <b>Buy USDT</b>\n\n${stepBar(2)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\n\nChoose the network your USDT will be sent on:`, [...rows2(btns), [{ text: '🔄 Change method', callback_data: 'b:method' }, cancelBtn]]);
+  return render(row, chat, msgId, `💵 <b>Buy USDT</b>\n\n${stepBar(2)}\n\n✅ Method: <b>${bankTxt(st.method)}</b>\n\nChoose the network your USDT will be sent on:`, [...rows2(btns), [{ text: '🔄 Change method', callback_data: 'b:method' }, cancelBtn]]);
 }
 async function screenAmount(row, chat, user, st, msgId, note) {
+  await labelEmojis();
   const cfg = await botConfig(), hi = topLimit(cfg), fee = feeOf(cfg, st.network);
   const quick = QUICK_USDT.filter((n) => n >= cfg.min && n <= hi).map((n) => ({ text: `${n} USDT`, callback_data: `a:${n}:${st.method}:${st.network}` }));
   await setState(user.telegram_id, { step: 'amount', method: st.method, network: st.network });
-  let t = `💵 <b>Buy USDT</b>\n\n${stepBar(3)}\n\nMethod: <b>${esc(BANKS[st.method].label)}</b>\nNetwork: <b>${esc(NETWORKS[st.network].label)}</b>\nRate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
-  if (cfg.avail > 0) t += `Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
-  t += `Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
+  let t = `💵 <b>Buy USDT</b>\n\n${stepBar(3)}\n\n✅ Method: <b>${bankTxt(st.method)}</b>\n${lblEmoji(`net:${st.network}`, NET_FALLBACK[st.network] || '🌐') || '🌐 '}Network: <b>${esc(NETWORKS[st.network].label)}</b>\n💵 Rate ≈ <b>${fmtEtb(cfg.rate)} ETB/USDT</b>\n`;
+  if (cfg.avail > 0) t += `🟢 Available: <b>${fmtUsdt(cfg.avail)} USDT</b>\n`;
+  t += `📜 Min: ${fmtEtb(cfg.min)} · Max: ${fmtEtb(hi)}\n\n<b>How much USDT do you want?</b>`;
   if (fee > 0) t += `\n<i>A network fee of ${fmtEtb(fee)} ETB is added to your total.</i>`;
   if (note) t = `${note}\n\n${t}`;
   return render(row, chat, msgId, t, [quick, [{ text: 'Type custom amount', callback_data: `a:c:${st.method}:${st.network}` }], cfg.nets.length > 1 ? [{ text: '🔄 Change network', callback_data: 'b:network' }, cancelBtn] : [cancelBtn]].filter((r) => r.length));
 }
 async function screenWallet(row, chat, user, st, msgId, note) {
+  await labelEmojis();
   const cfg = await botConfig(), fee = feeOf(cfg, st.network), pay = round2(st.usdt * cfg.rate + fee);
   await setState(user.telegram_id, { step: 'wallet', method: st.method, network: st.network, usdt: st.usdt });
-  const t = `${note ? note + '\n\n' : ''}💵 <b>Buy USDT</b>\n\n${stepBar(4)}\n\n<b>${fmtUsdt(st.usdt)} USDT</b> · ${esc(NETWORKS[st.network].label)}\nMethod: ${esc(BANKS[st.method].label)}\nRate: ${fmtEtb(cfg.rate)} ETB/USDT\n${fee > 0 ? `Network fee: ${fmtEtb(fee)} ETB\n` : ''}Pay: <b>${fmtEtb(pay)} ETB</b>\n\nEnter your wallet address (${NETWORKS[st.network].ex}):`;
+  const t = `${note ? note + '\n\n' : ''}💵 <b>Buy USDT</b>\n\n${stepBar(4)}\n\n<b>${fmtUsdt(st.usdt)} USDT</b> · ${netTxt(st.network)}\nMethod: ${bankTxt(st.method)}\nRate: ${fmtEtb(cfg.rate)} ETB/USDT\n${fee > 0 ? `Network fee: ${fmtEtb(fee)} ETB\n` : ''}Pay: <b>${fmtEtb(pay)} ETB</b>\n\nEnter your wallet address (${NETWORKS[st.network].ex}):`;
   return render(row, chat, msgId, t, [[{ text: '🔄 Change amount', callback_data: 'b:amount' }, cancelBtn]]);
 }
 
 /* ---------- the order ---------- */
 function orderCardText(order, acct) {
   const d = order.details || {};
-  return `🧾 <b>Order ${esc(order.code)}</b>\n\n<b>${fmtUsdt(d.usdt_amount)} USDT</b>\nPay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${esc(BANKS[d.method].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\nNetwork: ${esc(NETWORKS[d.network].label)}\nWallet: <code>${esc(d.wallet)}</code>\n\nPay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
+  return `🧾 <b>Order ${esc(order.code)}</b>\n\n<b>${fmtUsdt(d.usdt_amount)} USDT</b>\nPay exactly: <b>${fmtEtb(order.amount)} ETB</b>\n${bankTxt(d.method)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}\nNetwork: ${netTxt(d.network)}\nWallet: <code>${esc(d.wallet)}</code>\n\nPay within ${d.minutes || 30} minutes (expires ${hhmmUtc(d.expires_at)})\n\n<b>Send one of these:</b>\n• The full ${esc(BANKS[d.method].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
 }
 function orderCardKb(order, acct) {
   return [
-    [{ text: `📋 Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: '📋 Copy account', copy_text: { text: acct.account } }],
+    [{ text: `Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: 'Copy account', copy_text: { text: acct.account } }],
     [cancelBtn],
     [{ text: '🧾 Order status', callback_data: `st:${order.id}` }],
   ];
 }
 async function sendOrderCard(row, chat, order) {
+  await labelEmojis();
   if ((order.details || {}).service_chat) return (order.details || {}).method ? svcCard(row, chat, order, null) : payChoice(row, chat, order, null, null, false);
   const acct = (await paymentAccounts()).find((a) => a.provider === (order.details || {}).method);
   if (!acct) return say(row, chat, 'This payment method is not available any more. Send /start to begin again.');
@@ -833,13 +859,13 @@ async function sendProducts(row, chat, user, msgId) {
     const out = s.status === 'unavailable' || (isUsdt && !(cfg.rate > 0)) || (s.kind === 'standard' && !(s.packages || []).length);
     const prices = (s.packages || []).map((p) => Number(p.price)).filter((n) => n > 0);
     const price = isUsdt ? (cfg.rate > 0 ? `${fmtEtb(cfg.rate)} ETB` : '') : s.kind === 'request' ? 'Request' : prices.length ? `from ${fmtEtb(Math.min(...prices))} ETB` : '';
-    const text = `${s.title} | 📦 ${out ? 0 : s.status === 'limited' ? 'Limited' : '∞'}${price ? ` | ${price}` : ''}`;
+    const text = `${s.title}${out ? ' | Sold out' : s.status === 'limited' ? ' | Limited' : ''}${price ? ` | ${price}` : ''}`;
     const btn = out ? { text, callback_data: 'out' } : isUsdt ? { text, callback_data: 'buy' } : { text, callback_data: `p:${s.id}` };
     kb.push([withIcon(btn, em.v[s.id], out ? 'danger' : undefined)]);
   }
   const chans = (await freshListings()).filter((c) => c.status === 'available');
-  if (chans.length) kb.push([{ text: `📣 Channels for sale | 📦 ${chans.length} | from ${fmtEtb(Math.min(...chans.map((c) => c.price)))} ETB`, callback_data: 'ch:list' }]);
-  if (sc.rate > 0 && sc.list.length) kb.push([withIcon({ text: `Sell USDT | 📦 ∞ | ${fmtEtb(sc.rate)} ETB`, callback_data: 'sell' }, em.b.sell)]);
+  if (chans.length) kb.push([{ text: `📣 Channels for sale | ${chans.length} listed | from ${fmtEtb(Math.min(...chans.map((c) => c.price)))} ETB`, callback_data: 'ch:list' }]);
+  if (sc.rate > 0 && sc.list.length) kb.push([withIcon({ text: `Sell USDT | ${fmtEtb(sc.rate)} ETB`, callback_data: 'sell' }, em.b.sell)]);
   kb.push([withIcon({ text: '🔄 Refresh', callback_data: 'prod:r' }, em.b.refresh)]);
   return render(row, chat, msgId, kb.length > 1 ? 'Select product you want to buy' : 'No products yet. Please check again soon.', kb);
 }
@@ -891,8 +917,9 @@ async function sellAmount(row, chat, user, st, msgId) {
 }
 async function sellPayout(row, chat, user, st, msgId) {
   const sc = await sellConfig();
+  await labelEmojis();
   await setState(user.telegram_id, { step: 'sell_pay', dep: st.dep, usdt: st.usdt });
-  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[{ text: '📱 Telebirr', callback_data: `sp:telebirr:${st.dep}:${st.usdt}` }, { text: '🏦 CBE', callback_data: `sp:cbe:${st.dep}:${st.usdt}` }], [{ text: '🔄 Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
+  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[lblBtn('bank:telebirr', 'Telebirr', '📱', { callback_data: `sp:telebirr:${st.dep}:${st.usdt}` }), lblBtn('bank:cbe', 'CBE', '🏦', { callback_data: `sp:cbe:${st.dep}:${st.usdt}` })], [{ text: '🔄 Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
 }
 async function createSellOrder(row, user, st) {
   const sc = await sellConfig(), svc = await usdtService(), dep = sc.list[st.dep];
@@ -1092,7 +1119,8 @@ async function payChoice(row, chat, order, msgId, note, force) {
   if (!accts.length) return render(row, chat, msgId, 'Payment is not set up yet. Please contact support.', []);
   if (accts.length === 1 && !force) return svcCard(row, chat, { ...order, details: { ...(order.details || {}), method: accts[0].provider } }, msgId, true);
   const p = order.package || {};
-  const btns = accts.map((a) => ({ text: `${a.provider === 'cbe' ? '🏦' : '📱'} ${BANKS[a.provider].label}`, callback_data: `sm:${order.id}:${a.provider}` }));
+  await labelEmojis();
+  const btns = accts.map((a) => lblBtn(`bank:${a.provider}`, BANKS[a.provider].label, a.provider === 'cbe' ? '🏦' : '📱', { callback_data: `sm:${order.id}:${a.provider}` }));
   return render(row, chat, msgId, `${note ? `${note}\n\n` : ''}<b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\nTotal: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n\nHow will you pay?`,
     [...rows2(btns), [{ text: '❌ Cancel order', callback_data: 'cancel' }]]);
 }
@@ -1103,7 +1131,7 @@ async function svcCard(row, chat, order, msgId, saveMethod) {
   const p = order.package || {};
   const t = `🧾 <b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\n\nPay exactly: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n${esc(BANKS[acct.provider].label)}\nAccount: <code>${esc(acct.account)}</code>\n${acct.name ? `Name: ${esc(acct.name)}\n` : ''}${d.quote_note ? `\nNote: ${esc(d.quote_note)}\n` : ''}\n<b>After paying, send one of these here:</b>\n• The full ${esc(BANKS[acct.provider].label)} SMS\n• Only the transaction ID from that SMS\n\n<i>Only the transaction from your real payment, not a sample.</i>`;
   return render(row, chat, msgId, t, [
-    [{ text: `📋 Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: '📋 Copy account', copy_text: { text: acct.account } }],
+    [{ text: `Copy ${fmtEtb(order.amount)}`, copy_text: { text: String(round2(order.amount)) } }, { text: 'Copy account', copy_text: { text: acct.account } }],
     [{ text: '🔄 Change method', callback_data: `sy:${order.id}` }, { text: '❌ Cancel order', callback_data: 'cancel' }],
     [{ text: '🧾 Order status', callback_data: `st:${order.id}` }],
   ]);
@@ -1373,7 +1401,7 @@ async function adminPackages(row, chat, sid, msgId) {
   const pk = svc.packages || [];
   const t = `<b>${esc(svc.title)}</b>\n${pk.length ? pk.map((p, i) => `\n${i + 1}. ${esc(p.label)} · <b>${fmtEtb(p.price)} ${esc(svc.currency || 'ETB')}</b>`).join('') : '\nNo packages yet.'}\n\nTap a package to change its price.`;
   const kb = pk.map((p, i) => [{ text: `✏️ ${p.label}`.slice(0, 30), callback_data: `ap:k:${svc.id}:${i}` }, { text: '🗑', callback_data: `ap:d:${svc.id}:${i}` }]);
-  kb.push([{ text: '➕ Add package', callback_data: `ap:a:${svc.id}` }], [{ text: '⬅️ Products', callback_data: 'ap:l' }]);
+  kb.push([{ text: '➕ Add package', callback_data: `ap:a:${svc.id}` }, { text: '✨ Set emoji', callback_data: `ap:e:${svc.id}` }], [{ text: '⬅️ Products', callback_data: 'ap:l' }]);
   return render(row, chat, msgId, t, kb);
 }
 async function onAdminCatalog(row, cq, data) {
@@ -1396,9 +1424,10 @@ async function onAdminCatalog(row, cq, data) {
   if (parts[1] === 'l') return adminProducts(row, chat, msgId);
   const sid = parts[2];
   if (parts[1] === 's') return adminPackages(row, chat, sid, msgId);
-  const { data: svc } = await db.from('tt_services').select('id,packages').eq('id', sid).maybeSingle();
+  const { data: svc } = await db.from('tt_services').select('id,title,packages').eq('id', sid).maybeSingle();
   if (!svc) return adminProducts(row, chat, msgId);
   const pk = svc.packages || [], idx = Number(parts[3]);
+  if (parts[1] === 'e') { await setState(from.id, { step: 'ae_set', kind: 'svc', id: sid }); return say(row, chat, `Send the premium emoji for the <b>${esc(svc.title || 'product')}</b> button. Send <code>-</code> to remove it.`); }
   if (parts[1] === 'a') { await setState(from.id, { step: 'ap_add', sid }); return say(row, chat, 'Send the new package as <code>name | price</code>, for example:\n<code>Premium 3 months | 650</code>'); }
   if (!pk[idx]) return adminPackages(row, chat, sid, msgId);
   if (parts[1] === 'k') { await setState(from.id, { step: 'ap_price', sid, idx }); return say(row, chat, `Send the new price in ETB for <b>${esc(pk[idx].label)}</b> (now ${fmtEtb(pk[idx].price)}).`); }
@@ -1464,13 +1493,39 @@ async function adminEmojis(row, chat, msgId) {
   const map = await emojiMap(), set = EMOJI_SLOTS.filter((k) => map[k]).length;
   const btns = EMOJI_SLOTS.map((k, i) => ({ text: map[k] ? `${k} ✓` : k, callback_data: `ae:${i}` }));
   const kb = []; for (let i = 0; i < btns.length; i += 4) kb.push(btns.slice(i, i + 4));
+  kb.push([{ text: '🌐 Networks & payment methods', callback_data: 'ae:lbl' }]);
   kb.push([{ text: '🔄 Default emojis', callback_data: 'ae:reset' }, { text: 'Normal emojis', callback_data: 'ae:off' }]);
   return render(row, chat, msgId, `<b>Premium emojis</b>\n\n${set} of ${EMOJI_SLOTS.length} set. Tap an emoji, then send the premium emoji you want instead. Default premium emojis are already set (✓). It replaces that emoji in every message and button.\n\nPremium emojis show only if the bot owner has Telegram Premium (or the bot has Fragment usernames). Others see the normal emoji.`, kb);
+}
+const labelSlots = () => [
+  ...Object.keys(NETWORKS).map((n) => ({ key: `net:${n}`, name: NETWORKS[n].label })),
+  { key: 'bank:telebirr', name: 'Telebirr' }, { key: 'bank:cbe', name: 'CBE' },
+];
+async function saveLabelMap(map) {
+  ok(await db.from('tt_settings').upsert({ key: 'label_emojis', value: map, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
+  lblCache = { map };
+}
+async function adminLabelEmojis(row, chat, msgId) {
+  await labelEmojis();
+  const slots = labelSlots();
+  const btns = slots.map((x, i) => (lblCache.map[x.key] ? { text: x.name, icon_custom_emoji_id: lblCache.map[x.key], callback_data: `ae:l:${i}` } : { text: `${x.name} +`, callback_data: `ae:l:${i}` }));
+  const kb = []; for (let i = 0; i < btns.length; i += 2) kb.push(btns.slice(i, i + 2));
+  kb.push([{ text: '⬅️ Back', callback_data: 'ae:back' }, { text: 'Remove all', callback_data: 'ae:lclear' }]);
+  return render(row, chat, msgId, `<b>Network and payment method emojis</b>\n\nTap a network or method, then send its premium emoji, for example from the Crypto pack. It shows on the network buttons and on the order screens. A name with a + has no emoji yet.`, kb);
 }
 async function onAdminEmoji(row, cq, data) {
   const from = cq.from, chat = cq.message.chat.id, msgId = cq.message.message_id;
   if (!(await isAdminId(row, from.id))) return answer(row, cq.id, 'Admins only.', true);
   await answer(row, cq.id);
+  if (data === 'ae:lbl') return adminLabelEmojis(row, chat, msgId);
+  if (data === 'ae:back') return adminEmojis(row, chat, msgId);
+  if (data === 'ae:lclear') { await saveLabelMap({}); return adminLabelEmojis(row, chat, msgId); }
+  if (data.startsWith('ae:l:')) {
+    const x = labelSlots()[Number(data.slice(5))];
+    if (!x) return adminLabelEmojis(row, chat, msgId);
+    await setState(from.id, { step: 'ae_set', kind: 'lbl', key: x.key, name: x.name });
+    return say(row, chat, `Send the premium emoji for <b>${esc(x.name)}</b>. Send <code>-</code> to remove it.`);
+  }
   if (data === 'ae:reset') { await saveEmojiMap({}); return adminEmojis(row, chat, msgId); }
   if (data === 'ae:off') { await saveEmojiMap(Object.fromEntries(EMOJI_SLOTS.map((k) => [k, '']))); return adminEmojis(row, chat, msgId); }
   const k = EMOJI_SLOTS[Number(data.slice(3))];
@@ -1484,12 +1539,27 @@ async function saveEmojiMap(map) {
 }
 async function getSavedEmoji() { try { const st = await getSettings(); return st.emoji_map && typeof st.emoji_map === 'object' ? { ...st.emoji_map } : {}; } catch (_) { return {}; } }
 async function onEmojiSet(row, chat, from, st, m) {
-  const map = await getSavedEmoji();
   const text = (m.text || '').trim();
-  if (text === '-') { map[st.key] = ''; await saveEmojiMap(map); await clearState(from.id); await say(row, chat, `${esc(st.key)} now shows as the normal emoji.`); return adminEmojis(row, chat, null); }
   const ce = (m.entities || []).find((e) => e.type === 'custom_emoji');
-  if (!ce || !ce.custom_emoji_id) return say(row, chat, 'That is not a premium emoji. Open the emoji panel, pick an animated or premium emoji and send it, or send <code>-</code> to use the normal one.');
-  map[st.key] = String(ce.custom_emoji_id);
+  const id = ce && ce.custom_emoji_id ? String(ce.custom_emoji_id) : '';
+  if (text !== '-' && !id) return say(row, chat, 'That is not a premium emoji. Open the emoji panel, pick an animated or premium emoji and send it, or send <code>-</code> to remove it.');
+  if (st.kind === 'lbl') {
+    await labelEmojis();
+    const map = { ...lblCache.map };
+    if (id) map[st.key] = id; else delete map[st.key];
+    await saveLabelMap(map); await clearState(from.id);
+    await say(row, chat, id ? `Saved. <b>${esc(st.name)}</b> now has your premium emoji.` : `Removed the emoji of <b>${esc(st.name)}</b>.`);
+    return adminLabelEmojis(row, chat, null);
+  }
+  if (st.kind === 'svc') {
+    await setServiceEmoji(st.id, id);
+    await clearState(from.id);
+    await say(row, chat, id ? 'Saved. The product button now shows your premium emoji.' : 'Removed the product emoji.');
+    return adminPackages(row, chat, st.id, null);
+  }
+  const map = await getSavedEmoji();
+  if (!id) { map[st.key] = ''; await saveEmojiMap(map); await clearState(from.id); await say(row, chat, `${esc(st.key)} now shows as the normal emoji.`); return adminEmojis(row, chat, null); }
+  map[st.key] = id;
   await saveEmojiMap(map); await clearState(from.id);
   await say(row, chat, `Saved. ${esc(st.key)} now shows as your premium emoji.`);
   return adminEmojis(row, chat, null);
