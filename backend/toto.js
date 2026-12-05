@@ -778,6 +778,10 @@ async function showPolicy(row, chat) {
 
 /* ---------- Sell USDT: the customer sends USDT to an address you set, then you send Birr ---------- */
 const cancelSell = { text: 'Cancel', callback_data: 'sx' };
+const SELL_STEPS = ['Send from', 'Amount', 'Birr to', 'Account'];
+function sellBar(n) {
+  return SELL_STEPS.map((l, i) => (i + 1 === n ? `<b>${i + 1} ${l}</b>` : i + 1 < n ? `✅ ${l}` : `${i + 1} ${l}`)).join('  ➜  ');
+}
 async function sellConfig() {
   const s = await getSettings(), num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   const list = (Array.isArray(s.sell_addresses) ? s.sell_addresses : []).filter((a) => a && a.label && a.address);
@@ -791,19 +795,19 @@ async function screenSell(row, chat, user, msgId) {
   const sc = await sellConfig();
   if (!(sc.rate > 0) || !sc.list.length || !(await usdtService())) return render(row, chat, msgId, 'Selling USDT is not available right now.', []);
   await setState(user.telegram_id, { step: 'sell_dep' });
-  return render(row, chat, msgId, `<b>Sell USDT</b>\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nWhere will you send your USDT from?`,
+  return render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(1)}\n\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nWhere will you send your USDT from?`,
     [...rows2(sc.list.map((a, i) => ({ text: a.label, callback_data: `sd:${i}` }))), [cancelSell]]);
 }
 async function sellAmount(row, chat, user, st, msgId) {
   const sc = await sellConfig();
-  const quick = QUICK_USDT.filter((n) => n >= sc.min && n <= sc.max).map((n) => ({ text: `${n} USDT`, callback_data: `sa:${n}` }));
+  const quick = QUICK_USDT.filter((n) => n >= sc.min && n <= sc.max).map((n) => ({ text: `${n} USDT`, callback_data: `sa:${n}:${st.dep}` }));
   await setState(user.telegram_id, { step: 'sell_amt', dep: st.dep });
-  return render(row, chat, msgId, `<b>Sell USDT</b>\nFrom: <b>${esc(sc.list[st.dep].label)}</b>\n\nHow much USDT do you want to sell?`, [quick, [{ text: 'Type custom amount', callback_data: 'sa:c' }], [cancelSell]].filter((r) => r.length));
+  return render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(2)}\n\nFrom: <b>${esc(sc.list[st.dep].label)}</b>\nRate: <b>${fmtEtb(sc.rate)} ETB per USDT</b>\nLimits: ${fmtEtb(sc.min)}–${fmtEtb(sc.max)} USDT\n\nHow much USDT do you want to sell?`, [quick, [{ text: 'Type custom amount', callback_data: `sa:c:${st.dep}` }], [{ text: 'Change address', callback_data: 'sb:dep' }, cancelSell]].filter((r) => r.length));
 }
 async function sellPayout(row, chat, user, st, msgId) {
   const sc = await sellConfig();
   await setState(user.telegram_id, { step: 'sell_pay', dep: st.dep, usdt: st.usdt });
-  return render(row, chat, msgId, `You sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[{ text: 'Telebirr', callback_data: 'sp:telebirr' }, { text: 'CBE', callback_data: 'sp:cbe' }], [cancelSell]]);
+  return render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[{ text: 'Telebirr', callback_data: `sp:telebirr:${st.dep}:${st.usdt}` }, { text: 'CBE', callback_data: `sp:cbe:${st.dep}:${st.usdt}` }], [{ text: 'Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
 }
 async function createSellOrder(row, user, st) {
   const sc = await sellConfig(), svc = await usdtService(), dep = sc.list[st.dep];
@@ -849,17 +853,20 @@ async function onShopCallback(row, cq, user, st, data) {
     if (isUuid(id)) { const { data: o } = await db.from('tt_orders').select('*').eq('id', id).eq('user_id', user.id).maybeSingle(); if (o && o.status === 'pending_review') await setStatus(row, o, 'cancelled', { actor: `user:${user.id}`, notify: false }).catch(() => {}); }
     await render(row, chat, msgId, 'Order cancelled.', []); return true;
   }
-  if (!/^s[dap]:/.test(data)) return false;
+  if (!/^s[dapb]:/.test(data)) return false;
   await answer(row, cq.id);
-  const sc = await sellConfig();
-  if (data.startsWith('sd:')) { const i = Number(data.slice(3)); if (sc.list[i]) await sellAmount(row, chat, user, { dep: i }, msgId); return true; }
-  if (st.dep === undefined || !sc.list[st.dep]) { await screenSell(row, chat, user, msgId); return true; }
-  if (data === 'sa:c') { await setState(tid, { step: 'sell_custom', dep: st.dep }); await say(row, chat, `Send the amount of USDT you want to sell (${fmtEtb(sc.min)} to ${fmtEtb(sc.max)}).`); return true; }
-  if (data.startsWith('sa:')) { const n = round2(data.slice(3)); if (n >= sc.min && n <= sc.max) await sellPayout(row, chat, user, { dep: st.dep, usdt: n }, msgId); return true; }
-  const mth = data.slice(3);
-  if (!BANKS[mth] || !(st.usdt > 0)) { await screenSell(row, chat, user, msgId); return true; }
-  await setState(tid, { step: 'sell_acct', dep: st.dep, usdt: st.usdt, method: mth });
-  await render(row, chat, msgId, `Send your ${BANKS[mth].label} ${mth === 'cbe' ? 'account number' : 'phone number'} (digits only). Your Birr will be sent there.`, [[cancelSell]]);
+  const sc = await sellConfig(), parts = data.split(':');
+  if (data === 'sb:dep') { await screenSell(row, chat, user, msgId); return true; }
+  if (data.startsWith('sd:')) { const i = Number(parts[1]); if (sc.list[i]) await sellAmount(row, chat, user, { dep: i }, msgId); return true; }
+  const dep = parts[2] !== undefined && parts[2] !== '' && Number.isInteger(Number(parts[2])) ? Number(parts[2]) : st.dep;
+  if (dep === undefined || !sc.list[dep]) { await screenSell(row, chat, user, msgId); return true; }
+  if (data.startsWith('sb:amt:')) { await sellAmount(row, chat, user, { dep }, msgId); return true; }
+  if (parts[0] === 'sa' && parts[1] === 'c') { await setState(tid, { step: 'sell_custom', dep }); await say(row, chat, `${sellBar(2)}\n\nSend the amount of USDT you want to sell (${fmtEtb(sc.min)} to ${fmtEtb(sc.max)}).`); return true; }
+  if (parts[0] === 'sa') { const n = round2(parts[1]); if (n >= sc.min && n <= sc.max) await sellPayout(row, chat, user, { dep, usdt: n }, msgId); return true; }
+  const mth = parts[1], usdt = Number(parts[3]) > 0 ? Number(parts[3]) : st.usdt;
+  if (!BANKS[mth] || !(usdt > 0)) { await screenSell(row, chat, user, msgId); return true; }
+  await setState(tid, { step: 'sell_acct', dep, usdt, method: mth });
+  await render(row, chat, msgId, `<b>Sell USDT</b>\n\n${sellBar(4)}\n\nSend your ${BANKS[mth].label} ${mth === 'cbe' ? 'account number' : 'phone number'} (digits only). Your Birr will be sent there.`, [[cancelSell]]);
   return true;
 }
 async function onReviewCallback(row, cq, action, id) {
