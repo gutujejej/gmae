@@ -483,11 +483,12 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
   /* ================================================================ ADMIN */
   var ATABS = ['Overview', 'Orders', 'Payments', 'Products', 'Users', 'Notify', 'Settings'];
   var atab = 'Overview', ordPreset = '';
-  var NETS = ['polygon', 'bep20', 'erc20', 'arbitrum', 'optimism', 'base', 'avalanche', 'trc20', 'solana', 'ton'], NETLBL = { polygon: 'Polygon', bep20: 'BEP20', erc20: 'ERC20', arbitrum: 'Arbitrum', optimism: 'Optimism', base: 'Base', avalanche: 'Avalanche', trc20: 'TRC20', solana: 'Solana', ton: 'TON' };
+  var NETS = ['polygon', 'bep20', 'erc20', 'arbitrum', 'optimism', 'base', 'avalanche', 'trc20', 'solana', 'ton', 'binance'], NETLBL = { polygon: 'Polygon', bep20: 'BEP20', erc20: 'ERC20', arbitrum: 'Arbitrum', optimism: 'Optimism', base: 'Base', avalanche: 'Avalanche', trc20: 'TRC20', solana: 'Solana', ton: 'TON', binance: 'Binance UID' };
   function viewAdmin(tk) {
-    var h = '<div class="flex between center" style="margin-bottom:16px"><h1 class="t">Admin</h1><a href="#profile" class="sig bold" style="font-size:14px">Back</a></div><div class="atabs" id="atabs">' +
+    var h = '<div class="flex between center" style="margin-bottom:16px"><h1 class="t">Admin</h1><button class="sig bold" id="aclose" style="font-size:14px">Close</button></div><div class="atabs" id="atabs">' +
       ATABS.map(function (t) { return '<button data-at="' + t + '" class="' + (t === atab ? 'on' : '') + '">' + t + '</button>'; }).join('') + '</div><div id="aview">' + spinner() + '</div>';
     draw(h, null, 'tight');
+    if ($('aclose')) $('aclose').onclick = function () { try { tg.close(); } catch (e) {} };
     [].forEach.call(document.querySelectorAll('[data-at]'), function (b) {
       b.onclick = function () { atab = b.getAttribute('data-at'); [].forEach.call(document.querySelectorAll('[data-at]'), function (x) { x.classList.toggle('on', x === b); }); adminTab(tk); };
     });
@@ -825,15 +826,8 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
       try { if (ROOT.indexOf(r.name) !== -1) tg.BackButton.hide(); else tg.BackButton.show(); } catch (e) {}
     }
     var p;
-    switch (r.name) {
-      case 'services': p = viewServices(tk); break;
-      case 'service': p = viewService(r.id, tk); break;
-      case 'orders': p = viewOrders(tk); break;
-      case 'order': p = viewOrder(r.id, tk); break;
-      case 'profile': p = viewProfile(tk); break;
-      case 'admin': p = S.me.isAdmin ? viewAdmin(tk) : viewHome(tk); break;
-      default: p = viewHome(tk);
-    }
+    if (!S.me.isAdmin) { fatal('This page is only for admins. Please use the bot chat to buy and sell.'); return; }
+    p = viewAdmin(tk);
     Promise.resolve(p).catch(function (e) { if (tk === token) draw('<p class="bad" style="text-align:center;padding:48px 0;font-size:14px">' + esc(e.message || 'Something went wrong') + '</p>', ROOT.indexOf(r.name) !== -1 ? r.name : null); });
   }
 
