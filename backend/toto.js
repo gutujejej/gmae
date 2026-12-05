@@ -1,6 +1,6 @@
 // TOTO TRADE: the Toto Trader marketplace mini app, merged into Gmae as a bot type ("Toto Trade" in Bot Manager).
 //
-//   customers : browse services, order, pay with Telebirr or CBE, track orders, get notifications
+//   customers : browse services, order, pay with Telebirr, CBE, Abyssinia or Awash, track orders, get notifications
 //   admins    : Overview, Orders, Payments, Services, Users, Notify, Settings (inside the mini app, route #admin)
 //   payments  : checked with verify.et through verify-payment.js, the same module and CHECK_API_KEY the games wallet uses
 //
@@ -54,7 +54,14 @@ const STATUS_TEXT = {
   cancelled: ['Order cancelled', 'Your order was cancelled.'],
   pending_review: ['Request received', 'An administrator will review your request and contact you.'],
 };
-const BANKS = { telebirr: { label: 'Telebirr', re: /^[A-Z0-9]{10}$/i, hint: 'a 10 character code like CE12345678' }, cbe: { label: 'CBE', re: /^FT[A-Z0-9]{10}$/i, hint: 'a code like FT24XXXXXXXX' } };
+const BANKS = {
+  telebirr: { label: 'Telebirr', re: /^[A-Z0-9]{10}$/i, hint: 'a 10 character code like CE12345678' },
+  cbe: { label: 'CBE', re: /^FT[A-Z0-9]{10}$/i, hint: 'a code like FT24XXXXXXXX' },
+  // These two are checked by an admin: the customer sends the reference from the receipt and an admin approves it.
+  abyssinia: { label: 'Abyssinia', re: /^[A-Z0-9]{6,24}$/i, hint: 'the transaction reference from your Bank of Abyssinia receipt', manual: true },
+  awash: { label: 'Awash', re: /^[A-Z0-9]{6,24}$/i, hint: 'the transaction reference from your Awash Bank receipt', manual: true },
+};
+const isCardBank = (m) => m !== 'telebirr'; // account number instead of phone number
 const OPEN_STATUSES = ['pending_payment', 'payment_verification', 'paid', 'processing', 'pending_review'];
 
 function newOrderCode() {
@@ -96,7 +103,7 @@ const DEFAULT_EMOJI = {
 let emoCache = { at: 0, map: {} };
 let lblCache = { map: {} }; // premium emojis for networks and payment methods: 'net:polygon', 'bank:telebirr'
 const NET_FALLBACK = { polygon: '🟣', bep20: '🟡', erc20: '🔷', arbitrum: '🔵', optimism: '🔴', base: '🔵', avalanche: '🔺', trc20: '🔴', solana: '🟢', ton: '💎' };
-const BANK_FALLBACK = { telebirr: '📱', cbe: '🏦' };
+const BANK_FALLBACK = { telebirr: '📱', cbe: '🏦', abyssinia: '🏦', awash: '🏦' };
 const lblEmoji = (key, fb) => (lblCache.map[key] ? `<tg-emoji emoji-id="${lblCache.map[key]}">${fb}</tg-emoji> ` : '');
 const netTxt = (n) => `${lblEmoji(`net:${n}`, NET_FALLBACK[n] || '🔹')}${esc((NETWORKS[n] || {}).label || n)}`;
 const bankTxt = (m) => `${lblEmoji(`bank:${m}`, BANK_FALLBACK[m] || '💳')}${esc((BANKS[m] || {}).label || m)}`;
@@ -225,7 +232,12 @@ function readReference(provider, input) {
   const bank = BANKS[provider];
   if (!bank) throw new HttpError(400, 'Unsupported payment method');
   let ref = clean(input, 400);
-  if (!bank.re.test(ref) && /\s/.test(ref)) { // the whole SMS was pasted: take the transaction ID out of it, ordinary words are not an ID
+  if (bank.manual && !bank.re.test(ref.replace(/\s/g, ''))) { // pasted receipt: take the longest code that has letters and numbers
+    const cand = (ref.match(/\b[A-Z0-9]{8,24}\b/gi) || []).filter((x) => /\d/.test(x)).sort((a, b) => b.length - a.length)[0];
+    if (!cand) throw new HttpError(400, `Invalid ${bank.label} reference. Send ${bank.hint}.`);
+    ref = cand;
+  }
+  if (!bank.manual && !bank.re.test(ref) && /\s/.test(ref)) { // the whole SMS was pasted: take the transaction ID out of it, ordinary words are not an ID
     const p = parseReceiptText(ref).reference;
     if (!p) throw new HttpError(400, `Invalid ${bank.label} transaction ID. It should be ${bank.hint}.`);
     ref = p;
@@ -269,6 +281,7 @@ async function runVerification(paymentId) {
   const acct = (await paymentAccounts()).find((a) => a.provider === payment.provider);
   if (!acct) return markReview(row, payment, order, 'Payment account is not set. Check Admin > Settings.');
 
+  if ((BANKS[payment.provider] || {}).manual) return markReview(row, payment, order, `${BANKS[payment.provider].label} payments are checked by an admin.`);
   let r;
   try {
     r = await verifyPayment({ method: payment.provider, reference: payment.reference, receiver: acct.account, expectedAmount: Number(payment.amount_expected), idemKey: `tt-${payment.id}` });
@@ -306,7 +319,7 @@ async function markReview(row, payment, order, reason, extra = {}) {
   const { data } = await db.from('tt_payments').update({ ...extra, status: 'review', failure_reason: reason, updated_at: new Date().toISOString() })
     .eq('id', payment.id).eq('status', 'pending').select('id').maybeSingle();
   if (!data) return;
-  await notifyAdminsKb(row, `<b>Payment needs review</b>\nOrder ${esc(order.code)} · ${esc(order.service_title)}\nExpected: ${fmtEtb(order.amount)} ${esc(order.currency)}\n${esc(reason)}`, [[{ text: 'Approve', callback_data: `pa:${payment.id}` }, { text: 'Reject', callback_data: `pr:${payment.id}` }]]);
+  await notifyAdminsKb(row, `<b>Payment needs review</b>\nOrder ${esc(order.code)} · ${esc(order.service_title)}\nExpected: ${fmtEtb(order.amount)} ${esc(order.currency)}\nMethod: ${esc((BANKS[payment.provider] || {}).label || payment.provider)}\nReference: <code>${esc(payment.reference)}</code>\n${esc(reason)}`, [[{ text: 'Approve', callback_data: `pa:${payment.id}` }, { text: 'Reject', callback_data: `pr:${payment.id}` }]]);
   const { data: user } = await db.from('tt_users').select('*').eq('id', order.user_id).single();
   if (user) await notifyUser(row, user, {
     title: `Payment under review - ${order.code}`, body: 'Your payment needs a quick manual check. We will update you soon.',
@@ -450,7 +463,7 @@ function readSetting(key, value) {
   const seen = new Set();
   return value.map((a) => {
     const provider = String(a.provider || '').toLowerCase(); const account = String(a.account || '').replace(/\s/g, '');
-    if (!BANKS[provider]) throw new HttpError(400, 'Only Telebirr and CBE are supported');
+    if (!BANKS[provider]) throw new HttpError(400, 'Supported methods: Telebirr, CBE, Abyssinia, Awash');
     if (!/^\d{8,20}$/.test(account)) throw new HttpError(400, `${BANKS[provider].label}: the account must be digits only (8 to 20)`);
     if (seen.has(provider)) throw new HttpError(400, `${BANKS[provider].label} is listed twice`);
     seen.add(provider);
@@ -489,25 +502,12 @@ async function botConfig() {
     fees: s.network_fees && typeof s.network_fees === 'object' ? s.network_fees : {},
     rate: num(s.usdt_rate, 0), min: num(s.usdt_min, 5) > 0 ? num(s.usdt_min, 5) : 5, max: num(s.usdt_max, 1000) > 0 ? num(s.usdt_max, 1000) : 1000,
     avail: num(s.usdt_available, 0) > 0 ? num(s.usdt_available, 0) : 0,
-    cbeOrders: num(s.cbe_unlock_orders, 5), cbeVolume: num(s.cbe_unlock_volume, 100),
     minutes: num(s.order_minutes, 30) > 0 ? num(s.order_minutes, 30) : 30,
     note: String(s.usdt_note || ''), support: String(s.support_username || '').replace('@', ''),
   };
 }
 const topLimit = (cfg) => (cfg.avail > 0 ? Math.min(cfg.max, cfg.avail) : cfg.max);
 const feeOf = (cfg, net) => Math.max(0, Number(cfg.fees[net]) || 0);
-
-// CBE is for trusted buyers only: enough completed orders, more completed than cancelled, enough volume
-async function cbeStatus(userId, cfg) {
-  if (!(cfg.cbeOrders > 0) && !(cfg.cbeVolume > 0)) return { ok: true, done: 0, cancel: 0, vol: 0 };
-  const { data } = await db.from('tt_orders').select('status,details').eq('user_id', userId).in('status', ['completed', 'cancelled']).limit(2000);
-  let done = 0, cancel = 0, vol = 0;
-  for (const o of data || []) {
-    if (!o.details || !o.details.usdt_amount) continue;
-    if (o.status === 'completed') { done++; vol += Number(o.details.usdt_amount) || 0; } else cancel++;
-  }
-  return { ok: done >= cfg.cbeOrders && done > cancel && vol >= cfg.cbeVolume, done, cancel, vol };
-}
 
 /* per-person conversation state (kept in the database so a restart does not lose it) */
 const memState = new Map();
@@ -560,11 +560,10 @@ const BUY_STEPS = ['Method', 'Network', 'Amount', 'Wallet'];
 function stepBar(n) {
   return BUY_STEPS.map((l, i) => (i + 1 === n ? `<b>${i + 1} ${l}</b>` : i + 1 < n ? `✅ ${l}` : `${i + 1} ${l}`)).join('  ➜  ');
 }
-function introText(cfg, cbe, locked) {
+function introText(cfg) {
   let t = `💵 <b>Buy USDT</b>\n\n${stepBar(1)}\n`;
   if (cfg.avail > 0) t += `\nAvailable: <b>${fmtUsdt(cfg.avail)} USDT</b>`;
   t += `\nLimits: ${fmtEtb(cfg.min)}–${fmtEtb(cfg.max)} USDT`;
-  if (locked) t += `\n\nCBE unlocks after ${cfg.cbeOrders}+ completed orders, more completed than cancelled, and ${cfg.cbeVolume}+ USDT volume. You have ${cbe.done} completed, ${cbe.cancel} cancelled, ${fmtUsdt(cbe.vol)} USDT.`;
   if (cfg.note) t += `\n\n${esc(cfg.note)}`;
   return t;
 }
@@ -575,10 +574,9 @@ async function screenMethod(row, chat, user, msgId) {
     await clearState(user.telegram_id);
     return render(row, chat, msgId, 'USDT is not available right now. Please try again later.', cfg.support ? [[{ text: 'Contact support', url: `https://t.me/${cfg.support}` }]] : []);
   }
-  const cbe = cfg.accounts.some((a) => a.provider === 'cbe') ? await cbeStatus(user.id, cfg) : { ok: true };
-  const btns = cfg.accounts.map((a) => lblBtn(`bank:${a.provider}`, a.provider === 'cbe' && !cbe.ok ? 'CBE (locked)' : BANKS[a.provider].label, '', { callback_data: `m:${a.provider}` }));
+  const btns = cfg.accounts.map((a) => lblBtn(`bank:${a.provider}`, BANKS[a.provider].label, '', { callback_data: `m:${a.provider}` }));
   await setState(user.telegram_id, { step: 'method' });
-  return render(row, chat, msgId, introText(cfg, cbe, cfg.accounts.some((a) => a.provider === 'cbe') && !cbe.ok), [...rows2(btns), [cancelBtn]]);
+  return render(row, chat, msgId, introText(cfg), [...rows2(btns), [cancelBtn]]);
 }
 async function screenNetwork(row, chat, user, st, msgId) {
   const cfg = await botConfig();
@@ -630,7 +628,6 @@ async function createUsdtOrder(row, user, st) {
   const cfg = await botConfig(), svc = await usdtService();
   if (!svc || !(cfg.rate > 0)) throw new HttpError(409, 'USDT is not available right now. Please try again later.');
   if (!cfg.accounts.some((a) => a.provider === st.method)) throw new HttpError(409, 'That payment method is not available.');
-  if (st.method === 'cbe' && !(await cbeStatus(user.id, cfg)).ok) throw new HttpError(409, 'CBE is not unlocked for you yet.');
   if (!(st.usdt >= cfg.min) || st.usdt > topLimit(cfg)) throw new HttpError(400, `Choose between ${fmtEtb(cfg.min)} and ${fmtEtb(topLimit(cfg))} USDT.`);
   // one open order at a time: an older unpaid one is closed first
   const { data: old } = await db.from('tt_orders').select('*').eq('user_id', user.id).eq('status', 'pending_payment');
@@ -919,7 +916,7 @@ async function sellPayout(row, chat, user, st, msgId) {
   const sc = await sellConfig();
   await labelEmojis();
   await setState(user.telegram_id, { step: 'sell_pay', dep: st.dep, usdt: st.usdt });
-  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [[lblBtn('bank:telebirr', 'Telebirr', '📱', { callback_data: `sp:telebirr:${st.dep}:${st.usdt}` }), lblBtn('bank:cbe', 'CBE', '🏦', { callback_data: `sp:cbe:${st.dep}:${st.usdt}` })], [{ text: '🔄 Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
+  return render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(3)}\n\nYou sell <b>${fmtUsdt(st.usdt)} USDT</b> and receive <b>${fmtEtb(st.usdt * sc.rate)} ETB</b>.\n\nWhere should we send your Birr?`, [...rows2(Object.keys(BANKS).map((b) => lblBtn(`bank:${b}`, BANKS[b].label, BANK_FALLBACK[b], { callback_data: `sp:${b}:${st.dep}:${st.usdt}` }))), [{ text: '🔄 Change amount', callback_data: `sb:amt:${st.dep}` }, cancelSell]]);
 }
 async function createSellOrder(row, user, st) {
   const sc = await sellConfig(), svc = await usdtService(), dep = sc.list[st.dep];
@@ -978,7 +975,7 @@ async function onShopCallback(row, cq, user, st, data) {
   const mth = parts[1], usdt = Number(parts[3]) > 0 ? Number(parts[3]) : st.usdt;
   if (!BANKS[mth] || !(usdt > 0)) { await screenSell(row, chat, user, msgId); return true; }
   await setState(tid, { step: 'sell_acct', dep, usdt, method: mth });
-  await render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(4)}\n\nSend your ${BANKS[mth].label} ${mth === 'cbe' ? 'account number' : 'phone number'} (digits only). Your Birr will be sent there.`, [[cancelSell]]);
+  await render(row, chat, msgId, `💰 <b>Sell USDT</b>\n\n${sellBar(4)}\n\nSend your ${BANKS[mth].label} ${isCardBank(mth) ? 'account number' : 'phone number'} (digits only). Your Birr will be sent there.`, [[cancelSell]]);
   return true;
 }
 async function onReviewCallback(row, cq, action, id) {
@@ -1120,7 +1117,7 @@ async function payChoice(row, chat, order, msgId, note, force) {
   if (accts.length === 1 && !force) return svcCard(row, chat, { ...order, details: { ...(order.details || {}), method: accts[0].provider } }, msgId, true);
   const p = order.package || {};
   await labelEmojis();
-  const btns = accts.map((a) => lblBtn(`bank:${a.provider}`, BANKS[a.provider].label, a.provider === 'cbe' ? '🏦' : '📱', { callback_data: `sm:${order.id}:${a.provider}` }));
+  const btns = accts.map((a) => lblBtn(`bank:${a.provider}`, BANKS[a.provider].label, BANK_FALLBACK[a.provider] || '🏦', { callback_data: `sm:${order.id}:${a.provider}` }));
   return render(row, chat, msgId, `${note ? `${note}\n\n` : ''}<b>Order ${esc(order.code)}</b>\n${esc(order.service_title)}${p.label && !['quote', 'channel'].includes(p.id) ? ` · ${esc(p.label)}` : ''}${order.quantity > 1 ? ` × ${order.quantity}` : ''}\nTotal: <b>${fmtEtb(order.amount)} ${esc(order.currency)}</b>\n\nHow will you pay?`,
     [...rows2(btns), [{ text: '❌ Cancel order', callback_data: 'cancel' }]]);
 }
@@ -1499,7 +1496,7 @@ async function adminEmojis(row, chat, msgId) {
 }
 const labelSlots = () => [
   ...Object.keys(NETWORKS).map((n) => ({ key: `net:${n}`, name: NETWORKS[n].label })),
-  { key: 'bank:telebirr', name: 'Telebirr' }, { key: 'bank:cbe', name: 'CBE' },
+  ...Object.keys(BANKS).map((b) => ({ key: `bank:${b}`, name: BANKS[b].label })),
 ];
 async function saveLabelMap(map) {
   ok(await db.from('tt_settings').upsert({ key: 'label_emojis', value: map, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
@@ -1613,10 +1610,6 @@ async function onCallback(row, cq) {
   if (data.startsWith('m:')) {
     const cfg = await botConfig(), p = data.slice(2);
     if (!cfg.accounts.some((a) => a.provider === p)) return answer(row, cq.id, 'That method is not available.', true);
-    if (p === 'cbe') {
-      const c = await cbeStatus(user.id, cfg);
-      if (!c.ok) return answer(row, cq.id, `CBE unlocks after ${cfg.cbeOrders}+ completed orders, more completed than cancelled, and ${cfg.cbeVolume}+ USDT volume.`, true);
-    }
     await answer(row, cq.id);
     const next = { method: p };
     return cfg.nets.length === 1 ? screenAmount(row, chat, user, { ...next, network: cfg.nets[0] }, msgId) : screenNetwork(row, chat, user, next, msgId);
