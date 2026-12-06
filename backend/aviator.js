@@ -91,7 +91,7 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
 
   function snapshot() {
     const s = { now: Date.now(), phase: round ? round.phase : 'starting', history: recent.slice(0, 40),
-                online: clients.size, chat: chat.slice(-40), prev: prevRound, ...liveSummary() };
+                online: clients.size, chat: chat.slice(-40), rain: publicRain(), prev: prevRound, ...liveSummary() };
     if (round) {
       s.round_id = round.id;
       s.server_seed_hash = round.hash;
@@ -376,14 +376,15 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
 
   app.post('/api/mini/:botId/aviator/chat', (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
+    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can post here.'); // chat is read-only for players
     const key = `${a.entry.row.id}:${a.user.id}`;
     const text = String((req.body && req.body.text) || '')
-      .replace(/(https?:\/\/\S+|t\.me\/\S+|www\.\S+)/gi, '***').replace(/\s+/g, ' ').trim().slice(0, 160);
+      .replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!text) return fail(res, 400, 'Write a message first.');
     const now = Date.now();
     if (now - (lastChat.get(key) || 0) < 3000) return fail(res, 429, 'Slow down a little.');
     lastChat.set(key, now);
-    const msg = { id: ++chatSeq, name: maskName(a.user), avatar: Math.max(0, Math.min(11, parseInt(req.body && req.body.avatar, 10) || 0)), text, at: now };
+    const msg = { id: ++chatSeq, name: 'Admin', avatar: Math.max(0, Math.min(11, parseInt(req.body && req.body.avatar, 10) || 0)), text, at: now };
     chat.push(msg); if (chat.length > 60) chat.shift();
     broadcast('chat', msg);
     res.json({ ok: true });
@@ -413,6 +414,65 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
     const id = parseInt(req.body && req.body.id, 10), i = chat.findIndex((m) => m.id === id);
     if (i >= 0) { chat.splice(i, 1); broadcast('chat_clear', { ids: [id] }); }
     res.json({ ok: true });
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* admin rain: the admin drops a prize, every player of that bot gets  */
+  /* a pop-up and the first N to tap "Claim" share it equally            */
+  /* ---------------------------------------------------------------- */
+  const r2 = (n) => Math.round(Number(n) * 100) / 100;
+  let rain = null, rainSeq = 0, rainTimer = null;
+  function publicRain() {
+    if (!rain) return null;
+    return { id: rain.id, bot: rain.botId, per: rain.per, winners: rain.winners, left: rain.winners - rain.claimed.size, ends_at: rain.endsAt, by: rain.by };
+  }
+  function endRain() {
+    if (!rain) return;
+    clearTimeout(rainTimer);
+    const r = rain; rain = null;
+    broadcast('rain_end', { id: r.id, bot: r.botId, per: r.per, paid: r.paid, winners: r.names.slice(0, 20) });
+  }
+  async function creditBonus(botId, tg, amt) {
+    for (let i = 0; i < 5; i++) {
+      const { data: u } = await db.from('bot_users').select('aviator_bonus').eq('bot_id', botId).eq('telegram_id', tg).maybeSingle();
+      if (!u) return false;
+      let q = db.from('bot_users').update({ aviator_bonus: r2((Number(u.aviator_bonus) || 0) + amt) }).eq('bot_id', botId).eq('telegram_id', tg);
+      q = u.aviator_bonus == null ? q.is('aviator_bonus', null) : q.eq('aviator_bonus', u.aviator_bonus);
+      const { data, error } = await q.select('telegram_id');
+      if (!error && data && data.length) return true;
+    }
+    return false;
+  }
+  app.post('/api/mini/:botId/aviator/rain', (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can start a rain.');
+    if (rain) return fail(res, 409, 'A rain is already running.');
+    const total = r2(req.body && req.body.total), winners = parseInt(req.body && req.body.winners, 10);
+    const secs = Math.max(10, Math.min(300, parseInt(req.body && req.body.seconds, 10) || 30));
+    if (!(total >= 1 && total <= 100000)) return fail(res, 400, 'Total must be between 1 and 100000 ETB.');
+    if (!(winners >= 1 && winners <= 1000)) return fail(res, 400, 'Winners must be between 1 and 1000.');
+    const per = Math.floor(total / winners * 100) / 100;
+    if (per < 0.01) return fail(res, 400, 'Each winner would get less than 0.01 ETB.');
+    rain = { id: ++rainSeq, botId: a.entry.row.id, per, winners, claimed: new Set(), names: [], paid: 0, endsAt: Date.now() + secs * 1000, by: 'Admin' };
+    rainTimer = setTimeout(endRain, secs * 1000);
+    console.log(`aviator rain #${rain.id} by ${a.user.id}: ${per} x ${winners}`);
+    broadcast('rain', publicRain());
+    res.json({ ok: true, per });
+  });
+  app.post('/api/mini/:botId/aviator/rain/claim', async (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    const r = rain;
+    if (!r || r.botId !== a.entry.row.id || Date.now() > r.endsAt) return fail(res, 410, 'This rain is over.');
+    const tg = Number(a.user.id);
+    if (r.claimed.has(tg)) return fail(res, 409, 'You already caught this rain.');
+    if (r.claimed.size >= r.winners) return fail(res, 410, 'Too late, all spots are taken.');
+    r.claimed.add(tg); // reserve the spot before the database call so nobody can claim twice
+    const ok = await creditBonus(r.botId, tg, r.per);
+    if (!ok) { r.claimed.delete(tg); return fail(res, 500, 'Could not add the prize. Try again.'); }
+    r.paid = r2(r.paid + r.per); r.names.push(maskName(a.user));
+    broadcast('rain_update', { id: r.id, left: r.winners - r.claimed.size });
+    if (r.claimed.size >= r.winners) endRain();
+    res.json({ ok: true, amount: r.per });
   });
 
   let topCache = { at: 0, rows: [] };
