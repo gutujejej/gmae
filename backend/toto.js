@@ -1758,7 +1758,23 @@ async function onStart(row) {
 /* ------------------------------------------------------------------ HTTP API */
 module.exports = function attachToto(app, client, { miniAuth, frontendUrl } = {}) {
   db = client;
-  frontendBase = frontendUrl || '';
+  // The Toto page can live in its own project (for example on Vercel). Set TOTO_FRONTEND_URL to its address;
+  // the shared FRONTEND_URL of the other apps stays untouched.
+  frontendBase = String(process.env.TOTO_FRONTEND_URL || frontendUrl || '').replace(/\/+$/, '');
+  let totoOrigin = '';
+  try { totoOrigin = process.env.TOTO_FRONTEND_URL ? new URL(process.env.TOTO_FRONTEND_URL).origin : ''; } catch (_) { totoOrigin = ''; }
+  if (totoOrigin) {
+    app.use('/api/toto', (req, res, next) => {
+      if (req.headers.origin === totoOrigin) {
+        res.setHeader('Access-Control-Allow-Origin', totoOrigin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+        if (req.method === 'OPTIONS') return res.sendStatus(204);
+      }
+      return next();
+    });
+  }
 
   // who is calling: the Telegram account, the customer row, and whether he is an admin (cached for 20 seconds)
   const userCache = new Map();
