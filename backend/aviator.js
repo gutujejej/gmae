@@ -63,6 +63,10 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
   const chat = [];           // last chat messages
   let chatSeq = 0;
   const lastChat = new Map();
+  // Chat clearing: old messages disappear on their own, and the bot admin can clear or delete messages.
+  const CHAT_TTL_MS = Math.max(1, Number(process.env.AVIATOR_CHAT_TTL_MIN) || 30) * 60 * 1000;
+  const CHAT_MODS = String(process.env.CHAT_MOD_IDS || '').split(',').map((x) => Number(x.trim())).filter(Boolean);
+  const isChatMod = (a) => { const id = Number(a.user.id); return CHAT_MODS.includes(id) || Number(a.entry.row.store_admin_telegram_id) === id; };
 
   /* ---------------------------------------------------------------- */
   /* live stream                                                       */
@@ -382,6 +386,32 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
     const msg = { id: ++chatSeq, name: maskName(a.user), avatar: Math.max(0, Math.min(11, parseInt(req.body && req.body.avatar, 10) || 0)), text, at: now };
     chat.push(msg); if (chat.length > 60) chat.shift();
     broadcast('chat', msg);
+    res.json({ ok: true });
+  });
+
+  // auto-clear: drop messages older than the time limit and tell every open chat
+  setInterval(() => {
+    const cut = Date.now() - CHAT_TTL_MS, gone = [];
+    for (let i = chat.length - 1; i >= 0; i--) if (chat[i].at < cut) { gone.push(chat[i].id); chat.splice(i, 1); }
+    if (gone.length) broadcast('chat_clear', { ids: gone });
+  }, 30000).unref();
+
+  app.get('/api/mini/:botId/aviator/chat/mod', (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    res.json({ mod: isChatMod(a), ttl_min: Math.round(CHAT_TTL_MS / 60000) });
+  });
+  app.post('/api/mini/:botId/aviator/chat/clear', (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can clear the chat.');
+    chat.length = 0;
+    broadcast('chat_clear', { all: true });
+    res.json({ ok: true });
+  });
+  app.post('/api/mini/:botId/aviator/chat/delete', (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can delete messages.');
+    const id = parseInt(req.body && req.body.id, 10), i = chat.findIndex((m) => m.id === id);
+    if (i >= 0) { chat.splice(i, 1); broadcast('chat_clear', { ids: [id] }); }
     res.json({ ok: true });
   });
 
