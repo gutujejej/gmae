@@ -374,7 +374,19 @@ textarea{resize:none}
 .ch-top button{width:48px;height:48px;border-radius:50%;background:#2a2b2f;font-size:22px;color:#aaa;flex:none}
 .ch-top .on{flex:1;text-align:center;color:#aaa;font-size:21px}.ch-top .on b{color:#2ec20c;font-weight:500}
 /* chat-clear */
-.ch-top .clr{margin-left:auto;margin-right:8px;font-size:14px;padding:6px 12px;border-radius:14px;background:#2a1a1d;color:#ff7480}.cm .bub{position:relative}.cdel{position:absolute;top:6px;right:8px;width:24px;height:24px;border-radius:12px;background:#2a2b30;color:#ff7480;font-size:16px;line-height:1}.cm.mod .bub .nm{padding-right:26px}.ch-note{text-align:center;color:#8b8c95;font-size:13px;padding:6px 0}
+.ch-top .clr{margin-left:auto;margin-right:8px;font-size:14px;padding:6px 12px;border-radius:14px;background:#2a1a1d;color:#ff7480}.cm .bub{position:relative}.cdel{position:absolute;top:6px;right:8px;width:24px;height:24px;border-radius:12px;background:#2a2b30;color:#ff7480;font-size:16px;line-height:1}.cm.mod .bub .nm{padding-right:26px}.ch-in[hidden]{display:none}.ch-note[hidden]{display:none}#chOnly{padding:14px 0}.ch-note{text-align:center;color:#8b8c95;font-size:13px;padding:6px 0}
+/* rain */
+.rainpop{position:absolute;inset:0;z-index:90;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}
+.rainpop[hidden]{display:none}
+.rp-card{width:min(360px,100%);text-align:center;background:linear-gradient(180deg,#1d2a44,#14161c);border:1px solid #3a5a96;border-radius:22px;padding:22px 18px;box-shadow:0 0 40px rgba(80,140,255,.35)}
+.rp-card .big{font-size:44px;line-height:1}.rp-card h3{font-size:26px;margin:8px 0 4px}
+.rp-card .amt{font-size:34px;font-weight:800;color:#7dd3ff;margin:6px 0}.rp-card .sub{color:#b9c3d8;font-size:15px}
+.rp-card .claim{margin-top:16px;width:100%;height:54px;border-radius:14px;background:#28a745;color:#fff;font-size:20px;font-weight:700}
+.rp-card .claim:disabled{background:#2c3a33;color:#8aa093}.rp-card .later{margin-top:10px;color:#8b8c95;font-size:14px;background:none;padding:8px}
+.ch-top .rn{margin-left:auto;font-size:14px;padding:6px 12px;border-radius:14px;background:#14283f;color:#7dd3ff}
+.ch-top .rn+.clr{margin-left:0}
+.rin{width:100%;height:46px;border-radius:12px;background:#0f1013;border:1px solid #2c2d33;color:#fff;font-size:18px;padding:0 12px;margin:4px 0 12px}
+.rlab{color:#9a9ba5;font-size:13px}
 .ch-list{flex:1;overflow-y:auto;padding:0 12px;display:flex;flex-direction:column;gap:12px}
 .cm{display:flex;gap:10px;align-items:flex-end}
 .cm .ai{width:46px;height:46px;font-size:26px}
@@ -780,11 +792,13 @@ textarea{resize:none}
   <div class="gmodal" id="gModal" hidden></div>
 
   <div class="chat" id="chat" hidden>
-    <div class="ch-top"><button id="chBack">‹</button><div class="on">Online: <b id="chOn">0</b></div><button class="clr" id="chClear" hidden>Clear chat</button><button id="chInfo">i</button></div>
+    <div class="ch-top"><button id="chBack">‹</button><div class="on">Online: <b id="chOn">0</b></div><button class="rn" id="chRain" hidden>&#127783; Rain</button><button class="clr" id="chClear" hidden>Clear chat</button><button id="chInfo">i</button></div>
     <div class="ch-list" id="chList"></div>
-    <div class="ch-in"><input id="chText" maxlength="160" placeholder="Your message..." autocomplete="off"><div class="r"><span>AA <span id="chLeft">160</span></span><button class="send" id="chSend" aria-label="Send"><svg class="ico"><use href="#i-send"/></svg></button></div></div>
+    <div class="ch-note" id="chOnly">Only the admin can post here.</div>
+    <div class="ch-in" id="chIn" hidden><input id="chText" maxlength="300" placeholder="Your message..." autocomplete="off"><div class="r"><span>AA <span id="chLeft">160</span></span><button class="send" id="chSend" aria-label="Send"><svg class="ico"><use href="#i-send"/></svg></button></div></div>
   </div>
 
+  <div class="rainpop" id="rainPop" hidden></div>
   <div class="conn" id="conn" hidden></div>
   <div class="splash" id="splash" hidden>
     <div class="pb">POWERED BY</div>
@@ -1833,8 +1847,11 @@ function connectStream() {
       bettingEndsAt: d.betting_ends_at || 0, crash: d.crash_point || null, history: d.history || [], prev: d.prev || null,
       live: { players: d.players || 0, cashed: d.cashed || 0, win: d.win || 0, bets: d.bets || [] }, online: d.online || 0, chat: d.chat || [], connected: true });
     $('stage2').classList.toggle('crashed', d.phase === 'ended');
-    updateConn(); renderHistory(); renderTable(); renderPlayers(); renderChat(true); renderFoot(); loadMe();
+    updateConn(); renderHistory(); renderTable(); renderPlayers(); renderChat(true); renderFoot(); loadMe(); showRain(d.rain);
   });
+  es.addEventListener('rain', (e) => showRain(JSON.parse(e.data)));
+  es.addEventListener('rain_update', (e) => { const d = JSON.parse(e.data); if (G.rain && G.rain.id === d.id) { G.rain.left = d.left; paintRain(); } });
+  es.addEventListener('rain_end', (e) => endRainUi(JSON.parse(e.data)));
   es.addEventListener('betting', async (e) => {
     const d = JSON.parse(e.data); sync(d);
     if (G.roundId) G.prev = { crash: G.crash, ...G.live };
@@ -2091,15 +2108,63 @@ $('gMenu').onclick = async (e) => {
   }
 };
 
+/* ---------------- rain (admin prize drop) ---------------- */
+let rainTick = 0;
+function showRain(r) {
+  if (!r || Number(r.bot) !== Number(BOT) || Date.now() > r.ends_at) { if (!r) hideRain(); return; }
+  if (G.rain && G.rain.id === r.id) { G.rain = { ...G.rain, ...r }; paintRain(); return; }
+  G.rain = { ...r, state: 'open' }; $('rainPop').hidden = false; paintRain();
+  clearInterval(rainTick); rainTick = setInterval(paintRain, 500);
+  try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+}
+function hideRain() { clearInterval(rainTick); G.rain = null; $('rainPop').hidden = true; }
+function paintRain() {
+  const r = G.rain; if (!r) return;
+  const sec = Math.max(0, Math.ceil((r.ends_at - Date.now()) / 1000));
+  if (sec <= 0 && r.state === 'open') { r.state = 'late'; }
+  const msg = r.state === 'won' ? `You caught <b>${(+r.got).toFixed(2)} ETB</b>! It was added to your bonus.`
+    : r.state === 'late' ? 'Too late this time.' : `${r.left} of ${r.winners} spots left &middot; ${sec}s`;
+  $('rainPop').innerHTML = `<div class="rp-card"><div class="big">&#127783;&#65039;</div><h3>It's raining!</h3>
+    <div class="amt">${(+r.per).toFixed(2)} ETB</div><div class="sub">${r.winners > 1 ? 'for each of the first ' + r.winners + ' players' : 'for the first player'}</div>
+    <div class="sub" style="margin-top:8px">${msg}</div>
+    ${r.state === 'open' ? '<button class="claim" id="rainGo">Catch it!</button>' : ''}
+    <button class="later" id="rainX">${r.state === 'open' ? 'Close' : 'OK'}</button></div>`;
+  if (r.state === 'open') $('rainGo').onclick = claimRain;
+  $('rainX').onclick = hideRain;
+}
+async function claimRain() {
+  const r = G.rain; if (!r) return; $('rainGo').disabled = true;
+  try { const d = await api(`/api/mini/${BOT}/aviator/rain/claim`, 'POST', {}); r.state = 'won'; r.got = d.amount; loadMe(); }
+  catch (e) { toast(e.message); if (/over|late|taken|already/i.test(e.message)) r.state = /already/i.test(e.message) ? 'won' : 'late'; if (r.state === 'won' && !r.got) r.got = r.per; }
+  paintRain();
+}
+function endRainUi(d) {
+  if (!G.rain || G.rain.id !== d.id) return;
+  if (G.rain.state === 'open') G.rain.state = 'late';
+  clearInterval(rainTick); paintRain();
+}
+$('chRain').onclick = () => {
+  modal(`<h3>Make it rain <button data-x><svg class="ico"><use href="#i-x"/></svg></button></h3>
+    <label class="rlab">Total prize (ETB)</label><input class="rin" id="rnTotal" inputmode="decimal" value="100">
+    <label class="rlab">Number of winners</label><input class="rin" id="rnWin" inputmode="numeric" value="10">
+    <label class="rlab">Time to catch it (seconds)</label><input class="rin" id="rnSec" inputmode="numeric" value="30">
+    <p>Every player sees a pop-up. The first players to tap Catch it share the prize equally, as playable bonus.</p>
+    <button class="claim" id="rnGo" style="margin-top:12px;width:100%;height:50px;border-radius:14px;background:#28a745;color:#fff;font-size:18px;font-weight:700">Start rain</button>`);
+  $('rnGo').onclick = async () => {
+    try { await api(`/api/mini/${BOT}/aviator/rain`, 'POST', { total: $('rnTotal').value, winners: $('rnWin').value, seconds: $('rnSec').value }); $('gModal').hidden = true; toast('Rain started'); }
+    catch (e) { toast(e.message); }
+  };
+};
+
 /* ---------------- chat ---------------- */
 const chatHtml = (m) => `<div class="cm${G.mod ? ' mod' : ''}">${avatar(m.avatar)}<div class="bub"><div class="nm">${esc(m.name)}<small>${hhmm(m.at)}</small></div><p>${esc(m.text)}</p>${G.mod ? `<button class="cdel" data-id="${m.id}" aria-label="Delete message">&times;</button>` : ''}</div></div>`;
 function renderChat(scroll) {
-  $('chOn').textContent = G.online; $('chList').innerHTML = (G.chat.map(chatHtml).join('') || '<div class="bt-empty">No messages yet. Say hi!</div>') + (G.chat.length && G.ttl ? `<div class="ch-note">Messages clear after ${G.ttl} min</div>` : '');
+  $('chOn').textContent = G.online; $('chList').innerHTML = (G.chat.map(chatHtml).join('') || '<div class="bt-empty">No announcements yet.</div>') + (G.chat.length && G.ttl ? `<div class="ch-note">Messages clear after ${G.ttl} min</div>` : '');
   if (scroll) $('chList').scrollTop = 1e9;
 }
 $('gChatBtn').onclick = () => { $('chat').hidden = false; renderChat(true); loadChatMod(); };
 async function loadChatMod() {
-  try { const r = await api(`/api/mini/${BOT}/aviator/chat/mod`); G.mod = !!r.mod; G.ttl = r.ttl_min || 0; $('chClear').hidden = !G.mod; renderChat(false); } catch (e) {}
+  try { const r = await api(`/api/mini/${BOT}/aviator/chat/mod`); G.mod = !!r.mod; G.ttl = r.ttl_min || 0; $('chClear').hidden = !G.mod; $('chRain').hidden = !G.mod; $('chIn').hidden = !G.mod; $('chOnly').hidden = G.mod; renderChat(false); } catch (e) {}
 }
 let clrArm = 0;
 $('chClear').onclick = async () => {
@@ -2112,11 +2177,11 @@ $('chList').addEventListener('click', async (e) => {
   try { await api(`/api/mini/${BOT}/aviator/chat/delete`, 'POST', { id: +b.dataset.id }); } catch (er) { toast(er.message); }
 });
 $('chBack').onclick = () => { $('chat').hidden = true; };
-$('chInfo').onclick = () => modal('<h3>Chat rules <button data-x><svg class="ico"><use href="#i-x"/></svg></button></h3><ul><li>Be respectful to other players.</li><li>No links, ads or begging for money.</li><li>Messages are limited to 160 characters.</li></ul>');
-$('chText').oninput = () => { $('chLeft').textContent = 160 - $('chText').value.length; };
+$('chInfo').onclick = () => modal('<h3>Announcements <button data-x><svg class="ico"><use href="#i-x"/></svg></button></h3><p>Only the admin posts here: news, offers and rain prizes. Watch for the rain pop-up and tap Catch it fast.</p>');
+$('chText').oninput = () => { $('chLeft').textContent = 300 - $('chText').value.length; };
 async function sendChat() {
   const t = $('chText').value.trim(); if (!t) return;
-  try { await api(`/api/mini/${BOT}/aviator/chat`, 'POST', { text: t, avatar: myAvatar() }); $('chText').value = ''; $('chLeft').textContent = '160'; }
+  try { await api(`/api/mini/${BOT}/aviator/chat`, 'POST', { text: t, avatar: myAvatar() }); $('chText').value = ''; $('chLeft').textContent = '300'; }
   catch (e) { toast(e.message); }
 }
 $('chSend').onclick = sendChat;
