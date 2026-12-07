@@ -11,7 +11,7 @@
  */
 (function () {
   'use strict';
-  var API = 'https://gmae-production-13bb.up.railway.app'; // same backend as the other pages
+  var API = 'https://gmae-production-90b6f4b7.up.railway.app'; // same backend as the other pages
   var tg = window.Telegram && window.Telegram.WebApp;
   var BOT = new URLSearchParams(location.search).get('b');
   var box = null, busy = false, ticks = 0, watching = false;
@@ -32,6 +32,23 @@
     '#jg-overlay button[disabled]{opacity:.6}' +
     '#jg-overlay .jg-msg{margin-top:12px;font-size:13.5px;opacity:.9;min-height:18px}';
   document.head.appendChild(css);
+
+  /* Opening cover: the very first thing the player sees is "checking". The app stays hidden until Telegram says whether they are in the channel. */
+  var cover = null, coverTimer = 0;
+  var spin = document.createElement('style');
+  spin.textContent = '@keyframes jgs{to{transform:rotate(360deg)}}';
+  document.head.appendChild(spin);
+  function showCover() {
+    if (cover || !BOT || !tg || !tg.initData) return;
+    cover = document.createElement('div');
+    cover.id = 'jg-cover';
+    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#0A2A1F;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;font:600 15px/1.5 system-ui,-apple-system,sans-serif';
+    cover.innerHTML = '<div><div style="width:34px;height:34px;margin:0 auto 14px;border:4px solid rgba(255,255,255,.25);border-top-color:#FFCE2E;border-radius:50%;animation:jgs .8s linear infinite"></div>Checking channel<br>ቻናል በመፈተሽ ላይ…</div>';
+    (document.body || document.documentElement).appendChild(cover);
+    coverTimer = setTimeout(hideCover, 8000);           // never trap anybody if the check is slow: the server still blocks the games
+  }
+  function hideCover() { clearTimeout(coverTimer); if (cover) { cover.remove(); cover = null; } }
+  showCover();
 
   function show(channels, missing) {
     if (box) return;
@@ -64,17 +81,19 @@
     return fetch(API + '/api/mini/' + encodeURIComponent(BOT) + '/gate', { headers: { Authorization: 'tma ' + tg.initData } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (r) {
-        if (!r) return;
-        if (!r.required) { watching = false; return; }   // no gate set: stop asking
+        if (!r) { hideCover(); return; }
+        if (!r.required) { watching = false; hideCover(); return; }   // no gate set: stop asking
         if (r.ok) {
           flag(true);
           if (box) location.reload();                    // they joined: open the games
+          hideCover();
         } else {
           show(r.channels, r.missing);
+          hideCover();
           if (manual && msg) msg.textContent = 'You have not joined yet: ' + (r.missing || []).join(', ') + ' · ገና አልተቀላቀሉም';
         }
       })
-      .catch(function () { if (manual && msg) msg.textContent = 'Could not check. Try again.'; })
+      .catch(function () { hideCover(); if (manual && msg) msg.textContent = 'Could not check. Try again.'; })
       .then(function () { busy = false; if (btn) btn.disabled = false; });
   }
 
@@ -92,5 +111,5 @@
   }
 
   window.JoinGate = { show: show, check: check, watch: watch };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else setTimeout(watch, 0);
+  watch();                                              // check straight away, before the app shows anything
 })();

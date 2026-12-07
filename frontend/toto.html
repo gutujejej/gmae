@@ -139,7 +139,7 @@ ol.time li::before{content:"";position:absolute;left:-26px;top:5px;width:10px;he
   'use strict';
   var _armed = {};
   function confirm2(msg) { if (_armed[msg]) { delete _armed[msg]; return true; } _armed[msg] = 1; try { toast(msg + ' Tap again to confirm.', true); } catch (e) {} setTimeout(function () { delete _armed[msg]; }, 4000); return false; }
-  var API_URL = 'https://gmae-production-13bb.up.railway.app';
+  var API_URL = 'https://gmae-production-90b6f4b7.up.railway.app';
   var BOT = new URLSearchParams(location.search).get('b');
   var BASE = API_URL + '/api/toto/' + encodeURIComponent(BOT || '0');
   var tg = window.Telegram && window.Telegram.WebApp;

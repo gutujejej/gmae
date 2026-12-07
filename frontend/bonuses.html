@@ -561,7 +561,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
   function load() {
     state.status = 'loading';
     render();
-    fetch('https://gmae-production-13bb.up.railway.app/api/bonuses/platforms', { headers: { Accept: 'application/json' } })
+    fetch('https://gmae-production-90b6f4b7.up.railway.app/api/bonuses/platforms', { headers: { Accept: 'application/json' } })
       .then(function (res) {
         if (!res.ok) throw new Error('Bad status ' + res.status);
         return res.json();
@@ -592,7 +592,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 (function () {
   var tg = window.Telegram && window.Telegram.WebApp;
   if (!tg || !tg.initData) return;
-  fetch('https://gmae-production-13bb.up.railway.app/api/bonuses/admin/me', { headers: { Authorization: 'tma ' + tg.initData } })
+  fetch('https://gmae-production-90b6f4b7.up.railway.app/api/bonuses/admin/me', { headers: { Authorization: 'tma ' + tg.initData } })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (m) {
       if (!m || !m.role) return;
@@ -607,7 +607,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 <script>
 /* Premium: groups and channels listed by premium admins (with support and how to buy) + a Premium button for everyone. */
 (function () {
-  var API = 'https://gmae-production-13bb.up.railway.app';
+  var API = 'https://gmae-production-90b6f4b7.up.railway.app';
   var tg = window.Telegram && window.Telegram.WebApp;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function open(url) { if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//i.test(url)) tg.openTelegramLink(url); else window.open(url, '_blank'); }
