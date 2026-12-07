@@ -581,9 +581,9 @@ textarea{resize:none}
         <span class="nm">Jet<b>X</b></span>
         <span class="sub">Crash · cash out in time</span>
       </button>
-      <button class="tile soon" data-cat="crash" id="tileRoad" aria-label="Cross the Road (coming soon)" style="--c1:#3b2c06;--c2:#17110a">
-        <span class="emo">🐔</span><span class="live csb">COMING SOON</span>
-        <span class="nm">Cross the Road</span>
+      <button class="tile soon" data-cat="crash" id="tileRoad" aria-label="Play Chicken Road" style="--c1:#3b2c06;--c2:#17110a">
+        <span class="emo">🐔</span><span class="live csb" style="background:#28a745">PLAY</span>
+        <span class="nm">Chicken Road</span>
         <span class="sub">Step by step, grow the win</span>
       </button>
       <button class="tile soon" data-cat="slots" id="tileFruit" aria-label="Fruit Slots (coming soon)" style="--c1:#4a0b17;--c2:#16100a">
@@ -996,7 +996,8 @@ $('tileSlots').onclick = () => { location.href = `slots?b=${encodeURIComponent(B
 $('tileJet').onclick = () => { location.href = `jetx?b=${encodeURIComponent(BOT)}`; };
 $('tileLeader').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
 $('tileAv').onclick = () => openGame();
-document.querySelectorAll('.tile.soon').forEach((t) => { t.onclick = () => toast('Coming soon'); });
+document.querySelectorAll('.tile.soon:not(#tileRoad)').forEach((t) => { t.onclick = () => toast('Coming soon'); });
+$('tileRoad').onclick = () => { location.href = `chicken?b=${encodeURIComponent(BOT)}`; };
 $('cats').onclick = (e) => {
   const b = e.target.closest('button[data-cat]'); if (!b) return;
   const c = b.dataset.cat;
