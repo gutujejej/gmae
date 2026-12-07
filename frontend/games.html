@@ -530,7 +530,7 @@ textarea{resize:none}
     </button>
     <div class="sec">Games</div>
     <div class="cats" id="cats">
-      <button data-cat="all" aria-pressed="true">All</button><button data-cat="crash" aria-pressed="false">Crash</button><button data-cat="slots" aria-pressed="false">Slots</button><button data-cat="table" aria-pressed="false">Table</button><button data-cat="instant" aria-pressed="false">Instant</button><button data-cat="sports" aria-pressed="false">Sports</button>
+      <button data-cat="all" aria-pressed="true">All</button><button data-cat="crash" aria-pressed="false">Crash</button><button data-cat="sports" aria-pressed="false">Sports</button><button data-cat="slots" aria-pressed="false">Slots</button><button data-cat="table" aria-pressed="false">Table</button><button data-cat="instant" aria-pressed="false">Instant</button><button data-cat="sports" aria-pressed="false">Sports</button>
     </div>
     <div class="tiles" id="tileGrid">
       <button class="tile av" data-cat="crash" id="tileAv" aria-label="Play Aviator">
@@ -554,11 +554,6 @@ textarea{resize:none}
         <i style="left:20%;top:46%;width:40px;height:40px;background:#c4631a;font-size:14px">63</i>
         <span class="nm">FAST <b>KENO</b></span>
         <span class="sub">Pick up to 10 numbers</span>
-      </button>
-      <button class="tile sports" data-cat="sports" id="tileSports" aria-label="Sports betting">
-        <div class="odds"><i>1</i><i>X</i><i>2</i></div><span class="ball"><svg class="ico"><use href="#i-ball"/></svg></span>
-        <span class="nm">Sports</span>
-        <span class="sub">Soccer odds · multi bets</span>
       </button>
       <button class="tile mines" data-cat="instant" id="tileMines" aria-label="Play Mines">
         <div class="mgrid"><i></i><i class="g"></i><i></i><i></i><i class="g"></i><i class="b"></i><i></i><i class="g"></i><i></i></div>
@@ -647,6 +642,8 @@ textarea{resize:none}
         <span class="sub">Wild animals, big wins</span>
       </button>
     </div>
+    <div class="sec" id="spTitle" hidden>Sports</div>
+    <div id="spHost" hidden></div>
   </section>
 
   <!-- ================= WALLET ================= -->
@@ -972,6 +969,7 @@ function setTab(t) {
   tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
   $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin'; $('viewProfile').hidden = t !== 'profile';
+  if (window.spFabPaint) spFabPaint();
   $('cbFab').hidden = t !== 'wallet' || !(W.data && (W.data.cashbackPct > 0 || W.data.aviatorCashbackPct > 0));
   clearInterval(A.timer);
   if (t === 'wallet') loadWallet();
@@ -989,7 +987,6 @@ $('musicBtn').onclick = () => {
 };
 $('tileBingo').onclick = () => setTab('bingo');
 $('tileKeno').onclick = () => { location.href = `keno?b=${encodeURIComponent(BOT)}`; };
-$('tileSports').onclick = () => { location.href = `sports?b=${encodeURIComponent(BOT)}`; };
 $('tileMines').onclick = () => { location.href = `mines?b=${encodeURIComponent(BOT)}`; };
 $('tileCoin').onclick = () => { location.href = `coinflip?b=${encodeURIComponent(BOT)}`; };
 $('tileSlots').onclick = () => { location.href = `slots?b=${encodeURIComponent(BOT)}`; };
@@ -1003,6 +1000,7 @@ $('cats').onclick = (e) => {
   const c = b.dataset.cat;
   $('cats').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
   document.querySelectorAll('#tileGrid .tile').forEach((t) => { t.hidden = c !== 'all' && t.dataset.cat !== c; });
+  if (window.spCat) spCat(c);
 };
 
 /* ================================================================= */
@@ -1339,7 +1337,7 @@ function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overvi
 /* Game logos: shown on the lobby tiles. Admins upload them from the   */
 /* Admin > Logos tab (PNG, JPG or WebP, resized in the browser).       */
 /* ================================================================= */
-const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['sports', 'Sports', 'tileSports'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'JetX', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac'], ['plinko', 'Plinko', 'tilePlinko'], ['dice', 'Dice', 'tileDice'], ['hilo', 'Hi-Lo', 'tileHilo'], ['penalty', 'Penalty Shootout', 'tilePenalty'], ['wheel', 'Lucky Wheel', 'tileWheel'], ['scratch', 'Scratch Cards', 'tileScratch'], ['dragon', 'Dragon Tiger', 'tileDragon'], ['animal', 'Animal Slots', 'tileAnimal']];
+const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'JetX', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac'], ['plinko', 'Plinko', 'tilePlinko'], ['dice', 'Dice', 'tileDice'], ['hilo', 'Hi-Lo', 'tileHilo'], ['penalty', 'Penalty Shootout', 'tilePenalty'], ['wheel', 'Lucky Wheel', 'tileWheel'], ['scratch', 'Scratch Cards', 'tileScratch'], ['dragon', 'Dragon Tiger', 'tileDragon'], ['animal', 'Animal Slots', 'tileAnimal']];
 let LOGOS = {};
 function applyLogos(map) {
   LOGOS = map || {};
@@ -2252,6 +2250,393 @@ function frame() {
   if (ph === 'flying') paintPanels();   // keeps the Cash Out amount moving
   rafId = requestAnimationFrame(frame);
 }
+
+
+/* ================================================================= */
+/* Sports: the matches are shown right here in the lobby               */
+/* ================================================================= */
+(function sportsLobby() {
+  if (!tg || !tg.initData || !BOT) return;
+  const host = document.getElementById('spHost'); if (!host) return;
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+:host{display:block;background:#17110a;border-radius:20px;overflow:hidden;margin:6px 10px 16px;padding-bottom:10px;font-family:var(--body);color:var(--ink);--bg:#17110a;--bg2:#20180e;--card:#2a2014;--card2:#382a18;--line:#3d2f1a;--ink:#f3ead9;--muted:#a89678;--head:#9a6f08;--yellow:#f2b705;--red:#e5303a;--green:#34d27b;--orange:#ff9a3d;--display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--body:"Roboto",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+input,select,textarea{user-select:text}
+.wrap{width:min(640px,100%);margin:0 auto}
+.bar0{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#000;font-weight:700;font-size:17px}
+.x0{width:44px;height:44px;border-radius:50%;background:#1d1d20;font-size:20px;font-weight:700}
+.top{background:var(--head);padding:14px 14px 12px;display:flex;align-items:center;gap:10px}
+.brand{font-family:var(--display);font-weight:900;font-size:25px;letter-spacing:.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wal{display:flex;align-items:center;background:rgba(0,0,0,.25);border-radius:999px;overflow:hidden}
+.wal span{padding:9px 14px;font-weight:700;font-size:15px}
+.wal button{background:var(--red);padding:9px 16px;font-size:24px;font-weight:700;line-height:1}
+.adm{width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.25);font-size:19px}
+.filters{display:flex;align-items:center;gap:6px;padding:12px 10px 4px;overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.sport{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px;border:1.5px solid #c8920a;border-radius:10px;background:#3a2b0a;font-weight:700;font-size:17px}
+.tab{flex:none;padding:10px 12px;font-size:17px;color:#e3d6bd;border-bottom:3px solid transparent}
+.tab.on{color:var(--yellow);border-bottom-color:var(--yellow);font-weight:700}
+.dates{display:flex;gap:4px;padding:6px 10px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:6px}
+.dates::-webkit-scrollbar{display:none}
+.dates button{flex:none;padding:10px 14px;font-size:17px;color:#e3d6bd;border-bottom:3px solid transparent}
+.dates button.on{color:var(--yellow);border-bottom-color:var(--yellow);font-weight:700}
+.leagues{display:flex;gap:8px;padding:10px;overflow-x:auto;scrollbar-width:none}
+.leagues::-webkit-scrollbar{display:none}
+.lg{flex:none;padding:12px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:500;font-size:16px;color:#f0e6d2}
+.lg.on{border-color:var(--yellow);background:#3a2b0a;color:#fff}
+.search{margin:6px 10px 0}
+.search input{width:100%;padding:13px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:16px;outline:none}
+.lhead{display:flex;justify-content:space-between;align-items:center;padding:14px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:700;font-size:19px;background:var(--bg2)}
+.lhead button{border:1.5px solid #c8920a;background:#3a2b0a;color:var(--yellow);padding:8px 14px;border-radius:999px;font-size:15px;font-weight:700}
+.ev{padding:14px 12px 16px;border-bottom:1px solid var(--line)}
+.ev .t{color:var(--muted);font-size:17px}
+.ev .m{font-size:20px;font-weight:700;text-transform:uppercase;margin:8px 0 12px;line-height:1.25}
+.odds{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.odd{background:var(--card2);border-radius:7px;padding:8px 2px;text-align:center;border:1.5px solid transparent;transition:transform .1s}
+.odd:active{transform:scale(.95)}
+.odd small{display:block;color:#e3d6bd;font-size:16px}
+.odd b{display:block;color:var(--yellow);font-size:19px;font-weight:700}
+.odd.on{background:var(--yellow);border-color:#fff}
+.odd.on small,.odd.on b{color:#1a1200}
+.empty{text-align:center;color:var(--muted);padding:46px 20px;font-size:16px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#120d07;border-top:1px solid var(--line)}
+.nav .wrap{display:grid;grid-template-columns:repeat(5,1fr)}
+.nav button{padding:9px 0 12px;color:#b8a78a;font-size:15px;position:relative}
+.nav button span{display:block;font-size:24px;line-height:1.1}
+.nav button.on{color:var(--yellow)}
+.nav .bd{position:absolute;top:2px;left:55%;background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:1px 7px}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:min(640px,100%);max-height:90vh;overflow:auto;background:var(--bg2);border-radius:22px 22px 0 0;padding:16px 14px 22px;border:1px solid var(--line);animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h2{font-size:24px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sheet h2 button{width:36px;height:36px;border-radius:50%;background:#33261a;color:#bcd}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#120d07;border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{padding:11px;border-radius:9px;font-weight:700;color:#b8a78a}.seg button.on{background:var(--head);color:#fff}
+.sel{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.sel .n{font-size:15px;font-weight:700;text-transform:uppercase}.sel .p{color:var(--muted);font-size:14px;margin-top:2px}
+.sel b{color:var(--yellow);font-size:20px}
+.sel .rm{color:#f88;font-size:20px;padding:4px 8px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 2px;font-size:17px}
+.row b{color:var(--yellow);font-size:20px}
+input.in,select.in,textarea.in{width:100%;padding:13px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:17px;outline:none}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.chips button{padding:9px 16px;border-radius:99px;background:var(--card2);font-weight:500}
+.chips button.on{background:var(--head);color:#fff}
+.go{display:block;width:100%;padding:15px;border-radius:12px;background:var(--yellow);color:#1a1200;font-weight:700;font-size:18px;margin-top:10px}
+.go:disabled{opacity:.45}
+.go.g{background:var(--card2);color:#f0e6d2}
+.msg{padding:11px 13px;border-radius:10px;margin:10px 0;font-size:15px;background:#3a1a1a;color:#ffb3b3}
+.msg.ok{background:#123a24;color:#9be8bd}.msg a{color:#fff;font-weight:700;text-decoration:underline}
+.bet{background:var(--card);border-radius:14px;margin:10px;padding:12px;border:1px solid var(--line)}
+.bet .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.chip{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:#26543a}
+.chip.won{background:#1c7a43}.chip.lost{background:#7a2020}.chip.void{background:#4a4a2a}.chip.open{background:#6b4d0e;color:#ffe9a0}
+.leg{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.leg .s{font-size:13px;color:var(--muted)}
+.leg.won b{color:var(--green)}.leg.lost b{color:#ff8b8b}
+.card{background:var(--card);border-radius:14px;margin:10px;padding:14px;border:1px solid var(--line)}
+.card h3{font-size:20px;margin-bottom:8px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tgl{width:50px;height:28px;border-radius:99px;background:#4a3a22;position:relative;flex:none}
+.tgl::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#9bb;transition:left .18s}.tgl.on{background:var(--head)}.tgl.on::after{left:25px;background:#fff}
+.sm{padding:8px 13px;border-radius:9px;font-weight:700;font-size:14px;background:#6b4d0e}.sm.red{background:#6a2222}.sm.y{background:#6b4d0e}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.lgchk{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lgchk button{padding:10px;border-radius:9px;background:var(--card2);text-align:left;font-size:14px}.lgchk button.on{background:var(--head)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--yellow);color:#1a1200;padding:12px 18px;border-radius:14px;font-weight:700;z-index:90;max-width:90%;text-align:center}
+.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em;flex:none;pointer-events:none}
+
+/* ===== Zoran-style layout ===== */
+.bar0{display:none}
+.zh{display:flex;align-items:center;gap:10px;padding:14px 14px 12px;background:#100b05;border-bottom:1px solid var(--line)}
+.ib{width:48px;height:48px;border-radius:14px;background:#2a2014;display:grid;place-items:center;font-size:24px;color:var(--ink);flex:none}
+.logo{width:50px;height:50px;border-radius:14px;background:linear-gradient(145deg,#f7d46a,#c8920a);color:#2a1d00;font-family:var(--display);font-weight:900;font-size:30px;display:grid;place-items:center;flex:none}
+.zh .brand{display:none}
+.zh{justify-content:flex-start}
+.zh .logo{margin-right:auto}
+.bellb{position:relative}
+.walp{display:flex;align-items:center;gap:10px;background:#2c2010;border:1px solid #4a3718;border-radius:16px;padding:8px 14px;text-align:left}
+.walp .ic{font-size:26px;color:var(--yellow)}
+.walp b{display:block;white-space:nowrap;font-size:17px;color:var(--yellow);line-height:1.15;font-weight:700}
+.walp small{display:block;white-space:nowrap;font-size:13px;color:var(--green);line-height:1.2}
+.tnav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;background:#1d150b;border-bottom:1px solid var(--line);padding:0 4px}
+.tnav::-webkit-scrollbar{display:none}
+.tnav button{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 14px 10px;color:#d9a62a;font-weight:700;font-size:17px;border-bottom:3px solid transparent}
+.tnav button .ic{font-size:26px}
+.tnav button.on{color:#ffd24d;border-bottom-color:var(--yellow)}
+.sbar{display:flex;align-items:center;gap:4px;padding:12px 12px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+.sbar .tab{display:flex;align-items:center;gap:9px;padding:12px 14px;font-size:22px;color:#c9b999}
+.sbar .tab.on{color:#fff;font-weight:700;border-bottom:3px solid var(--yellow)}
+.sbar .tab .ic{font-size:26px}
+.dates{border:0;margin:0;padding:12px 12px 6px;gap:10px;background:var(--bg)}
+.dates button{padding:11px 20px;border-radius:999px;background:#2c2010;border:0;color:#e9dcc3;font-weight:700;font-size:20px}
+.dates button.on{background:var(--yellow);color:#1a1200}
+.leagues{padding:6px 12px 14px;gap:12px;background:var(--bg)}
+.lg{display:flex;align-items:center;gap:10px;padding:14px 20px;border-radius:18px;background:#2a2014;border:1.5px solid #2a2014;font-size:21px;font-weight:700}
+.lg.on{background:#3a2b0a;border-color:#c8920a;color:#ffe08a}
+.lg .fl{font-size:24px}
+.lg small{color:var(--muted);font-weight:500;font-size:15px}
+.search{margin:8px 12px 0}
+.lc{margin:6px 12px 14px;background:#2a2014;border-radius:18px;overflow:hidden;border:1px solid #3d2f1a}
+.lc .lh{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#33261a;font-weight:700;font-size:19px}
+.lc .lh .fl{font-size:24px}
+.lc .lh small{color:var(--muted);font-weight:500;font-size:14px;display:block}
+.lc .lh span.x{flex:1;min-width:0}
+.lc .lh button{background:none;color:#ffd24d;font-weight:700;font-size:16px;padding:6px 4px;flex:none}
+.mc{padding:14px 16px 16px;border-top:1px solid #3d2f1a}
+.mc .tt{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:16px;margin-bottom:8px}
+.mc .tt .hot{color:#ff8a3d}
+.mc .tm{font-size:22px;font-weight:700;line-height:1.3;margin-bottom:12px}
+.mc .tm i{font-style:normal;color:var(--muted);font-weight:500;font-size:18px;padding:0 6px}
+.o3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.o3b{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.odd{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#3b2c18;border-radius:12px;padding:12px 12px}
+.o3b .odd{padding:8px 10px;background:#32261a}
+.odd small{display:inline;font-size:16px;color:#cdbb98;font-weight:700}
+.odd b{display:inline;font-size:20px;color:#ffd24d}
+.o3b .odd small{font-size:14px}.o3b .odd b{font-size:17px}
+.odd.on{background:var(--yellow)}
+.odd.on small,.odd.on b{color:#1a1200}
+.nav{background:#140e06;border-top:1px solid #3d2f1a}
+.nav .wrap{grid-template-columns:1fr 1fr 1.25fr 1fr 1fr;align-items:end}
+.nav button .ic{font-size:26px}
+.nav button.mid{padding:0 0 8px}
+.nav button.mid span{width:76px;height:76px;margin:-34px auto 4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd96a,#d69a0a);color:#2a1d00;display:grid;place-items:center;font-size:36px;border:5px solid #140e06;box-shadow:0 0 0 2px #6b4d0e}
+.nav button.mid{color:#d9a62a}
+.nav .bd{left:58%;top:-26px;z-index:2}
+.drawer{position:fixed;inset:0;z-index:70;display:flex}
+.drawer[hidden]{display:none}
+.dbg{flex:1;background:rgba(0,0,0,.62)}
+.dpanel{order:-1;width:min(82%,360px);background:#20180e;overflow:auto;border-right:1px solid #3d2f1a;animation:slideR .2s ease-out}
+@keyframes slideR{from{transform:translateX(-30px);opacity:0}}
+.dpanel .dh{display:flex;justify-content:space-between;align-items:center;padding:22px 20px;border-bottom:1px solid #3d2f1a;font-size:26px;font-weight:900;color:#f2b705;font-family:var(--display)}
+.dpanel .dh button{font-size:24px;color:#d9a62a}
+.dpanel h4{display:flex;justify-content:space-between;padding:22px 20px 8px;color:#f2b705;font-size:19px;font-weight:700}
+.dpanel h4 small{color:var(--muted);font-weight:500}
+.dpanel .di{display:flex;align-items:center;gap:16px;width:100%;padding:16px 20px;font-size:21px;font-weight:500;text-align:left;border-bottom:1px solid #2d2211}
+.dpanel .di .fl{width:44px;height:44px;border-radius:50%;background:#2d2211;display:grid;place-items:center;font-size:26px;flex:none}
+.dpanel .di span.n{flex:1;min-width:0}
+.dpanel .di small{color:var(--muted);font-size:15px}
+.dpanel .di .ar{color:#9b8960}
+.dpanel .sec{padding:18px 20px 6px;color:#a89678;font-size:15px;font-weight:700;letter-spacing:.06em}
+
+.fab{position:fixed;right:16px;bottom:112px;z-index:40;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd96a,#d69a0a);color:#2a1d00;display:grid;place-items:center;font-size:30px;box-shadow:0 8px 24px rgba(0,0,0,.45);border:3px solid #140e06}
+.fab i{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-style:normal;font-size:13px;font-weight:700;border-radius:99px;padding:1px 7px}
+.sbar{padding-top:4px}
+.sbar .tab{font-size:19px}
+.sheet{max-height:88vh}
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/></symbol>
+<symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7l4.5 3.3-1.7 5.2H9.2l-1.7-5.2zM12 7V2.2M16.5 10.3l4.6-1.4M14.8 15.5l2.8 3.9M9.2 15.5l-2.8 3.9M7.5 10.3 2.9 8.9"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10"/></symbol>
+<symbol id="i-game" viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.68-7.26A4 4 0 0 0 17.32 5z"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3zM12 9v4M12 17h.01"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5M17 14h.01"/></symbol>
+<symbol id="i-fire2" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+<symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<div id="sp">
+  <div class="filters sbar"><button class="tab" id="sBtn" aria-label="Search"><svg class="ic"><use href="#i-search"/></svg></button><button class="tab on" data-t="all"><svg class="ic"><use href="#i-ball"/></svg> Football</button><button class="tab" id="hBtn"><svg class="ic"><use href="#i-receipt"/></svg> My bets</button></div>
+  <div class="search" id="sBox" hidden><input id="q" placeholder="Search team or league…"></div>
+  <div class="dates" id="dates"></div>
+  <div class="leagues" id="leagues"></div>
+  <div id="events"></div>
+</div>
+<button class="fab" id="fab" hidden aria-label="Bet slip"><svg class="ic"><use href="#i-receipt"/></svg><i id="bd">0</i></button>
+<div id="sheetHost"></div>`;
+  const $ = (id) => root.getElementById(id);
+  const goGames = (h) => { if (h === '#wallet') setTab('wallet'); };
+  const when = (iso) => { const d = new Date(iso), p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const ISO = { spain:'ES', germany:'DE', italy:'IT', france:'FR', netherlands:'NL', portugal:'PT', belgium:'BE', turkey:'TR', brazil:'BR', argentina:'AR', usa:'US', 'united states':'US', ethiopia:'ET', greece:'GR', russia:'RU', ukraine:'UA', switzerland:'CH', austria:'AT', denmark:'DK', sweden:'SE', norway:'NO', poland:'PL', croatia:'HR', mexico:'MX', japan:'JP', 'saudi arabia':'SA', egypt:'EG', morocco:'MA', nigeria:'NG', ghana:'GH', kenya:'KE', 'south africa':'ZA', ireland:'IE', czechia:'CZ', 'czech republic':'CZ', romania:'RO', serbia:'RS', scotland:'', england:'', wales:'' };
+const flagOf = (c) => {
+  const k = String(c || '').trim().toLowerCase();
+  if (k === 'england') return '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+  if (k === 'scotland') return '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';
+  if (k === 'wales') return '\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}';
+  const code = ISO[k];
+  return code ? String.fromCodePoint(...[...code].map((ch) => 127397 + ch.charCodeAt(0))) : '\u{1F30D}';
+};
+const NAME = { '1': 'Home win', X: 'Draw', '2': 'Away win', '1X': 'Home or draw', '12': 'Home or away', X2: 'Draw or away' };
+const MK = ['1', 'X', '2', '1X', '12', 'X2'];
+
+
+  const info = { balance: 0, min: 10, max: 5000, maxPayout: 50000, maxLegs: 20, enabled: true, name: 'Sports' };
+  let events = [], leagues = [], slip = [], mode = 'single', stake = 10;
+  const F = { tab: 'all', day: 'all', league: '', q: '' };
+  function paintBal() {   // keep the balance pill at the top in step after a bet
+    api(`/api/mini/${BOT}/wallets`).then((d) => { if (d && d.aviator && typeof d.aviator.balance !== 'undefined') $b().innerHTML = `<svg class="ico"><use href="#i-plane"/></svg> ${fmt(d.aviator.balance)} ETB`; }).catch(() => {});
+  }
+  const $b = () => document.getElementById('balPill');
+  function fabPaint() { $('fab').hidden = !slip.length || document.getElementById('viewLobby').hidden || host.hidden; }
+  window.spFabPaint = fabPaint;
+  function dayRange(day) {
+  if (day === 'all') return {};
+  const hm = /^h(\d+)$/.exec(day); if (hm) return { from: new Date().toISOString(), to: new Date(Date.now() + Number(hm[1]) * 3600000).toISOString() };
+  const d = day === 'today' ? new Date() : new Date(day); d.setHours(0, 0, 0, 0);
+  const to = new Date(d); to.setDate(to.getDate() + 1);
+  return { from: (day === 'today' ? new Date() : d).toISOString(), to: to.toISOString() };
+}
+function paintDates() {
+  const days = [['all', 'All'], ['h1', '1H'], ['h3', '3H'], ['h6', '6H'], ['h12', '12H'], ['today', 'Today']];
+  for (let i = 1; i <= 5; i++) { const d = new Date(); d.setDate(d.getDate() + i); d.setHours(0, 0, 0, 0); days.push([d.toISOString(), i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' })]); }
+  $('dates').innerHTML = days.map(([k, l]) => `<button data-d="${k}" class="${F.day === k ? 'on' : ''}">${l}</button>`).join('') + `<button data-d="pick"><svg class="ic"><use href="#i-cal"/></svg> Date</button>`;
+}
+$('dates').onclick = (e) => {
+  const b = e.target.closest('button[data-d]'); if (!b) return;
+  if (b.dataset.d === 'pick') { const inp = document.createElement('input'); inp.type = 'date'; inp.style.cssText = 'position:fixed;opacity:0;pointer-events:none'; document.body.appendChild(inp); inp.onchange = () => { if (inp.value) { F.day = new Date(`${inp.value}T00:00:00`).toISOString(); F.tab = 'all'; loadEvents(); } inp.remove(); }; if (inp.showPicker) inp.showPicker(); else inp.click(); return; }
+  F.day = b.dataset.d; loadEvents();
+};
+function setTab(t) {
+  F.tab = t; F.day = 'all'; F.league = '';
+  document.querySelectorAll('#tnav button[data-g="pre"],#tnav button[data-g="top"]').forEach((x) => x.classList.toggle('on', x.dataset.g === (t === 'top' ? 'top' : 'pre')));
+  loadEvents();
+}
+
+  $('sBtn').onclick = () => { $('sBox').hidden = !$('sBox').hidden; if (!$('sBox').hidden) $('q').focus(); };
+  $('hBtn').onclick = () => showHist();
+  $('fab').onclick = () => openSlip();
+  $('q').oninput = () => { F.q = $('q').value.trim(); clearTimeout($('q').t); $('q').t = setTimeout(loadEvents, 350); };
+  async function loadEvents() {
+  paintDates();
+  $('events').innerHTML = '<div class="empty">Loading matches…</div>';
+  try {
+    const r = dayRange(F.day); const p = new URLSearchParams();
+    if (r.from) p.set('from', r.from); if (r.to) p.set('to', r.to); if (F.tab === 'top') p.set('top', '1'); if (F.league) p.set('league', F.league); if (F.q) p.set('q', F.q);
+    const d = await api(`/api/mini/${BOT}/sports/events?${p}`);
+    events = d.events;
+    if (!F.league) leagues = d.leagues;
+    // keep the slip's odds in step with the latest odds
+    slip.forEach((s) => { const e = events.find((x) => x.id === s.event_id); if (e) s.odds = e.odds[s.market]; });
+    paintLeagues(); paintEvents(); paintSlipBadge();
+  } catch (e) { $('events').innerHTML = `<div class="empty">${esc(e.message)}<br><br><button class="go" style="width:auto;display:inline-block;padding:10px 20px" id="retry">Retry</button></div>`; $('retry').onclick = loadEvents; }
+}
+function paintLeagues() {
+  $('leagues').innerHTML = `<button class="lg ${F.league ? '' : 'on'}" data-l="">All Leagues</button>` + leagues.map((l) => `<button class="lg ${F.league === l.key ? 'on' : ''}" data-l="${esc(l.key)}"><span class="fl">${flagOf(l.country)}</span>${esc(l.name)} <small>${l.count}</small></button>`).join('');
+}
+$('leagues').onclick = (e) => { const b = e.target.closest('button[data-l]'); if (!b) return; F.league = b.dataset.l; loadEvents(); };
+const isDay = (iso) => { const d = new Date(iso), n = new Date(); return d.toDateString() === n.toDateString() ? 'Today' : d.toDateString() === new Date(n.getTime() + 864e5).toDateString() ? 'Tomorrow' : ''; };
+function paintEvents() {
+  if (!events.length) { $('events').innerHTML = `<div class="empty">${info.enabled ? 'No matches here right now.<br>Try another day or league.' : 'Sports betting is switched off.'}</div>`; return; }
+  const oddBtn = (e, m) => `<button class="odd ${slip.some((s) => s.event_id === e.id && s.market === m) ? 'on' : ''}" data-e="${e.id}" data-m="${m}"><small>${m}</small><b>${e.odds[m].toFixed(2)}</b></button>`;
+  let html = '', last = null, open = false;
+  for (const e of events) {
+    const k = e.league_key || e.league;
+    if (k !== last) {
+      if (open) html += '</div>';
+      last = k; open = true;
+      html += `<div class="lc"><div class="lh"><span class="fl">${flagOf(e.country)}</span><span class="x">${esc(e.league)}${e.country ? `<small>${esc(e.country)}</small>` : ''}</span>${F.league ? '' : `<button data-all="${esc(k)}">All matches ›</button>`}</div>`;
+    }
+    const dy = isDay(e.kickoff), tm = when(e.kickoff).slice(-5);
+    html += `<div class="mc"><div class="tt"><span>${dy ? dy + ' · ' + tm : when(e.kickoff)}</span>${e.top ? '<span class="hot"><svg class="ic"><use href="#i-flame"/></svg> Hot</span>' : ''}</div>
+      <div class="tm">${esc(e.home)}<i>vs</i>${esc(e.away)}</div>
+      <div class="o3">${['1', 'X', '2'].map((m) => oddBtn(e, m)).join('')}</div>
+      <div class="o3b">${['1X', '12', 'X2'].map((m) => oddBtn(e, m)).join('')}</div></div>`;
+  }
+  if (open) html += '</div>';
+  $('events').innerHTML = html;
+}
+$('events').onclick = (e) => {
+  const a = e.target.closest('button[data-all]'); if (a) { F.league = a.dataset.all; loadEvents(); return; }
+  const b = e.target.closest('button.odd'); if (!b) return;
+  const id = Number(b.dataset.e), m = b.dataset.m, ev = events.find((x) => x.id === id); if (!ev) return;
+  const i = slip.findIndex((s) => s.event_id === id);
+  if (i >= 0 && slip[i].market === m) slip.splice(i, 1);
+  else if (i >= 0) slip[i] = { ...slip[i], market: m, odds: ev.odds[m] };
+  else if (slip.length >= info.maxLegs) return toast(`You can choose up to ${info.maxLegs} matches.`);
+  else slip.push({ event_id: id, market: m, odds: ev.odds[m], home: ev.home, away: ev.away });
+  paintEvents(); paintSlipBadge();
+};
+function paintSlipBadge() { $('bd').textContent = slip.length; fabPaint(); }
+
+
+  function showHist() {
+    openSheet('<h2>My bets <button data-x><svg class="ic"><use href="#i-x"/></svg></button></h2><div id="hist"></div>');
+    loadHist();
+  }
+  /* ---------------- slip ---------------- */
+function openSheet(html) {
+  $('sheetHost').innerHTML = `<div class="sheetbg" id="sbg"><div class="sheet">${html}</div></div>`;
+  $('sbg').onclick = (e) => { if (e.target.id === 'sbg' || e.target.closest('[data-x]')) $('sheetHost').innerHTML = ''; };
+  return $('sheetHost').querySelector('.sheet');
+}
+function openSlip(note) {
+  if (!slip.length) { openSheet('<h2>Bet slip <button data-x><svg class="ic"><use href="#i-x"/></svg></button></h2><div class="empty">Your slip is empty.<br>Tap odds to add matches.</div>'); return; }
+  if (slip.length < 2) mode = 'single';
+  const total = slip.reduce((p, s) => p * s.odds, 1);
+  const n = mode === 'multi' ? 1 : slip.length;
+  const potential = mode === 'multi' ? Math.min(stake * total, info.maxPayout) : slip.reduce((s, l) => s + Math.min(stake * l.odds, info.maxPayout), 0);
+  const sh = openSheet(`<h2>Bet slip (${slip.length}) <button data-x><svg class="ic"><use href="#i-x"/></svg></button></h2>
+    <div class="seg"><button data-md="single" class="${mode === 'single' ? 'on' : ''}">Single</button><button data-md="multi" class="${mode === 'multi' ? 'on' : ''}" ${slip.length < 2 ? 'disabled style="opacity:.4"' : ''}>Multi</button></div>
+    ${slip.map((s, i) => `<div class="sel"><div><div class="n">${esc(s.home)} v ${esc(s.away)}</div><div class="p">${NAME[s.market]} (${s.market})</div></div><div style="display:flex;align-items:center;gap:4px"><b>${s.odds.toFixed(2)}</b><button class="rm" data-rm="${i}"><svg class="ic"><use href="#i-x"/></svg></button></div></div>`).join('')}
+    <label>Stake ${mode === 'single' && slip.length > 1 ? '(for each match)' : ''}</label>
+    <input class="in" id="stk" type="number" inputmode="decimal" value="${stake}">
+    <div class="chips" id="qs">${[info.min, info.min * 5, info.min * 10, info.min * 50].map((v) => `<button data-v="${v}">${v}</button>`).join('')}</div>
+    ${mode === 'multi' ? `<div class="row"><span>Total odds</span><b>${total.toFixed(2)}</b></div>` : ''}
+    <div class="row"><span>Total stake</span><b>${fmt(stake * n)}</b></div>
+    <div class="row"><span>Possible win</span><b>${fmt(potential)}</b></div>
+    <div id="sm">${note ? `<div class="msg">${esc(note)}</div>` : ''}</div>
+    <button class="go" id="place">Place bet · ${fmt(stake * n)} ETB</button>
+    <button class="go g" id="clr">Clear slip</button>`);
+  sh.onclick = (e) => {
+    const md = e.target.closest('[data-md]'); if (md && !md.disabled) { mode = md.dataset.md; openSlip(); }
+    const rm = e.target.closest('[data-rm]'); if (rm) { slip.splice(Number(rm.dataset.rm), 1); paintEvents(); paintSlipBadge(); openSlip(); }
+    const q = e.target.closest('#qs button'); if (q) { stake = Number(q.dataset.v); openSlip(); }
+  };
+  $('stk').onchange = () => { stake = Number($('stk').value) || info.min; openSlip(); };
+  $('clr').onclick = () => { slip = []; paintEvents(); paintSlipBadge(); $('sheetHost').innerHTML = ''; };
+  $('place').onclick = async () => {
+    stake = Number($('stk').value) || info.min; const b = $('place'); b.disabled = true; $('sm').innerHTML = '';
+    if (stake < info.min || stake > info.max) { $('sm').innerHTML = `<div class="msg">Stake between ${info.min} and ${info.max} ETB.</div>`; b.disabled = false; return; }
+    try {
+      const r = await api(`/api/mini/${BOT}/sports/bet`, 'POST', { kind: mode, stake, legs: slip.map((s) => ({ event_id: s.event_id, market: s.market, odds: s.odds })) });
+      info.balance = r.balance; info.reg_bonus = Number(r.reg_bonus) || 0; paintBal(); slip = []; paintEvents(); paintSlipBadge();
+      $('sheetHost').innerHTML = `<div class="sheetbg"><div class="sheet"><div style="text-align:center;padding:14px"><div style="color:var(--green)"><svg class="ic" style="width:54px;height:54px"><use href="#i-check"/></svg></div><h2 style="justify-content:center;margin-top:6px">Bet placed</h2><p style="color:var(--muted)">${r.tickets} ticket${r.tickets > 1 ? 's' : ''} · ${fmt(r.total_stake)} ETB</p><button class="go" id="ok">Done</button><button class="go g" id="hh">See my bets</button></div></div></div>`;
+      $('ok').onclick = () => { $('sheetHost').innerHTML = ''; }; $('hh').onclick = () => { $('sheetHost').innerHTML = ''; showHist(); };
+    } catch (err) {
+      const changed = /odds changed|no longer open/i.test(err.message); if (changed) await loadEvents();
+      $('sm').innerHTML = `<div class="msg">${esc(err.message)}${/wallet|deposit/i.test(err.message) ? ` <a href="games?b=${encodeURIComponent(BOT)}#wallet">Deposit</a>` : ''}</div>`; b.disabled = false;
+      if (changed) { const keep = $('sm').innerHTML; openSlip(err.message); }
+    }
+  };
+}
+
+/* ---------------- histories ---------------- */
+async function loadHist() {
+  $('hist').innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const { bets } = await api(`/api/mini/${BOT}/sports/my-bets`);
+    $('hist').innerHTML = bets.length ? bets.map((b) => `<div class="bet"><div class="h"><b>${b.kind === 'multi' ? 'Multi' : 'Single'} · ${when(b.at)}</b><span class="chip ${b.status}">${b.status === 'open' ? 'Waiting' : b.status === 'won' ? 'Won' : b.status === 'lost' ? 'Lost' : 'Refunded'}</span></div>
+      ${b.legs.map((l) => `<div class="leg ${l.status}"><div><div style="text-transform:uppercase">${esc(l.home)} v ${esc(l.away)}${l.rh != null ? ` (${l.rh}-${l.ra})` : ''}</div><div class="s">${NAME[l.market]} (${l.market}) · ${when(l.kickoff)}</div></div><b>${l.odds.toFixed(2)}</b></div>`).join('')}
+      <div class="row"><span>Stake</span><b>${fmt(b.stake)}</b></div><div class="row"><span>Odds</span><b>${b.total_odds.toFixed(2)}</b></div>
+      <div class="row"><span>${b.status === 'open' ? 'Possible win' : 'Paid out'}</span><b>${fmt(b.status === 'open' ? b.potential : b.payout)}</b></div></div>`).join('') : '<div class="empty">No bets yet.</div>';
+  } catch (e) { $('hist').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+
+  window.spCat = (c) => { const on = info.enabled && (c === 'all' || c === 'sports'); host.hidden = !on; document.getElementById('spTitle').hidden = !on; fabPaint(); };
+  api(`/api/mini/${BOT}/sports/info`).then((r) => {
+    Object.assign(info, r); stake = Math.max(info.min, stake);
+    if (!info.enabled) { host.hidden = true; document.getElementById('spTitle').hidden = true; const c = document.querySelector('#cats button[data-cat="sports"]'); if (c) c.hidden = true; return; }
+    host.hidden = false; document.getElementById('spTitle').hidden = false; loadEvents();
+  }).catch(() => {});
+})();
 
 /* ================================================================= */
 (function init() {
