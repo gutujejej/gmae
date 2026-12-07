@@ -66,7 +66,15 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
   // Chat clearing: old messages disappear on their own, and the bot admin can clear or delete messages.
   const CHAT_TTL_MS = Math.max(1, Number(process.env.AVIATOR_CHAT_TTL_MIN) || 30) * 60 * 1000;
   const CHAT_MODS = String(process.env.CHAT_MOD_IDS || '').split(',').map((x) => Number(x.trim())).filter(Boolean);
-  const isChatMod = (a) => { const id = Number(a.user.id); return CHAT_MODS.includes(id) || Number(a.entry.row.store_admin_telegram_id) === id; };
+  // admin = the bot's main admin, anyone added in the app's Admin tab (game_admins), or an ID in CHAT_MOD_IDS
+  async function isChatMod(a) {
+    const id = Number(a.user.id), row = a.entry.row;
+    if (CHAT_MODS.includes(id) || Number(row.admin_telegram_id) === id || Number(row.store_admin_telegram_id) === id) return true;
+    try {
+      const { data } = await db.from('game_admins').select('telegram_id').eq('bot_id', row.id).eq('telegram_id', id).maybeSingle();
+      return !!data;
+    } catch (e) { return false; }
+  }
 
   /* ---------------------------------------------------------------- */
   /* live stream                                                       */
@@ -374,9 +382,9 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
   /* ---------------------------------------------------------------- */
   setInterval(() => { if (clients.size) broadcast('online', { online: clients.size }); }, 5000).unref();
 
-  app.post('/api/mini/:botId/aviator/chat', (req, res) => {
+  app.post('/api/mini/:botId/aviator/chat', async (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
-    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can post here.'); // chat is read-only for players
+    if (!(await isChatMod(a))) return fail(res, 403, 'Only the admin can post here.'); // chat is read-only for players
     const key = `${a.entry.row.id}:${a.user.id}`;
     const text = String((req.body && req.body.text) || '')
       .replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -397,20 +405,20 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
     if (gone.length) broadcast('chat_clear', { ids: gone });
   }, 30000).unref();
 
-  app.get('/api/mini/:botId/aviator/chat/mod', (req, res) => {
+  app.get('/api/mini/:botId/aviator/chat/mod', async (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
-    res.json({ mod: isChatMod(a), ttl_min: Math.round(CHAT_TTL_MS / 60000) });
+    res.json({ mod: await isChatMod(a), ttl_min: Math.round(CHAT_TTL_MS / 60000) });
   });
-  app.post('/api/mini/:botId/aviator/chat/clear', (req, res) => {
+  app.post('/api/mini/:botId/aviator/chat/clear', async (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
-    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can clear the chat.');
+    if (!(await isChatMod(a))) return fail(res, 403, 'Only the admin can clear the chat.');
     chat.length = 0;
     broadcast('chat_clear', { all: true });
     res.json({ ok: true });
   });
-  app.post('/api/mini/:botId/aviator/chat/delete', (req, res) => {
+  app.post('/api/mini/:botId/aviator/chat/delete', async (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
-    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can delete messages.');
+    if (!(await isChatMod(a))) return fail(res, 403, 'Only the admin can delete messages.');
     const id = parseInt(req.body && req.body.id, 10), i = chat.findIndex((m) => m.id === id);
     if (i >= 0) { chat.splice(i, 1); broadcast('chat_clear', { ids: [id] }); }
     res.json({ ok: true });
@@ -443,9 +451,9 @@ module.exports = function attachAviator(app, db, { miniAuth, requireAdmin }) {
     }
     return false;
   }
-  app.post('/api/mini/:botId/aviator/rain', (req, res) => {
+  app.post('/api/mini/:botId/aviator/rain', async (req, res) => {
     const a = miniAuth(req, res); if (!a) return;
-    if (!isChatMod(a)) return fail(res, 403, 'Only the admin can start a rain.');
+    if (!(await isChatMod(a))) return fail(res, 403, 'Only the admin can start a rain.');
     if (rain) return fail(res, 409, 'A rain is already running.');
     const total = r2(req.body && req.body.total), winners = parseInt(req.body && req.body.winners, 10);
     const secs = Math.max(10, Math.min(300, parseInt(req.body && req.body.seconds, 10) || 30));
