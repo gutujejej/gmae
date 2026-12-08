@@ -320,7 +320,11 @@ module.exports = function attachWalletBot(app, db, { requireAdmin, MINIAPP_BASE 
     const key = pendKey(row.id, q.from.id);
 
     if (data.startsWith('dep_bank:')) {
-      const bank = BANKS[data.slice('dep_bank:'.length)];
+      // use the account set for THIS bot in the admin page (same as the mini app deposit screen); the numbers in BANKS are only the fallback
+      const bKey = data.slice('dep_bank:'.length), base = BANKS[bKey];
+      const bank = base && bKey === 'telebirr'
+        ? { ...base, number: String(row.deposit_phone || '').trim() || base.number, holder: String(row.deposit_holder || '').trim() || base.holder }
+        : base;
       if (!bank) { await bot.answerCallbackQuery(q.id); return true; }
       const lang = getLang(row.id, q.from.id);
       pending.set(key, { step: 'awaiting_deposit_amount', bank: data.slice('dep_bank:'.length) });
