@@ -1,59 +1,128 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="am"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lobby Wallet</title>
+<title>Wallet</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap">
 <style>
-:root{--bg:#17232F;--card:#243140;--line:#2d3d4f;--y:#FFD02F;--tx:#fff;--mu:#8795a5;color-scheme:dark}
-*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--tx);font:15px Roboto,system-ui,sans-serif;max-width:480px;margin:0 auto;padding:14px 12px 40px}
-.bal{background:var(--card);border-radius:14px;padding:16px;text-align:center}.bal small{color:var(--mu)}.bal b{display:block;font-size:30px;margin-top:4px}
-.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;height:38px;border-radius:19px;background:var(--card);color:#fff;border:0;font-weight:600}.tabs .on{background:var(--y);color:#1a2430}
-.card{background:var(--card);border-radius:14px;padding:14px;display:grid;gap:10px}
-label{color:var(--mu);font-size:13px}input,textarea,select{width:100%;background:#1b2836;border:1px solid var(--line);border-radius:10px;color:#fff;padding:11px;font:inherit}
-textarea{min-height:70px;resize:vertical}.go{height:46px;border:0;border-radius:12px;background:var(--y);color:#1a2430;font-weight:700;font-size:15px}.go:disabled{opacity:.5}
-.to{display:flex;justify-content:space-between;align-items:center;background:#1b2836;border-radius:10px;padding:10px;gap:8px}.to b{font-size:17px;letter-spacing:.5px}.to button{background:var(--y);border:0;border-radius:8px;padding:6px 12px;font-weight:700}
-.row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:13px}.row:first-child{border-top:0}.s-approved,.s-paid{color:#4ade80}.s-pending{color:var(--y)}.s-rejected{color:#f87171}
-.msg{min-height:20px;font-size:13px;text-align:center}.hide{display:none}.back{color:var(--mu);background:none;border:0;margin-bottom:8px}
+:root{--bg:#17232F;--card:#243140;--in:#1f2c3b;--line:#2d3d4f;--y:#FFC62F;--tx:#fff;--mu:#8795a5;--g:#22c55e;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--tx);font:15px Roboto,'Noto Sans Ethiopic',system-ui,sans-serif;max-width:480px;margin:0 auto;min-height:100dvh;padding:14px 16px 40px}
+button,input{font:inherit;color:inherit;border:0;outline:0;background:none}button{cursor:pointer}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.rb{width:44px;height:44px;border-radius:50%;background:#34382f;display:grid;place-items:center;flex:none}.rb svg{width:22px;height:22px}
+.top h1{font:700 22px 'Noto Sans Ethiopic'}.top small{display:block;color:var(--mu);font:400 14px 'Noto Sans Ethiopic';margin-top:3px}.top .x{margin-left:auto;background:#2b3a4c}
+.bal{background:var(--card);border-radius:20px;padding:20px}.bal small{color:var(--mu);font:400 14px 'Noto Sans Ethiopic'}.bal .eye{float:right;color:var(--mu)}
+.bal b{display:block;font:700 40px Roboto;margin:12px 0 18px}
+.two{display:flex;gap:14px}.two button{flex:1;height:52px;border-radius:14px;font:700 16px 'Noto Sans Ethiopic'}.dep{background:var(--y);color:#1a2430}.wdr{background:#43453f}
+h3{font:600 15px 'Noto Sans Ethiopic';color:var(--mu);margin:26px 4px 10px}
+.tx{display:flex;align-items:center;gap:14px;padding:12px 4px}.ti{width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--g);flex:none}.ti.o{color:#f87171}
+.tm{flex:1;min-width:0}.tm b{display:block;font:700 18px 'Noto Sans Ethiopic'}.tm span{display:block;color:var(--mu);font-size:13.5px;margin-top:2px}
+.ta{text-align:right}.ta b{display:block;font:700 19px Roboto;color:var(--g)}.ta .o{color:#f87171}
+.st{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:8px;font:500 13px Roboto;letter-spacing:.3px;background:#14352a;color:var(--g);border:1px solid #1d5a41}
+.st.p{background:#3a3217;color:var(--y);border-color:#6b5a1d}.st.r{background:#3a1b1b;color:#f87171;border-color:#6b2a2a}
+label.t{display:block;font:700 17px 'Noto Sans Ethiopic';margin:22px 2px 10px}
+.sel{background:var(--card);border:1px solid var(--line);border-radius:12px;height:62px;display:flex;align-items:center;gap:12px;padding:0 16px;width:100%;font-size:18px}
+.sel select{flex:1;background:none;color:#fff;font-size:18px;appearance:none;height:100%}.sel select option{color:#000}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px}
+.in{background:var(--in);border:1px solid var(--line);border-radius:14px;height:62px;padding:0 20px;width:100%;font-size:24px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.chips button{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--line);background:none;font-size:17px}.chips button.on{border-color:var(--y);background:#3a3520}
+.chips.w button{flex:1 1 30%;border-radius:10px;border:0;background:#43453f;height:48px;font-size:16px}.chips.w button.on{background:var(--y);color:#1a2430}
+.nums{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.num{position:relative;min-width:46%;flex:1 1 46%;padding:14px 18px;border-radius:14px;background:var(--in);border:1px solid var(--line);text-align:left}
+.num b{display:block;font:500 20px Roboto}.num span{color:var(--mu);font-size:14px}.num.on{border:2px solid var(--y);background:#3d3a2d}.num i{position:absolute;right:12px;top:6px;color:var(--mu);font-style:normal;font-size:20px}
+.note{color:#b9c3cf;font-size:15px;line-height:1.55;margin:14px 0 18px}
+.go{width:100%;height:60px;border-radius:16px;background:var(--y);color:#1a2430;font:700 19px 'Noto Sans Ethiopic'}.go:disabled{opacity:.5}
+.msg{text-align:center;font-size:14px;min-height:20px;margin-top:12px}
+.to{display:flex;justify-content:space-between;align-items:center;background:var(--in);border-radius:14px;padding:14px 16px;gap:8px;margin:10px 0}.to b{font:700 22px Roboto}.to button{background:var(--y);color:#1a2430;border-radius:9px;padding:8px 14px;font-weight:700}
+textarea{width:100%;min-height:84px;background:var(--in);border:1px solid var(--line);border-radius:14px;padding:14px;color:#fff;font:inherit;resize:vertical}
+.rng{display:flex;justify-content:space-between;color:var(--mu);font-size:15px;gap:10px;text-align:right}
+.hide{display:none}.em{color:var(--mu);text-align:center;padding:26px 0}
 </style></head><body>
-<button class="back" id="back">← Lobby</button>
-<div class="bal"><small>Wallet</small><b id="bal">…</b></div>
-<div class="tabs"><button data-t="dep" class="on">Deposit</button><button data-t="wd">Withdraw</button><button data-t="hist">History</button></div>
-
-<div id="dep" class="card">
-  <div><label>Method</label><select id="dm"><option value="telebirr">Telebirr</option><option value="cbe">CBE</option></select></div>
-  <div><label>Send the money to</label><div class="to"><b id="to">…</b><button id="cp">Copy</button></div><small id="nm" style="color:var(--mu)"></small></div>
-  <div><label>Transaction number, or paste the full payment SMS</label><textarea id="ref"></textarea></div>
-  <div><label>Amount (ETB) — optional if it is in the SMS</label><input id="amt" type="number" inputmode="decimal"></div>
-  <button class="go" id="dgo">Confirm deposit</button><div class="msg" id="dmsg"></div>
+<!-- WALLET -->
+<div id="v-wallet">
+  <div class="top"><button class="rb" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 5l-7 7 7 7"/></svg></button><div><h1>የእኔ ዋሌት</h1><small>ገንዘብዎን ያስተዳድሩ</small></div></div>
+  <div class="bal"><button class="eye" id="eye">👁</button><small>ቀሪ ሂሳብ (ሊወጣ የሚችል)</small><b id="bal">ETB …</b>
+    <div class="two"><button class="dep" id="goDep">+ አስገባ</button><button class="wdr" id="goWd">− አውጣ</button></div></div>
+  <h3>ቅርብ ጊዜ ግብይቶች</h3><div id="txs"><div class="em">…</div></div>
 </div>
 
-<div id="wd" class="card hide">
-  <div><label>Method</label><select id="wm"><option value="telebirr">Telebirr</option><option value="cbe">CBE</option></select></div>
-  <div><label id="wal">Telebirr phone number</label><input id="wacc" inputmode="numeric"></div>
-  <div><label>Amount (ETB)</label><input id="wamt" type="number" inputmode="decimal"></div>
-  <small id="wlim" style="color:var(--mu)"></small>
-  <button class="go" id="wgo">Request withdrawal</button><div class="msg" id="wmsg"></div>
+<!-- DEPOSIT step 1 -->
+<div id="v-dep" class="hide">
+  <div class="top"><button class="rb" data-go="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 5l-7 7 7 7"/></svg></button><div><h1>ገንዘብ ያስገቡ</h1><small>ወደ ዋሌትዎ ገንዘብ ይጨምሩ</small></div><button class="rb x" id="x1">✕</button></div>
+  <label class="t" style="margin-top:0">የመክፈያ ዘዴ ይምረጡ</label>
+  <div class="sel"><select id="dm"></select></div>
+  <div class="box" style="margin-top:24px">
+    <label class="t" style="margin-top:0;font-size:16px">የሚያስገቡት መጠን (ብር)</label>
+    <input class="in" id="amt" type="number" inputmode="decimal" value="100">
+    <div class="chips" id="dchips"></div>
+    <label class="t" style="font-size:16px;margin-top:6px">ክፍያውን ለመላክ የሚጠቀሙትን የስልክ ቁጥር ያስገቡ።</label>
+    <div class="nums" id="nums"></div>
+    <input class="in hide" id="newnum" inputmode="numeric" placeholder="09XXXXXXXX" style="font-size:20px">
+    <p class="note">ክፍያው ከመረጡት ቁጥር እና በትክክል ከለጹት መጠን ጋር መዛመድ አለበት። The payment must come from this phone, after you press Continue.</p>
+    <button class="go" id="cont">ቀጥል</button><div class="msg" id="m1"></div>
+  </div>
 </div>
 
-<div id="hist" class="card hide"></div>
+<!-- DEPOSIT step 2 -->
+<div id="v-dep2" class="hide">
+  <div class="top"><button class="rb" data-go="dep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 5l-7 7 7 7"/></svg></button><div><h1>ክፍያ ያረጋግጡ</h1><small id="d2s"></small></div><button class="rb x" id="x2">✕</button></div>
+  <div class="box">
+    <label class="t" style="margin-top:0;font-size:16px">1. ይህን ቁጥር ላይ ይላኩ</label>
+    <div class="to"><b id="to">…</b><button id="cp">Copy</button></div><small id="nm" style="color:var(--mu)"></small>
+    <label class="t" style="font-size:16px">2. Transaction number ወይም SMS ይለጥፉ</label>
+    <textarea id="ref" placeholder="DK50QP6S5A"></textarea>
+    <p class="note"></p><button class="go" id="dgo">አረጋግጥ</button><div class="msg" id="m2"></div>
+  </div>
+</div>
+
+<!-- WITHDRAW -->
+<div id="v-wd" class="hide">
+  <div class="top"><button class="rb" data-go="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 5l-7 7 7 7"/></svg></button><div><h1>የገንዘብ ወጪ</h1><small>ከዋሌት ገንዘብ ያውጡ</small></div><button class="rb x" id="x3">✕</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin:6px 2px 10px"><label class="t" style="margin:0">መጠን</label><div class="rng"><span id="rng"></span></div></div>
+  <input class="in" id="wamt" type="number" inputmode="decimal" value="100" style="border-radius:12px">
+  <p style="color:var(--mu);font-size:14px;margin:12px 4px">ቀሪ ሂሳብ: <span id="wbal"></span></p>
+  <div class="chips w" id="wchips"></div>
+  <label class="t">የሚገባልዎት የቴሌ ብር ስልክ ቁጥር</label>
+  <input class="in" id="wacc" inputmode="numeric" placeholder="09XXXXXXXX" style="font-size:22px">
+  <button class="go" id="wgo" style="margin-top:28px">ገንዘብ አውጣ</button><div class="msg" id="m3"></div>
+</div>
+
 <script>
 const API_URL='https://gmae-production-90b6f4b7.up.railway.app',BOT=new URLSearchParams(location.search).get('b'),TG=window.Telegram&&Telegram.WebApp,$=i=>document.getElementById(i);
 if(TG){TG.ready();TG.expand()}
-let C=null;
+const LS=k=>'gl_'+BOT+'_'+k,get=(k,d)=>{try{return JSON.parse(localStorage.getItem(LS(k)))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(LS(k),JSON.stringify(v))}catch(e){}};
+let C=null,BAL=0,show=true,sender=null,amt=100;
 async function api(p,m,b){const r=await fetch(`${API_URL}/api/lobby/${BOT}${p}`,{method:m||'GET',headers:{'Content-Type':'application/json',Authorization:`tma ${TG&&TG.initData||''}`},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Request failed');return j}
-const money=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ETB';
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function showTo(){const m=$('dm').value,v=m==='cbe'?C.cbe:C.telebirr;$('to').textContent=v||'Not available';$('nm').textContent=C.accountName?'Name: '+C.accountName:'';$('dgo').disabled=!v}
-async function history(){try{const h=await api('/history');$('bal').textContent=money(h.balance);
-const rows=[...h.deposits.map(d=>({t:'Deposit',...d})),...h.withdrawals.map(w=>({t:'Withdraw',...w}))].sort((a,b)=>b.created_at.localeCompare(a.created_at));
-$('hist').innerHTML=rows.length?rows.map(r=>`<div class="row"><span>${r.t} · ${money(r.amount)}<br><small style="color:var(--mu)">${new Date(r.created_at).toLocaleString()}</small></span><b class="s-${r.status}">${r.status}</b></div>`).join(''):'<div class="msg">No transactions yet</div>'}catch(e){}}
-document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['dep','wd','hist'].forEach(i=>$(i).classList.toggle('hide',i!==b.dataset.t));if(b.dataset.t==='hist')history()};
-$('dm').onchange=showTo;$('cp').onclick=()=>{try{navigator.clipboard.writeText($('to').textContent)}catch(x){}$('cp').textContent='Copied';setTimeout(()=>$('cp').textContent='Copy',1500)};
-$('wm').onchange=()=>{$('wal').textContent=$('wm').value==='cbe'?'CBE account number':'Telebirr phone number'};
-$('dgo').onclick=async()=>{$('dgo').disabled=true;$('dmsg').textContent='Checking…';try{const r=await api('/deposit','POST',{method:$('dm').value,reference:$('ref').value,amount:$('amt').value});
-$('dmsg').textContent=r.result==='credited'?`✅ ${money(r.amount)} added to your wallet`:r.message;$('ref').value='';$('amt').value='';history()}catch(e){$('dmsg').textContent='❌ '+e.message}$('dgo').disabled=false};
-$('wgo').onclick=async()=>{$('wgo').disabled=true;$('wmsg').textContent='Sending…';try{const r=await api('/withdraw','POST',{method:$('wm').value,account:$('wacc').value,amount:$('wamt').value});$('wmsg').textContent='✅ '+r.message;$('wamt').value='';history()}catch(e){$('wmsg').textContent='❌ '+e.message}$('wgo').disabled=false};
-$('back').onclick=()=>{location.href='lobby.html?b='+BOT};
+const n2=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const view=v=>{['wallet','dep','dep2','wd'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));window.scrollTo(0,0)};
+const toLobby=()=>{location.href='lobby.html?b='+BOT};
+const paintBal=()=>{$('bal').textContent=show?'ETB '+n2(BAL):'ETB ••••';$('wbal').textContent='ETB '+n2(BAL)};
+async function history(){try{const h=await api('/history');BAL=h.balance;paintBal();
+const rows=[...h.deposits.map(d=>({o:0,id:'D'+d.id,...d})),...h.withdrawals.map(w=>({o:1,id:'W'+w.id,...w}))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,15);
+const lab={approved:['COMPLETED',''],paid:['COMPLETED',''],pending:['PENDING','p'],rejected:['REJECTED','r']};
+$('txs').innerHTML=rows.length?rows.map(r=>{const l=lab[r.status]||['',''];return `<div class="tx"><div class="ti ${r.o?'o':''}">${r.o?'↗':'↙'}</div><div class="tm"><b>${r.o?'ወጪ':'ገቢ'}</b><span>${new Date(r.created_at).toLocaleString('en-US',{month:'short',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span><span>ID: ${r.id}</span></div><div class="ta"><b class="${r.o?'o':''}">${r.o?'−':'+'}ETB ${Number(r.amount)}</b><span class="st ${l[1]}">${l[0]}</span></div></div>`}).join(''):'<div class="em">ምንም ግብይት የለም</div>'}catch(e){$('txs').innerHTML='<div class="em">'+e.message+'</div>'}}
+function chips(el,vals,input,cb){el.innerHTML=vals.map(v=>`<button data-v="${v}">${el.classList.contains('w')?'ETB '+v.toLocaleString():v.toLocaleString()}</button>`).join('');
+el.onclick=e=>{const b=e.target.closest('button');if(!b)return;input.value=b.dataset.v;mark(el,input)};input.oninput=()=>mark(el,input);mark(el,input)}
+const mark=(el,input)=>el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(input.value)));
+function paintNums(){const l=get('nums',[]);$('nums').innerHTML=l.map((n,i)=>`<button class="num ${sender===n?'on':''}" data-n="${n}"><b>${n}</b><span>የተቀመጠ</span><i data-del="${i}">×</i></button>`).join('')+`<button class="num" id="other"><b style="font-size:17px">ሌላ ቁጥር</b><span>Other number</span></button>`}
+$('nums').onclick=e=>{const d=e.target.closest('[data-del]');if(d){const l=get('nums',[]);const [x]=l.splice(+d.dataset.del,1);put('nums',l);if(sender===x)sender=null;paintNums();return}
+const b=e.target.closest('button');if(!b)return;if(b.id==='other'){$('newnum').classList.remove('hide');$('newnum').focus();sender=null;paintNums();return}sender=b.dataset.n;$('newnum').classList.add('hide');paintNums()};
+$('cont').onclick=()=>{$('m1').textContent='';amt=Number($('amt').value);const nn=$('newnum').classList.contains('hide')?'':$('newnum').value.replace(/\D/g,'');
+const num=nn||sender;if(!(amt>0))return $('m1').textContent='❌ መጠን ያስገቡ';if(amt<C.minDeposit)return $('m1').textContent='❌ Minimum deposit: '+C.minDeposit+' ETB';
+if(!num||num.length<9)return $('m1').textContent='❌ የስልክ ቁጥር ይምረጡ';
+const l=get('nums',[]);if(!l.includes(num)){l.push(num);put('nums',l.slice(-4))}sender=num;
+$('d2s').textContent=`ETB ${amt} · ${num}`;const m=$('dm').value,v=m==='cbe'?C.cbe:C.telebirr;$('to').textContent=v||'—';$('nm').textContent=C.accountName?'Name: '+C.accountName:'';$('dgo').disabled=!v;view('dep2')};
+$('cp').onclick=()=>{try{navigator.clipboard.writeText($('to').textContent)}catch(x){}$('cp').textContent='✓';setTimeout(()=>$('cp').textContent='Copy',1500)};
+$('dgo').onclick=async()=>{$('dgo').disabled=true;$('m2').textContent='…';try{const r=await api('/deposit','POST',{method:$('dm').value,reference:$('ref').value,amount:amt,sender});
+$('m2').textContent=r.result==='credited'?`✅ ETB ${n2(r.amount)} ወደ ዋሌትዎ ገብቷል`:'⏳ '+r.message;$('ref').value='';history()}catch(e){$('m2').textContent='❌ '+e.message}$('dgo').disabled=false};
+$('wgo').onclick=async()=>{$('wgo').disabled=true;$('m3').textContent='…';try{const r=await api('/withdraw','POST',{method:'telebirr',account:$('wacc').value.replace(/\D/g,''),amount:$('wamt').value});
+put('wacc',$('wacc').value);$('m3').textContent='✅ '+r.message;BAL=r.balance;paintBal();history()}catch(e){$('m3').textContent='❌ '+e.message}$('wgo').disabled=false};
+$('goDep').onclick=()=>{$('m1').textContent='';paintNums();view('dep')};$('goWd').onclick=()=>{$('m3').textContent='';$('wacc').value=get('wacc','');paintBal();view('wd')};
+$('eye').onclick=()=>{show=!show;paintBal()};$('back').onclick=toLobby;['x1','x2','x3'].forEach(i=>$(i).onclick=toLobby);
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;view(g==='wallet'?'wallet':g);if(g==='wallet')history()});
 (async()=>{if(!BOT||!TG||!TG.initData){$('bal').textContent='Open from Telegram';return}
-try{const m=await api('/me');C=m.cashier;$('bal').textContent=money(m.balance);showTo();$('wlim').textContent=`Min ${C.minWithdraw} · Max ${C.maxWithdraw} ETB`}catch(e){$('bal').textContent=e.message}})();
+try{const m=await api('/me');C=m.cashier;BAL=m.balance;paintBal();
+$('dm').innerHTML=(C.telebirr?'<option value="telebirr">Telebirr</option>':'')+(C.cbe?'<option value="cbe">CBE</option>':'');
+chips($('dchips'),[50,100,200,500,1000],$('amt'));chips($('wchips'),[100,500,1000,2000,5000,10000],$('wamt'));
+$('rng').textContent=`Range: ETB ${n2(C.minWithdraw)} - ETB ${n2(C.maxWithdraw)}`;history()}catch(e){$('bal').textContent=e.message}})();
 </script></body></html>

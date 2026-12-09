@@ -18,7 +18,7 @@ button,input{font:inherit;color:inherit;border:0;background:none;outline:0}
 button{cursor:pointer}
 a{color:inherit;text-decoration:none}
 svg{display:block}
-#app{max-width:480px;margin:0 auto;min-height:100dvh;padding:62px 12px 118px;display:flex;flex-direction:column}
+#app{max-width:480px;margin:0 auto;min-height:100dvh;padding:14px 12px 118px;display:flex;flex-direction:column}
 .tg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:0 8px;display:flex;justify-content:space-between;z-index:30;pointer-events:none}
 .pill{pointer-events:auto;height:30px;border-radius:15px;background:rgba(12,18,25,.82);backdrop-filter:blur(8px);display:flex;align-items:center;gap:6px;padding:0 13px 0 8px;font:600 14.5px Roboto}
 .pill.r{padding:0;width:72px;justify-content:space-around}
@@ -112,7 +112,6 @@ h2{font:700 14px 'Noto Sans Ethiopic',Roboto;margin:16px 0 8px;display:flex;alig
 </style>
 </head>
 <body>
-<div id="tg" class="tg"></div>
 <div id="app"></div>
 <div id="ts" class="ts"></div>
 <script>
@@ -131,20 +130,23 @@ const API_URL='https://gmae-production-90b6f4b7.up.railway.app';
 const BOT=new URLSearchParams(location.search).get('b'),TG=window.Telegram&&Telegram.WebApp;
 if(TG){try{TG.ready();TG.expand()}catch(x){}}
 const ME={ok:false,bal:0,name:'',err:'',cash:null};
-const ART={aviator:{im:1,top:1,rec:1},keno:{im:2,top:1},chicken:{im:3,top:1},mines:{c:['#0f7a4a','#052b1c']},coinflip:{c:['#c58a1f','#3a2406']},jetx:{c:['#2b5cff','#07102f']},slots:{c:['#a31dd1','#2a0638']}};
+const ART={aviator:{im:0,top:1,rec:1},keno:{im:2,top:1},chicken:{im:3,top:1},mines:{c:['#0f7a4a','#052b1c']},coinflip:{c:['#c58a1f','#3a2406']},jetx:{c:['#2b5cff','#07102f']},slots:{c:['#a31dd1','#2a0638']}};
 let G=[];
+const DECOR=[['Chicken Coin',1,{rec:1}],['Hot Keno',4,{top:1}],['Squid',5,{rec:1}],['Cash Stack',6,{top:1}],['Safari Simba',7,{}],['Chicken Crash',8,{}],['Habesha Fortune 5',9,{}],['Pilot',10,{top:1}],['Space XY',11,{top:1}],['Foxy Hot 20',12,{}],['Multi Fruits',13,{nw:'bar'}],['Flash Volt',14,{}],['Mriya',15,{}],['Buffalo Canyon',16,{}],['Hit Slot',17,{top:1}],['Chicken Shoot',18,{nw:'top'}],['Aviafly 2',19,{nw:0}]];
 const S={tab:'all',q:'',show:true,fav:new Set()};
 async function api(path,method,body){const r=await fetch(`${API_URL}/api/lobby/${BOT}${path}`,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:`tma ${TG&&TG.initData||''}`},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Request failed');return j}
 async function load(){if(!BOT||!TG||!TG.initData){ME.err='Open the lobby from Telegram.';return}
 try{const m=await api('/me');ME.ok=true;ME.bal=m.balance;ME.name=m.user.name;ME.cash=m.cashier;S.fav=new Set(m.favorites);
-G=m.games.map((g,i)=>({id:g.key,n:g.name,url:g.url,m:0,pl:1,c:['#1a2736','#0b121b'],...(ART[g.key]||{})}))}catch(e){ME.err=e.message}}
+G=m.games.map((g,i)=>({id:g.key,n:g.name,url:g.url,m:0,pl:1,logo:m.logos&&m.logos[g.key],c:['#1a2736','#0b121b'],...(ART[g.key]||{})}));
+if(G.some(g=>g.logo))G.forEach(g=>{if(g.logo)delete g.im});
+G=G.concat(DECOR.map((d,i)=>({id:'x'+i,n:d[0],m:1,soon:1,c:['#111','#222'],im:d[1],...d[2]})))}catch(e){ME.err=e.message}}
 const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const openGame=k=>{const g=G.find(x=>x.id===k);if(g)location.href=g.url};
+const openGame=k=>{const g=G.find(x=>x.id===k);if(!g)return;if(g.soon)toast('Coming soon');else location.href=g.url};
 const route=()=>{const h=location.hash.slice(1);return ['games','profile','invite'].includes(h)?h:'games'};
 const toast=m=>{const t=document.getElementById('ts');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000)};
 
-function GameCard(g){const f=S.fav.has(g.id),im=g.im!==undefined;
-return `<div class="gc${f?' fv':''}${im?' im':''}" data-k="${g.id}" style="--a:${g.c[0]};--b:${g.c[1]}${im?`;background-image:url(${IM[g.im]})`:''}">${im?'':`<b style="bottom:44%;font-size:13px">${g.n}</b>`}${g.pl?'<div class="pl">ተጫወት</div>':''}${g.fr?'<div class="fr">FAIRNESS</div>':''}${g.nw==='top'?'<div class="nt">አዲስ</div>':''}${g.nw==='bar'?'<div class="nb">አዲስ</div>':''}<button class="ht" data-f="${g.id}" aria-label="Favorite">${ic('heart',13,f?'currentColor':'none')}</button></div>`}
+function GameCard(g){const f=S.fav.has(g.id),im=g.im!==undefined||!!g.logo;
+return `<div class="gc${f?' fv':''}${im?' im':''}" data-k="${g.id}" style="--a:${g.c[0]};--b:${g.c[1]}${im?`;background-image:url(${g.logo||IM[g.im]})`:''}">${im?'':`<b style="bottom:44%;font-size:13px">${g.n}</b>`}${g.pl&&!g.soon?'<div class="pl">ተጫወት</div>':''}${g.fr?'<div class="fr">FAIRNESS</div>':''}${g.nw==='top'?'<div class="nt">አዲስ</div>':''}${g.nw==='bar'?'<div class="nb">አዲስ</div>':''}<button class="ht" data-f="${g.id}" aria-label="Favorite">${ic('heart',13,f?'currentColor':'none')}</button></div>`}
 const GameGrid=l=>`<div class="gg">${l.map(GameCard).join('')}</div>`;
 
 function WalletCard(){return `<div class="hd"><div class="logo">${EAGLE}</div><div class="wl"><span class="wi">${ic('wallet',16)}</span><b>${S.show?fmt(ME.bal)+' ETB':'\u2022\u2022\u2022\u2022\u2022\u2022'}</b><button data-eye aria-label="Toggle balance">${ic(S.show?'eye':'eyeoff',17)}</button><span style="color:var(--mu)">${ic('chev',16)}</span></div><button class="pl-btn" data-dep aria-label="Deposit">${ic('plus',20)}</button></div>`}
@@ -174,9 +176,8 @@ function BottomNavigation(a){const on=k=>a===k?' on':'';
 return `<a href="#invite" class="ni${on('invite')}"><span class="ic">${ic('link',20)}</span><em>ጋብዝ</em></a>${a==='games'?`<button class="dep" data-dep><span class="ic">${ic('plus',22)}</span><em>ዲፖዚት</em></button>`:`<a href="#games" class="eg">${EAGLE}<em>ጨዋታዎች</em></a>`}<a href="#profile" class="ni${on('profile')}"><span class="ic">${ic('user',20)}</span><em>መገለጫ</em></a>`}
 
 function render(){const r=route(),app=document.getElementById('app');
-if(!ME.ok){app.innerHTML=`<div class="em" style="margin-top:40vh">${ME.err||'Loading…'}</div>`;return}
-document.getElementById('tg').innerHTML=`<button class="pill" data-back>${ic(r==='games'?'x':'back',19)}${r==='games'?'Close':'Back'}</button><div class="pill r">${ic('chev',20)}${ic('dots',18)}</div>`;
-app.innerHTML=(r==='games'?GamesPage():r==='profile'?ProfilePage():InvitePage())+`<nav class="nv">${BottomNavigation(r)}</nav>`;
+if(!ME.ok){app.innerHTML=ME.err?`<div class="em" style="margin-top:40vh">${ME.err}</div>`:`<div style="margin-top:38vh;text-align:center"><img src="${EAGLE_SRC}" alt="" style="width:110px;height:auto"></div>`;return}
+app.innerHTML=(r==='games'?'':`<a href="#games" style="display:inline-flex;align-items:center;gap:6px;color:var(--mu);height:32px">${ic('back',19)}</a>`)+(r==='games'?GamesPage():r==='profile'?ProfilePage():InvitePage())+`<nav class="nv">${BottomNavigation(r)}</nav>`;
 window.scrollTo(0,0)}
 
 document.addEventListener('click',e=>{const gc=e.target.closest('.gc');if(gc&&!e.target.closest('.ht')){openGame(gc.dataset.k);return}
