@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const { verifyPayment, parseReceiptText, maskMatchesAccount, round2 } = require('./verify-payment');
 
 const CATALOG = [
-  { key: 'aviator',  name: 'Aviator',     page: 'games.html', q: 'game=aviator' },
+  { key: 'aviator',  name: 'Aviator',     page: 'lobby-aviator.html', q: 'game=aviator' },
   { key: 'keno',     name: 'Keno',        page: 'keno.html' },
   { key: 'mines',    name: 'Mines',       page: 'mines.html' },
   { key: 'coinflip', name: 'Coin Flip',   page: 'coinflip.html' },
@@ -21,7 +21,28 @@ const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.randomBytes(8), (b) => CODE[b % CODE.length]).join('');
 const DEFAULTS = { min_deposit: 20, min_withdraw: 50, max_withdraw: 20000, need_deposit_before_withdraw: true, games_enabled: CATALOG.map((g) => g.key) };
 
+const LOGO_BUCKET = 'game-logos';
+const LOGO_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const OLD_LOGO_KEY = { aviator: 'aviator', keno: 'keno', slots: 'slots', jetx: 'jet', chicken: 'road' };   // logos already uploaded in the games admin
+function decodeImage(dataUrl) {
+  const m = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl || ''));
+  if (!m) throw new Error('Choose a PNG, JPG or WEBP image.');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 1.5 * 1024 * 1024) throw new Error('The image is too big (max 1.5 MB).');
+  return { buf, ext: m[1].toLowerCase().replace('jpeg', 'jpg') };
+}
+
 module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP_BASE }) {
+  const logoUrl = (p) => db.storage.from(LOGO_BUCKET).getPublicUrl(p).data.publicUrl;
+  // lobby logos (uploaded in lobby-admin) first, then logos already uploaded for this bot in the games admin
+  const logosOf = (S, row) => {
+    const out = {}, mine = S.logos || {}, old = (row && row.game_logos) || {};
+    for (const g of CATALOG) {
+      const p = mine[g.key] || (OLD_LOGO_KEY[g.key] && old[OLD_LOGO_KEY[g.key]]);
+      if (typeof p === 'string' && p) out[g.key] = logoUrl(p);
+    }
+    return out;
+  };
   const err = (res, code, message) => res.status(code).json({ error: message });
   const fails = new Map();   // "bot:user" -> [timestamps] of wrong deposit attempts
   const tooMany = (k) => (fails.get(k) || []).filter((t) => Date.now() - t < 3600e3).length >= 6;
@@ -75,6 +96,7 @@ module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP
         user: { id: a.user.id, name: gl.name, username: gl.username, lang: gl.lang },
         balance: await balanceOf(row.id, a.user.id),
         favorites: gl.favorites || [],
+        logos: logosOf(S, row),
         games: CATALOG.filter((g) => on.has(g.key)).map((g) => ({ key: g.key, name: g.name, url: `/${g.page}?b=${row.id}${g.q ? '&' + g.q : ''}` })),
         cashier: { minDeposit: Number(S.min_deposit), minWithdraw: Number(S.min_withdraw), maxWithdraw: Number(S.max_withdraw),
                    telebirr: S.telebirr_no || null, cbe: S.cbe_account || null, accountName: S.account_name || null, autoCheck: !!process.env.CHECK_API_KEY },
@@ -127,7 +149,7 @@ module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP
       const verified = r.state === 'verified';
       const amount = verified ? Number(r.detail.amount) : claimed;
       if (amount == null) return err(res, 400, 'We could not check this automatically. Please also enter the amount you sent.');
-      const { data: ins, error } = await db.from('gl_deposits').insert({ bot_id: row.id, telegram_id: a.user.id, amount, method, reference, auto: verified, note: verified ? 'auto-verified' : (r.reason || 'needs manual check') }).select('id').single();
+      const { data: ins, error } = await db.from('gl_deposits').insert({ bot_id: row.id, telegram_id: a.user.id, amount, method, reference, auto: verified, note: (verified ? 'auto-verified' : (r.reason || 'needs manual check')) + (b.sender ? ' · from ' + String(b.sender).replace(/\D/g, '').slice(0, 15) : '') }).select('id').single();
       if (error) return err(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? 'This transaction number was already used.' : 'Could not save your deposit.');
       if (verified) {
         const { data: cr } = await db.rpc('gl_approve_deposit', { p_id: ins.id, p_admin: 'auto-verify' });
@@ -173,7 +195,16 @@ module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP
     const e = reg(req, req.params.botId), id = Number(req.params.id), act = req.params.act;
     let r;
     if (kind === 'dep') {
-      if (act === 'approve') ({ data: r } = await db.rpc('gl_approve_deposit', { p_id: id, p_admin: 'admin' }));
+      if (act === 'approve') {
+        const b = req.body || {}, patch = {};
+        if (b.reference) patch.reference = String(b.reference).trim().slice(0, 60);
+        if (Number(b.amount) > 0) patch.amount = round2(b.amount);
+        if (Object.keys(patch).length) {
+          const u = await db.from('gl_deposits').update(patch).eq('id', id).eq('status', 'pending');
+          if (u.error) return err(res, u.error.code === '23505' ? 409 : 500, u.error.code === '23505' ? 'That transaction number was already used.' : 'Could not edit the deposit.');
+        }
+        ({ data: r } = await db.rpc('gl_approve_deposit', { p_id: id, p_admin: 'admin' }));
+      }
       else { const { data } = await db.from('gl_deposits').update({ status: 'rejected', decided_by: 'admin', decided_at: new Date().toISOString() }).eq('id', id).eq('status', 'pending').select('telegram_id,amount'); r = { ok: !!(data && data[0]), ...(data && data[0]) }; }
     } else ({ data: r } = await db.rpc('gl_decide_withdrawal', { p_id: id, p_paid: act === 'paid', p_ref: String((req.body && req.body.ref) || '').slice(0, 60), p_admin: 'admin' }));
     if (!r || !r.ok) return err(res, 400, `Could not do that (${(r && r.reason) || 'already handled'}).`);
@@ -192,6 +223,93 @@ module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP
     const { error } = await db.from('gl_settings').upsert(p, { onConflict: 'bot_id' });
     if (error) return err(res, 500, 'Could not save.');
     res.json({ ok: true });
+  });
+
+  // recent decided requests
+  app.get('/api/admin/lobby/:botId/recent', requireAdmin, async (req, res) => {
+    const id = Number(req.params.botId);
+    const [d, w] = await Promise.all([
+      db.from('gl_deposits').select('*').eq('bot_id', id).neq('status', 'pending').order('decided_at', { ascending: false }).limit(30),
+      db.from('gl_withdrawals').select('*').eq('bot_id', id).neq('status', 'pending').order('decided_at', { ascending: false }).limit(30),
+    ]);
+    res.json({ deposits: d.data || [], withdrawals: w.data || [] });
+  });
+
+  // users: search by Telegram ID or name
+  app.get('/api/admin/lobby/:botId/users', requireAdmin, async (req, res) => {
+    const id = Number(req.params.botId), q = String(req.query.q || '').trim();
+    let qb = db.from('gl_users').select('telegram_id,name,username,banned,created_at').eq('bot_id', id).order('created_at', { ascending: false }).limit(30);
+    if (/^\d{4,}$/.test(q)) qb = qb.eq('telegram_id', Number(q));
+    else if (q) qb = qb.or(`name.ilike.%${q.replace(/[%,()]/g, '')}%,username.ilike.%${q.replace(/[%,()]/g, '')}%`);
+    const { data, error } = await qb;
+    if (error) return err(res, 500, 'Could not load users.');
+    const ids = (data || []).map((u) => u.telegram_id);
+    const bal = ids.length ? (await db.from('bot_users').select('telegram_id,aviator_balance').eq('bot_id', id).in('telegram_id', ids)).data || [] : [];
+    const m = new Map(bal.map((b) => [Number(b.telegram_id), Number(b.aviator_balance) || 0]));
+    res.json({ users: (data || []).map((u) => ({ ...u, balance: m.get(Number(u.telegram_id)) || 0 })) });
+  });
+  app.get('/api/admin/lobby/:botId/users/:tg/history', requireAdmin, async (req, res) => {
+    const id = Number(req.params.botId), tg = Number(req.params.tg);
+    const [d, w, a] = await Promise.all([
+      db.from('gl_deposits').select('*').eq('bot_id', id).eq('telegram_id', tg).order('created_at', { ascending: false }).limit(20),
+      db.from('gl_withdrawals').select('*').eq('bot_id', id).eq('telegram_id', tg).order('created_at', { ascending: false }).limit(20),
+      db.from('gl_adjustments').select('*').eq('bot_id', id).eq('telegram_id', tg).order('created_at', { ascending: false }).limit(20),
+    ]);
+    res.json({ deposits: d.data || [], withdrawals: w.data || [], adjustments: a.data || [], balance: await balanceOf(id, tg) });
+  });
+  // free balance edit: add / subtract / set (logged in gl_adjustments)
+  app.post('/api/admin/lobby/:botId/users/:tg/balance', requireAdmin, async (req, res) => {
+    const b = req.body || {}, mode = ['add', 'subtract', 'set'].includes(b.mode) ? b.mode : null, amount = round2(b.amount);
+    if (!mode || !(amount >= 0) || (mode !== 'set' && !(amount > 0))) return err(res, 400, 'Choose add, subtract or set, and enter an amount.');
+    const { data: r, error } = await db.rpc('gl_adjust_balance', { p_bot: Number(req.params.botId), p_tg: Number(req.params.tg), p_mode: mode, p_amount: amount, p_note: String(b.note || '').slice(0, 200) || null, p_admin: 'admin' });
+    if (error) return err(res, 500, 'Could not change the balance.');
+    if (!r || !r.ok) return err(res, 400, { negative: 'The balance cannot go below zero.', no_wallet: 'This player has no wallet yet.' }[r && r.reason] || 'Could not change the balance.');
+    const e = reg(req, req.params.botId);
+    if (e && mode !== 'set') say(e, Number(req.params.tg), mode === 'add' ? `✅ *${amount} birr* was added to your wallet.` : `ℹ️ *${amount} birr* was taken from your wallet.`);
+    res.json({ ok: true, before: Number(r.before), balance: Number(r.balance) });
+  });
+  // manual deposit with a transaction number (credits at once)
+  app.post('/api/admin/lobby/:botId/users/:tg/deposit', requireAdmin, async (req, res) => {
+    const b = req.body || {}, id = Number(req.params.botId), tg = Number(req.params.tg), amount = round2(b.amount);
+    if (!(amount > 0)) return err(res, 400, 'Enter the amount.');
+    const reference = String(b.reference || '').trim().slice(0, 60) || `MANUAL-${Date.now()}`;
+    const ins = await db.from('gl_deposits').insert({ bot_id: id, telegram_id: tg, amount, method: b.method === 'cbe' ? 'cbe' : 'telebirr', reference, auto: false, note: 'added by admin' + (b.note ? ': ' + String(b.note).slice(0, 100) : '') }).select('id').single();
+    if (ins.error) return err(res, ins.error.code === '23505' ? 409 : 500, ins.error.code === '23505' ? 'That transaction number was already used.' : 'Could not save the deposit.');
+    const { data: r } = await db.rpc('gl_approve_deposit', { p_id: ins.data.id, p_admin: 'admin' });
+    if (!r || !r.ok) { await db.from('gl_deposits').delete().eq('id', ins.data.id); return err(res, 400, r && r.reason === 'no_wallet' ? 'This player has no wallet yet.' : 'Could not credit the wallet.'); }
+    const e = reg(req, id); if (e) say(e, tg, `✅ Deposit of *${amount} birr* confirmed. Balance: *${r.balance} birr*`);
+    res.json({ ok: true, balance: Number(r.balance) });
+  });
+  app.post('/api/admin/lobby/:botId/users/:tg/ban', requireAdmin, async (req, res) => {
+    await db.from('gl_users').update({ banned: !!(req.body && req.body.banned) }).eq('bot_id', Number(req.params.botId)).eq('telegram_id', Number(req.params.tg));
+    res.json({ ok: true });
+  });
+
+  // game logos (stored in the same public bucket the games admin uses)
+  app.post('/api/admin/lobby/:botId/logos', requireAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.botId), game = String((req.body && req.body.game) || '');
+      if (!CATALOG.some((g) => g.key === game)) return err(res, 400, 'Choose a game from the list.');
+      const img = decodeImage(req.body.image);
+      const path = `lobby-${id}/${game}-${crypto.randomUUID()}.${img.ext}`;
+      const up = await db.storage.from(LOGO_BUCKET).upload(path, img.buf, { contentType: LOGO_TYPES[img.ext], upsert: false });
+      if (up.error) throw up.error;
+      const S = await settingsOf(id), logos = { ...(S.logos || {}) }, old = logos[game];
+      logos[game] = path;
+      const { error } = await db.from('gl_settings').upsert({ bot_id: id, logos, updated_at: new Date().toISOString() }, { onConflict: 'bot_id' });
+      if (error) { await db.storage.from(LOGO_BUCKET).remove([path]).catch(() => {}); throw error; }
+      if (old) await db.storage.from(LOGO_BUCKET).remove([old]).catch(() => {});
+      res.json({ ok: true, logos: logosOf({ logos }, null) });
+    } catch (e) { console.error('[lobby] logo upload', e.message); err(res, 400, e.message || 'Could not upload the logo.'); }
+  });
+  app.delete('/api/admin/lobby/:botId/logos/:game', requireAdmin, async (req, res) => {
+    const id = Number(req.params.botId), S = await settingsOf(id), logos = { ...(S.logos || {}) }, old = logos[req.params.game];
+    if (old) { delete logos[req.params.game]; await db.from('gl_settings').upsert({ bot_id: id, logos, updated_at: new Date().toISOString() }, { onConflict: 'bot_id' }); await db.storage.from(LOGO_BUCKET).remove([old]).catch(() => {}); }
+    res.json({ ok: true, logos: logosOf({ logos }, null) });
+  });
+  app.get('/api/admin/lobby/:botId/logos', requireAdmin, async (req, res) => {
+    const S = await settingsOf(Number(req.params.botId));
+    res.json({ logos: logosOf(S, null), games: CATALOG.map((g) => ({ key: g.key, name: g.name })) });
   });
 
   /* ----------------------------- Telegram side: /start opens the lobby ----------------------------- */

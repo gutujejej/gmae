@@ -38,6 +38,7 @@ app.use('/api/admin/store', express.json({ limit: '12mb' }));
 app.use(/^\/api\/mini\/\d+\/gadmin\/(broadcast|logos|posts)/, express.json({ limit: '4mb' })); // broadcast photo, scheduled post photo + game logo uploads
 app.use('/api/admin/daily-coupon/logo', express.json({ limit: '4mb' })); // daily coupon: bot logo upload
 app.use('/api/bonuses/admin', express.json({ limit: '4mb' })); // Ethio Bonuses dashboard: platform logo uploads
+app.use('/api/admin/lobby', express.json({ limit: '4mb' })); // Game Lobby admin: logo uploads arrive as base64
 app.use('/api/premium', express.json({ limit: '8mb' })); // Premium page: a post image arrives as base64
 app.use(express.json());
 // Browsers send the site address without a trailing slash, so ignore one in FRONTEND_URL.
