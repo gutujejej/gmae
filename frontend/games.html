@@ -195,6 +195,10 @@ textarea{resize:none}
 .method i{display:flex;width:64px;height:64px;border-radius:16px;margin:0 auto 8px;align-items:center;justify-content:center;font-style:normal;font-size:26px;font-weight:900;color:#fff}
 .method.tb i{background:linear-gradient(135deg,#FF9F1C,#E66A00)}
 .method.cbe i{background:linear-gradient(135deg,#7B2A8F,#4B1459);font-size:20px}
+.method i.has-img,.method.tb i.has-img,.method.cbe i.has-img{background:#fff;border:1px solid var(--line);overflow:hidden}
+.method i.has-img img{width:100%;height:100%;object-fit:contain;display:block}
+.pmi{width:22px;height:22px;border-radius:6px;object-fit:contain;vertical-align:middle;margin-right:6px;background:#fff}
+.acct .pmi{width:30px;height:30px;border-radius:8px;margin:0 8px 0 0;flex:none}
 .panel{margin:14px 16px 0;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px}
 .panel h3{font-family:var(--display);font-size:24px;font-weight:800;line-height:1.1}
 .dep{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -712,7 +716,7 @@ textarea{resize:none}
         <div id="addForm" hidden class="box">
           <label style="margin-top:0">Account holder name</label><input type="text" id="acName" placeholder="e.g. Baqale">
           <label>Method</label>
-          <div class="chips" id="acMethod"><button class="chipbtn" data-v="telebirr" aria-pressed="true">Telebirr</button><button class="chipbtn" data-v="cbe" aria-pressed="false">CBE Birr</button></div>
+          <div class="chips" id="acMethod"><button class="chipbtn" data-v="telebirr" aria-pressed="true"><span class="pmslot" data-pm="telebirr"></span>Telebirr</button><button class="chipbtn" data-v="cbe" aria-pressed="false"><span class="pmslot" data-pm="cbe"></span>CBE Birr</button></div>
           <label>Phone / account number</label><input type="tel" id="acNum" inputmode="tel" placeholder="09xxxxxxxx">
           <div class="row2"><button class="btn ghost" id="acCancel">Cancel</button><button class="btn" id="acSave">Save account</button></div>
         </div>
@@ -1101,7 +1105,7 @@ async function loadWallet() {
     $('bonusBanner').hidden = !fb.eligible;
     if (fb.eligible) $('bonusBanner').innerHTML = `<span><svg class="ico"><use href="#i-gift"/></svg> <b>First deposit bonus ${fb.pct}%</b>${fb.max > 0 ? ` (up to ${fb.max} ETB)` : ''} — added to your bonus (playable in every game).</span>`;
     $('cbFab').hidden = tab !== 'wallet' || !(d.cashbackPct > 0 || d.aviatorCashbackPct > 0);
-    $('methods').innerHTML = d.methods.map((m) => `<button class="method ${m.id === 'cbe' ? 'cbe' : 'tb'}" data-m="${m.id}"><i>${m.id === 'cbe' ? 'CBE' : 't'}</i>${esc(m.label)}</button>`).join('');
+    renderMethods();
     $('methods').onclick = (e) => { const b = e.target.closest('button[data-m]'); if (b) startDeposit(b.dataset.m); };
     const l = await api(`/api/mini/${BOT}/deposits`);
     $('depList').innerHTML = l.deposits.length ? l.deposits.map((x) => `
@@ -1135,7 +1139,7 @@ const methodOf = (id) => (W.data.methods.find((m) => m.id === id) || W.data.meth
 function startDeposit(methodId) {
   const m = methodOf(methodId);
   const sh = openSheet(`
-    <div class="hd"><div><h2>Deposit Amount</h2><div class="sub">Payment Method: ${esc(m.label)}</div></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="hd"><div><h2>Deposit Amount</h2><div class="sub">Payment Method: ${pmImg(m.id)}${esc(m.label)}</div></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
     <div class="msg info" style="margin-top:12px">Minimum deposit: <b>ETB ${W.data.minDeposit}</b>${(W.data.firstBonus || {}).eligible ? ` · <svg class="ico"><use href="#i-gift"/></svg> First deposit bonus <b>${W.data.firstBonus.pct}%</b>` : ''}</div>
     <div class="msg info" style="margin-top:12px"><svg class="ico"><use href="#i-game"/></svg> Deposits go to your <b>Games wallet</b>. Play Aviator, Bingo, Keno and Sports with it.</div>
     <label>Amount</label>
@@ -1156,7 +1160,7 @@ function stepAgent(o) {
   const m = methodOf(o.method);
   const sh = openSheet(`
     <div class="hd"><div><h2>Choose Agent</h2></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
-    <div class="tags"><span class="tag">AMOUNT &nbsp;ETB ${fmt(o.amount).replace(/\.00$/, '')}</span><span class="tag b">METHOD &nbsp;${esc(m.label.toUpperCase())}</span></div>
+    <div class="tags"><span class="tag">AMOUNT &nbsp;ETB ${fmt(o.amount).replace(/\.00$/, '')}</span><span class="tag b">METHOD &nbsp;${pmImg(m.id)}${esc(m.label.toUpperCase())}</span></div>
     <div class="agents" id="ag"><button class="agent" data-a="${esc(m.holder)}" aria-pressed="false">${esc(m.holder)}<i></i></button></div>
     <div class="row2"><button class="btn ghost" id="agCancel">CANCEL</button><button class="btn go" id="agOk" disabled>Confirm Deposit <svg class="ico"><use href="#i-check"/></svg></button></div>`);
   let agent = null;
@@ -1230,8 +1234,12 @@ async function loadAccounts() {
   const r = await api(`/api/mini/${BOT}/withdraw-accounts`); W.accounts = r.accounts;
   if (W.acct && !W.accounts.find((a) => a.id === W.acct)) W.acct = null;
   if (!W.acct && W.accounts.length) W.acct = W.accounts[0].id;
+  drawAccounts();
+}
+function loadAccountsView() { if (W.accounts && W.accounts.length && $('acctList')) drawAccounts(); }
+function drawAccounts() {
   $('acctList').innerHTML = W.accounts.length ? W.accounts.map((a) => `
-    <button class="acct" data-id="${a.id}" aria-pressed="${a.id === W.acct}"><span class="r"></span>
+    <button class="acct" data-id="${a.id}" aria-pressed="${a.id === W.acct}"><span class="r"></span>${pmImg(a.method)}
       <div><b>${esc(a.name)}</b><span>${a.method === 'cbe' ? 'CBE Birr' : 'Telebirr'} · ${esc(a.account)}</span></div>
       <span class="del" data-del="${a.id}">Remove</span></button>`).join('') : '<p class="muted" style="margin-top:8px">No saved account yet. Add one to withdraw.</p>';
   if (!W.accounts.length) $('addForm').hidden = false;
@@ -1338,9 +1346,21 @@ function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overvi
 /* Admin > Logos tab (PNG, JPG or WebP, resized in the browser).       */
 /* ================================================================= */
 const LOGO_GAMES = [['aviator', 'Aviator', 'tileAv'], ['bingo', 'Bingo', 'tileBingo'], ['keno', 'Keno', 'tileKeno'], ['slots', 'Slots (Multi Hot)', 'tileSlots'], ['jet', 'JetX', 'tileJet'], ['road', 'Cross the Road', 'tileRoad'], ['fruit', 'Fruit Slots', 'tileFruit'], ['blackjack', 'Blackjack', 'tileBj'], ['roulette', 'Roulette', 'tileRou'], ['baccarat', 'Baccarat', 'tileBac'], ['plinko', 'Plinko', 'tilePlinko'], ['dice', 'Dice', 'tileDice'], ['hilo', 'Hi-Lo', 'tileHilo'], ['penalty', 'Penalty Shootout', 'tilePenalty'], ['wheel', 'Lucky Wheel', 'tileWheel'], ['scratch', 'Scratch Cards', 'tileScratch'], ['dragon', 'Dragon Tiger', 'tileDragon'], ['animal', 'Animal Slots', 'tileAnimal']];
+const PAY_LOGOS = [['pay_telebirr', 'Telebirr'], ['pay_cbe', 'CBE Birr']];   // logos for the deposit / withdraw payment methods
+const payKey = (id) => (id === 'cbe' ? 'pay_cbe' : 'pay_telebirr');
 let LOGOS = {};
+const pmImg = (id) => (LOGOS[payKey(id)] ? `<img class="pmi" src="${esc(LOGOS[payKey(id)])}" alt="" onerror="this.remove()">` : '');
+function renderMethods() {
+  if (!W.data || !$('methods')) return;
+  $('methods').innerHTML = W.data.methods.map((m) => {
+    const cbe = m.id === 'cbe', lg = LOGOS[payKey(m.id)], txt = cbe ? 'CBE' : 't';
+    return `<button class="method ${cbe ? 'cbe' : 'tb'}" data-m="${m.id}"><i${lg ? ' class="has-img"' : ''}>${lg ? `<img src="${esc(lg)}" alt="${esc(m.label)}" onerror="this.parentNode.className='';this.outerHTML='${txt}'">` : txt}</i>${esc(m.label)}</button>`;
+  }).join('');
+}
 function applyLogos(map) {
   LOGOS = map || {};
+  document.querySelectorAll('.pmslot').forEach((n) => { n.innerHTML = pmImg(n.dataset.pm); });
+  renderMethods(); if (typeof loadAccountsView === 'function') loadAccountsView();
   for (const [key, name, tileId] of LOGO_GAMES) {
     const tile = $(tileId); if (!tile) continue;
     tile.querySelectorAll('.tlogo').forEach((n) => n.remove());
@@ -1382,14 +1402,18 @@ async function aLogos() {
   $('aBody').innerHTML = '<div class="empty">Loading…</div>';
   try {
     applyLogos((await api(`/api/mini/${BOT}/logos`)).logos);
-    $('aBody').innerHTML = `<div class="panel"><h3>Game logos</h3>
-      <p class="muted" style="margin-top:4px">Upload a logo for each game. It replaces the artwork on the lobby tile for every player. Square PNG with a transparent background looks best.</p>
-      <div class="logo-grid">${LOGO_GAMES.map(([key, name]) => `<div class="logo-card" data-game="${key}">
+    const logoCard = ([key, name]) => `<div class="logo-card" data-game="${key}">
         <h4>${name}</h4>
         <div class="logo-prev">${LOGOS[key] ? `<img src="${esc(LOGOS[key])}" alt="${name} logo">` : '<span>No logo yet. The built-in artwork is showing.</span>'}</div>
         <input type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <div class="row2"><button class="btn" data-act="pick">${LOGOS[key] ? 'Replace' : 'Upload'}</button><button class="btn ghost" data-act="del" ${LOGOS[key] ? '' : 'disabled'}>Remove</button></div>
-      </div>`).join('')}</div></div>`;
+      </div>`;
+    $('aBody').innerHTML = `<div class="panel"><h3>Game logos</h3>
+      <p class="muted" style="margin-top:4px">Upload a logo for each game. It replaces the artwork on the lobby tile for every player. Square PNG with a transparent background looks best.</p>
+      <div class="logo-grid">${LOGO_GAMES.map(([key, name]) => logoCard([key, name])).join('')}</div></div>
+      <div class="panel"><h3>Payment method logos</h3>
+      <p class="muted" style="margin-top:4px">Shown on the Deposit and Withdraw pages next to Telebirr and CBE Birr. Square PNG works best.</p>
+      <div class="logo-grid">${PAY_LOGOS.map(logoCard).join('')}</div></div>`;
     $('aBody').querySelectorAll('.logo-card').forEach((card) => {
       const game = card.dataset.game, input = card.querySelector('input[type=file]');
       card.querySelector('[data-act=pick]').onclick = () => input.click();
