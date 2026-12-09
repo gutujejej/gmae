@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lobby Admin</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{background:#17232F;color:#fff;font:14px system-ui,sans-serif;max-width:760px;margin:0 auto;padding:14px}
+h2{margin:18px 0 8px}.card{background:#243140;border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}.ok{background:#4ade80}.no{background:#f87171}.y{background:#FFD02F}
+input{background:#1b2836;border:1px solid #2d3d4f;color:#fff;border-radius:8px;padding:8px;margin:2px}.mu{color:#8795a5}
+</style></head><body>
+<h1>Game Lobby admin</h1>
+<p class="mu">Log in once on the Bot Manager page, then enter your lobby bot ID here.</p>
+<p><input id="bid" placeholder="Lobby bot ID" size="10"> <button class="y" id="load">Load</button> <span id="info" class="mu"></span></p>
+<h2>Deposits to approve</h2><div id="dep"></div>
+<h2>Withdrawals to pay</h2><div id="wd"></div>
+<h2>Settings</h2>
+<div class="card" style="display:block" id="set">
+ <input id="s_tb" placeholder="Telebirr number"> <input id="s_cbe" placeholder="CBE account"> <input id="s_nm" placeholder="Account name"><br>
+ <input id="s_md" type="number" placeholder="Min deposit"> <input id="s_mw" type="number" placeholder="Min withdraw"> <input id="s_xw" type="number" placeholder="Max withdraw"><br>
+ <label><input type="checkbox" id="s_need"> Require a deposit before first withdrawal</label><br>
+ <label class="mu">Games: </label><span id="s_games"></span><br><button class="y" id="save">Save settings</button> <span id="smsg"></span>
+</div>
+<script>
+const API_URL='https://gmae-production-90b6f4b7.up.railway.app',$=i=>document.getElementById(i),KEYS=['aviator','keno','mines','coinflip','jetx','chicken','slots'];
+async function api(p,m,b){const r=await fetch(API_URL+'/api/admin/lobby/'+$('bid').value+p,{method:m||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('admin_token')},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status===401?'Admin session ended. Log in on the Bot Manager page.':j.error||'Failed');return j}
+const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){try{const r=await api('/requests');$('info').textContent=r.players+' players';
+$('dep').innerHTML=r.deposits.map(d=>`<div class="card"><span><b>${d.amount} ETB</b> ${d.method} · player ${d.telegram_id}<br><span class="mu">Ref ${E(d.reference)} · ${E(d.note||'')}</span></span><span><button class="ok" data-a="deposits/${d.id}/approve">Approve</button> <button class="no" data-a="deposits/${d.id}/reject">Reject</button></span></div>`).join('')||'<p class="mu">Nothing waiting</p>';
+$('wd').innerHTML=r.withdrawals.map(w=>`<div class="card"><span><b>${w.amount} ETB</b> → ${w.method} <b>${E(w.account)}</b><br><span class="mu">player ${w.telegram_id}</span></span><span><input placeholder="Txn ref" size="10" id="ref${w.id}"> <button class="ok" data-a="withdrawals/${w.id}/paid" data-r="ref${w.id}">Paid</button> <button class="no" data-a="withdrawals/${w.id}/reject">Reject + refund</button></span></div>`).join('')||'<p class="mu">Nothing waiting</p>';
+const s=await api('/settings');$('s_tb').value=s.telebirr_no||'';$('s_cbe').value=s.cbe_account||'';$('s_nm').value=s.account_name||'';$('s_md').value=s.min_deposit;$('s_mw').value=s.min_withdraw;$('s_xw').value=s.max_withdraw;$('s_need').checked=!!s.need_deposit_before_withdraw;
+$('s_games').innerHTML=KEYS.map(k=>`<label><input type="checkbox" class="g" value="${k}" ${s.games_enabled.includes(k)?'checked':''}> ${k}</label> `).join('')}catch(e){$('info').textContent=e.message}}
+document.body.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+if(b.id==='load')return load();
+if(b.id==='save'){try{await api('/settings','PUT',{telebirr_no:$('s_tb').value,cbe_account:$('s_cbe').value,account_name:$('s_nm').value,min_deposit:$('s_md').value,min_withdraw:$('s_mw').value,max_withdraw:$('s_xw').value,need_deposit_before_withdraw:$('s_need').checked,games_enabled:[...document.querySelectorAll('.g:checked')].map(x=>x.value)});$('smsg').textContent='Saved'}catch(x){$('smsg').textContent=x.message}return}
+if(b.dataset.a){try{await api('/'+b.dataset.a,'POST',{ref:b.dataset.r?$(b.dataset.r).value:''});load()}catch(x){alert(x.message)}}});
+</script></body></html>

@@ -61,6 +61,7 @@
             <option value="bonuses">Ethio Bonuses</option>
             <option value="sales">Subscription sales bot</option>
             <option value="toto">Toto Trade</option>
+            <option value="lobby">Game Lobby</option>
           </select>
         </div>
         <div id="platformWrap" class="hidden">
@@ -642,7 +643,7 @@
           referral_bonus: Number($('referralBonus').value) || 0,
           bot_type: $('botType').value,
           p2p_platform_id: $('botType').value === 'p2p' ? Number($('p2pPlatform').value) : null,
-          store_admin_telegram_id: ['store', 'bonuses', 'sales', 'toto'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
+          store_admin_telegram_id: ['store', 'bonuses', 'sales', 'toto', 'lobby'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
         });
         show($('addMsg'), 'Bot added and running.', 'success');
         ['name', 'token', 'channel', 'group', 'continueUrl', 'storeAdminId'].forEach((i) => ($(i).value = ''));
@@ -1042,11 +1043,11 @@
       const p2p = t === 'p2p';
       const noBingo = t !== 'bingo';
       $('platformWrap').classList.toggle('hidden', !p2p);
-      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto');
-      $('storeAdminLabel').textContent = t === 'toto' ? 'Owner Telegram ID (becomes the Toto Trade superadmin)' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional, gets a ping when a customer asks for a person)' : 'Store admin Telegram ID';
+      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby');
+      $('storeAdminLabel').textContent = t === 'lobby' ? 'Lobby admin Telegram ID (gets deposit and withdrawal alerts)' : t === 'toto' ? 'Owner Telegram ID (becomes the Toto Trade superadmin)' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional, gets a ping when a customer asks for a person)' : 'Store admin Telegram ID';
       $('bonusWrap').classList.toggle('hidden', noBingo);
       $('regFields').classList.toggle('hidden', noBingo);
-      $('typeNote').textContent = p2p
+      $('typeNote').textContent = t === 'lobby' ? 'Game Lobby bots open the lobby page (lobby.html) with their own players, wallet, deposits and withdrawals. They play the same games as the Bingo bots, but the money and users stay separate.' : p2p
         ? 'P2P bots open the Cross P2P Mini App. Their orders go to the platform\'s Telegram ID.'
         : t === 'toto'
           ? 'Toto Trade bots open the Toto Trader marketplace Mini App: Telegram services, TikTok coins, Stars and channel promotion, paid with Telebirr or CBE and checked automatically by verify.et. The Telegram account whose ID you enter becomes the owner and sees an Admin panel in the app (services, orders, payments, settings). Only one Toto Trade bot is allowed. Run toto.sql in Supabase once, then set your payment accounts in the app: Profile > Admin panel > Settings.'
@@ -1061,7 +1062,7 @@
     function syncEditType() {
       const t = $('eType').value;
       $('ePlatformWrap').classList.toggle('hidden', t !== 'p2p');
-      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto');
+      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby');
       $('eStoreAdminLabel').textContent = t === 'toto' ? 'Owner Telegram ID' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional)' : 'Store admin Telegram ID';
       $('eRegBox').classList.toggle('hidden', t !== 'bingo');
     }

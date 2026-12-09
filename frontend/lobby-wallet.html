@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lobby Wallet</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#17232F;--card:#243140;--line:#2d3d4f;--y:#FFD02F;--tx:#fff;--mu:#8795a5;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--tx);font:15px Roboto,system-ui,sans-serif;max-width:480px;margin:0 auto;padding:14px 12px 40px}
+.bal{background:var(--card);border-radius:14px;padding:16px;text-align:center}.bal small{color:var(--mu)}.bal b{display:block;font-size:30px;margin-top:4px}
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;height:38px;border-radius:19px;background:var(--card);color:#fff;border:0;font-weight:600}.tabs .on{background:var(--y);color:#1a2430}
+.card{background:var(--card);border-radius:14px;padding:14px;display:grid;gap:10px}
+label{color:var(--mu);font-size:13px}input,textarea,select{width:100%;background:#1b2836;border:1px solid var(--line);border-radius:10px;color:#fff;padding:11px;font:inherit}
+textarea{min-height:70px;resize:vertical}.go{height:46px;border:0;border-radius:12px;background:var(--y);color:#1a2430;font-weight:700;font-size:15px}.go:disabled{opacity:.5}
+.to{display:flex;justify-content:space-between;align-items:center;background:#1b2836;border-radius:10px;padding:10px;gap:8px}.to b{font-size:17px;letter-spacing:.5px}.to button{background:var(--y);border:0;border-radius:8px;padding:6px 12px;font-weight:700}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:13px}.row:first-child{border-top:0}.s-approved,.s-paid{color:#4ade80}.s-pending{color:var(--y)}.s-rejected{color:#f87171}
+.msg{min-height:20px;font-size:13px;text-align:center}.hide{display:none}.back{color:var(--mu);background:none;border:0;margin-bottom:8px}
+</style></head><body>
+<button class="back" id="back">← Lobby</button>
+<div class="bal"><small>Wallet</small><b id="bal">…</b></div>
+<div class="tabs"><button data-t="dep" class="on">Deposit</button><button data-t="wd">Withdraw</button><button data-t="hist">History</button></div>
+
+<div id="dep" class="card">
+  <div><label>Method</label><select id="dm"><option value="telebirr">Telebirr</option><option value="cbe">CBE</option></select></div>
+  <div><label>Send the money to</label><div class="to"><b id="to">…</b><button id="cp">Copy</button></div><small id="nm" style="color:var(--mu)"></small></div>
+  <div><label>Transaction number, or paste the full payment SMS</label><textarea id="ref"></textarea></div>
+  <div><label>Amount (ETB) — optional if it is in the SMS</label><input id="amt" type="number" inputmode="decimal"></div>
+  <button class="go" id="dgo">Confirm deposit</button><div class="msg" id="dmsg"></div>
+</div>
+
+<div id="wd" class="card hide">
+  <div><label>Method</label><select id="wm"><option value="telebirr">Telebirr</option><option value="cbe">CBE</option></select></div>
+  <div><label id="wal">Telebirr phone number</label><input id="wacc" inputmode="numeric"></div>
+  <div><label>Amount (ETB)</label><input id="wamt" type="number" inputmode="decimal"></div>
+  <small id="wlim" style="color:var(--mu)"></small>
+  <button class="go" id="wgo">Request withdrawal</button><div class="msg" id="wmsg"></div>
+</div>
+
+<div id="hist" class="card hide"></div>
+<script>
+const API_URL='https://gmae-production-90b6f4b7.up.railway.app',BOT=new URLSearchParams(location.search).get('b'),TG=window.Telegram&&Telegram.WebApp,$=i=>document.getElementById(i);
+if(TG){TG.ready();TG.expand()}
+let C=null;
+async function api(p,m,b){const r=await fetch(`${API_URL}/api/lobby/${BOT}${p}`,{method:m||'GET',headers:{'Content-Type':'application/json',Authorization:`tma ${TG&&TG.initData||''}`},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Request failed');return j}
+const money=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ETB';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function showTo(){const m=$('dm').value,v=m==='cbe'?C.cbe:C.telebirr;$('to').textContent=v||'Not available';$('nm').textContent=C.accountName?'Name: '+C.accountName:'';$('dgo').disabled=!v}
+async function history(){try{const h=await api('/history');$('bal').textContent=money(h.balance);
+const rows=[...h.deposits.map(d=>({t:'Deposit',...d})),...h.withdrawals.map(w=>({t:'Withdraw',...w}))].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+$('hist').innerHTML=rows.length?rows.map(r=>`<div class="row"><span>${r.t} · ${money(r.amount)}<br><small style="color:var(--mu)">${new Date(r.created_at).toLocaleString()}</small></span><b class="s-${r.status}">${r.status}</b></div>`).join(''):'<div class="msg">No transactions yet</div>'}catch(e){}}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['dep','wd','hist'].forEach(i=>$(i).classList.toggle('hide',i!==b.dataset.t));if(b.dataset.t==='hist')history()};
+$('dm').onchange=showTo;$('cp').onclick=()=>{try{navigator.clipboard.writeText($('to').textContent)}catch(x){}$('cp').textContent='Copied';setTimeout(()=>$('cp').textContent='Copy',1500)};
+$('wm').onchange=()=>{$('wal').textContent=$('wm').value==='cbe'?'CBE account number':'Telebirr phone number'};
+$('dgo').onclick=async()=>{$('dgo').disabled=true;$('dmsg').textContent='Checking…';try{const r=await api('/deposit','POST',{method:$('dm').value,reference:$('ref').value,amount:$('amt').value});
+$('dmsg').textContent=r.result==='credited'?`✅ ${money(r.amount)} added to your wallet`:r.message;$('ref').value='';$('amt').value='';history()}catch(e){$('dmsg').textContent='❌ '+e.message}$('dgo').disabled=false};
+$('wgo').onclick=async()=>{$('wgo').disabled=true;$('wmsg').textContent='Sending…';try{const r=await api('/withdraw','POST',{method:$('wm').value,account:$('wacc').value,amount:$('wamt').value});$('wmsg').textContent='✅ '+r.message;$('wamt').value='';history()}catch(e){$('wmsg').textContent='❌ '+e.message}$('wgo').disabled=false};
+$('back').onclick=()=>{location.href='lobby.html?b='+BOT};
+(async()=>{if(!BOT||!TG||!TG.initData){$('bal').textContent='Open from Telegram';return}
+try{const m=await api('/me');C=m.cashier;$('bal').textContent=money(m.balance);showTo();$('wlim').textContent=`Min ${C.minWithdraw} · Max ${C.maxWithdraw} ETB`}catch(e){$('bal').textContent=e.message}})();
+</script></body></html>
