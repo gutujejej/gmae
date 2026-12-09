@@ -43,11 +43,17 @@ module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP
     if (!have) {
       for (let i = 0; i < 3; i++) {
         const { error } = await db.from('bot_users').insert({ bot_id: row.id, telegram_id: u.id, username: u.username || null, first_name: u.first_name || null, referral_code: newCode() });
-        if (!error || error.code === '23505' && (await db.from('bot_users').select('telegram_id').eq('bot_id', row.id).eq('telegram_id', u.id).maybeSingle()).data) break;
+        if (!error) break;
+        const { data: now } = await db.from('bot_users').select('telegram_id').eq('bot_id', row.id).eq('telegram_id', u.id).maybeSingle();
+        if (now) break;
+        console.error('[lobby] bot_users insert failed:', error.code, error.message);
+        if (i === 2) throw new Error('bot_users insert failed: ' + error.message);
       }
     }
-    await db.from('gl_users').upsert({ bot_id: row.id, telegram_id: u.id, name, username: u.username || null }, { onConflict: 'bot_id,telegram_id', ignoreDuplicates: true });
-    const { data } = await db.from('gl_users').select('*').eq('bot_id', row.id).eq('telegram_id', u.id).single();
+    const up = await db.from('gl_users').upsert({ bot_id: row.id, telegram_id: u.id, name, username: u.username || null }, { onConflict: 'bot_id,telegram_id', ignoreDuplicates: true });
+    if (up.error) throw new Error('gl_users upsert failed (did you run sql/lobby.sql?): ' + up.error.message);
+    const { data, error: ge } = await db.from('gl_users').select('*').eq('bot_id', row.id).eq('telegram_id', u.id).single();
+    if (ge || !data) throw new Error('gl_users read failed: ' + (ge && ge.message));
     return data;
   }
   const balanceOf = async (botId, tg) => {
