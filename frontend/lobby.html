@@ -110,6 +110,8 @@ h2{font:700 14px 'Noto Sans Ethiopic',Roboto;margin:16px 0 8px;display:flex;alig
 .ts{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);transform:translateX(-50%);background:#0c1219;border:1px solid var(--line);color:#fff;font:500 13px Roboto;padding:9px 16px;border-radius:18px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 .ts.on{opacity:1}
 </style>
+<style>*{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}a,img{-webkit-user-drag:none}a{cursor:pointer}</style>
+<script>document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('dragstart',function(e){e.preventDefault()});</script>
 </head>
 <body>
 <div id="app"></div>
@@ -167,20 +169,21 @@ const FLAG='<svg width="22" height="15" viewBox="0 0 22 15"><rect width="22" hei
 const SMILE='<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="#f9c11a"/><circle cx="7.500" cy="9" r="1.400" fill="#3a2a00"/><circle cx="14.500" cy="9" r="1.400" fill="#3a2a00"/><path d="M6.500 13c2.500 3.500 6.500 3.500 9 0" stroke="#3a2a00" stroke-width="1.600" fill="none" stroke-linecap="round"/></svg>';
 function ProfileMenu(){const R=[['#f59e0b','wallet','Wallet / Withdraw',ic('chr',20)],['#3b82f6','star','ኩፖኖች',ic('chr',20)],['#ef4444','ticket','ትኬቶች','0'],['#22c55e','globe','ቋንቋ',`${FLAG}<span>አማርኛ</span>${ic('chr',20)}`]];
 return `<div class="mc">${R.map(r=>`<button class="mr" data-row="${r[2]}"><span class="mi" style="background:${r[0]}">${ic(r[1],16,r[1]==='star'?'#fff':'none')}</span><span class="tx">${r[2]}</span><span class="vl">${r[3]}</span></button>`).join('')}</div>`}
-const ProfilePage=()=>`<div class="av">${(ME.name||'?')[0].toUpperCase()}<span class="sm">${SMILE}</span></div><div class="nm">${ME.name||''}</div>${ProfileMenu()}<div class="help"><small>እርዳታ ያግኙ</small><button class="hc" data-row="support" style="width:100%;text-align:left"><span style="width:40px;height:40px;border-radius:50%;background:#ef4a4a;display:grid;place-items:center"><span style="width:26px;height:26px;border-radius:50%;background:#f9c11a"></span></span><span>ያግኙን</span>${ic('arrow',22)}</button><p class="hd2">እባክዎን ማንኛውንም አይነት ጥያቄ ካሎት በነጻነት ያግኙን<br><a href="#profile">Support</a></p></div>`;
+const ProfilePage=()=>`<div class="av">${(ME.name||'?')[0].toUpperCase()}<span class="sm">${SMILE}</span></div><div class="nm">${ME.name||''}</div>${ProfileMenu()}<div class="help"><small>እርዳታ ያግኙ</small><button class="hc" data-row="support" style="width:100%;text-align:left"><span style="width:40px;height:40px;border-radius:50%;background:#ef4a4a;display:grid;place-items:center"><span style="width:26px;height:26px;border-radius:50%;background:#f9c11a"></span></span><span>ያግኙን</span>${ic('arrow',22)}</button><p class="hd2">እባክዎን ማንኛውንም አይነት ጥያቄ ካሎት በነጻነት ያግኙን<br><a data-h="profile" role="button" tabindex="0">Support</a></p></div>`;
 const INV={first:0,total:0};
 function Reward(amt,txt,cur,max,fmt){const p=Math.min(100,cur/max*100);return `<div class="rw"><div class="rt"><span class="ra">${amt} ብር</span><span>${txt}</span></div><div class="rp"><i style="width:${p}%"></i></div><small>${fmt(cur)} / ${fmt(max)}</small></div>`}
 const InvitePage=()=>`<img class="vd" src="${DUCK}" alt=""><h1 class="vt">በመጋበዝ ብቻ ገንዘብ ይስሩ</h1><div class="vc"><div class="vh"><span class="vi">$</span><div><b>+100 ብር በጓደኛ</b><small>ጓደኛዎ የመጀመሪያ ዲፖዚት ሲያደርግ 100 ብር ይከፈልዎታል።</small></div></div><div class="vb"><button class="by" data-copy>ጓደኛ ጋብዝ</button><button class="bc" data-copy aria-label="Copy link">${ic('copy',24)}</button></div></div><div class="vl">ቀሪ ሂሳብ</div><div class="vc"><div class="vm"><img src="${MONEY}" alt=""><b>0</b><span>ብር</span></div><button class="bk" disabled>ሽልማት ተቀበሉ</button></div><div class="vl">ሽልማቶች</div><div class="vc rws">${Reward(200,'10 ጓደኞች የመጀመሪያ ዲፖዚት ሲያደርጉ',INV.first,10,n=>n)}${Reward(2000,'የጓደኞች ጠቅላላ ዲፖዚት ከ20,000 ብር ሲበልጥ',INV.total,20000,n=>n.toLocaleString('en-US')+' ብር')}</div><div class="vl">ጓደኞች (0 ጋብዘዋል)</div><div class="ve">እስካሁን ምንም ጓደኛ አልጋበዙም</div>`;
 
 function BottomNavigation(a){const on=k=>a===k?' on':'';
-return `<a href="#invite" class="ni${on('invite')}"><span class="ic">${ic('link',20)}</span><em>ጋብዝ</em></a>${a==='games'?`<button class="dep" data-dep><span class="ic">${ic('plus',22)}</span><em>ዲፖዚት</em></button>`:`<a href="#games" class="eg">${EAGLE}<em>ጨዋታዎች</em></a>`}<a href="#profile" class="ni${on('profile')}"><span class="ic">${ic('user',20)}</span><em>መገለጫ</em></a>`}
+return `<a data-h="invite" role="button" tabindex="0" class="ni${on('invite')}"><span class="ic">${ic('link',20)}</span><em>ጋብዝ</em></a>${a==='games'?`<button class="dep" data-dep><span class="ic">${ic('plus',22)}</span><em>ዲፖዚት</em></button>`:`<a data-h="games" role="button" tabindex="0" class="eg">${EAGLE}<em>ጨዋታዎች</em></a>`}<a data-h="profile" role="button" tabindex="0" class="ni${on('profile')}"><span class="ic">${ic('user',20)}</span><em>መገለጫ</em></a>`}
 
 function render(){const r=route(),app=document.getElementById('app');
 if(!ME.ok){app.innerHTML=ME.err?`<div class="em" style="margin-top:40vh">${ME.err}</div>`:`<div style="margin-top:38vh;text-align:center"><img src="${EAGLE_SRC}" alt="" style="width:110px;height:auto"></div>`;return}
-app.innerHTML=(r==='games'?'':`<a href="#games" style="display:inline-flex;align-items:center;gap:6px;color:var(--mu);height:32px">${ic('back',19)}</a>`)+(r==='games'?GamesPage():r==='profile'?ProfilePage():InvitePage())+`<nav class="nv">${BottomNavigation(r)}</nav>`;
+app.innerHTML=(r==='games'?'':`<a data-h="games" role="button" tabindex="0" style="display:inline-flex;align-items:center;gap:6px;color:var(--mu);height:32px">${ic('back',19)}</a>`)+(r==='games'?GamesPage():r==='profile'?ProfilePage():InvitePage())+`<nav class="nv">${BottomNavigation(r)}</nav>`;
 window.scrollTo(0,0)}
 
 document.addEventListener('click',e=>{const gc=e.target.closest('.gc');if(gc&&!e.target.closest('.ht')){openGame(gc.dataset.k);return}
+const hh=e.target.closest('[data-h]');if(hh){e.preventDefault();location.hash=hh.dataset.h;return}
 const t=e.target.closest('button,a');if(!t)return;
 if(t.dataset.f!==undefined){e.stopPropagation();const id=t.dataset.f;S.fav.has(id)?S.fav.delete(id):S.fav.add(id);api('/favorites','POST',{favorites:[...S.fav]}).catch(()=>{});document.getElementById('list').innerHTML=listHTML()}
 else if(t.dataset.tab){S.tab=t.dataset.tab;document.querySelector('.tabs').outerHTML=CategoryTabs();document.getElementById('list').innerHTML=listHTML()}

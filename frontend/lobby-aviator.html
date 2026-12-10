@@ -970,6 +970,8 @@ function openSupport() {
   if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
 }
 function setTab(t) {
+  if (t === 'wallet') { location.href = 'lobby-wallet?b=' + encodeURIComponent(BOT); return; }
+  if (t === 'profile' || t === 'chat' || t === 'admin') { location.href = 'lobby?b=' + encodeURIComponent(BOT) + '#' + t; return; }
   if (t === 'chat') { openSupport(); return; }
   if (t === 'bingo') { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }
   tab = t;
@@ -2531,6 +2533,8 @@ $('dates').onclick = (e) => {
   F.day = b.dataset.d; loadEvents();
 };
 function setTab(t) {
+  if (t === 'wallet') { location.href = 'lobby-wallet?b=' + encodeURIComponent(BOT); return; }
+  if (t === 'profile' || t === 'chat' || t === 'admin') { location.href = 'lobby?b=' + encodeURIComponent(BOT) + '#' + t; return; }
   F.tab = t; F.day = 'all'; F.league = '';
   document.querySelectorAll('#tnav button[data-g="pre"],#tnav button[data-g="top"]').forEach((x) => x.classList.toggle('on', x.dataset.g === (t === 'top' ? 'top' : 'pre')));
   loadEvents();
@@ -2638,7 +2642,7 @@ function openSlip(note) {
       $('ok').onclick = () => { $('sheetHost').innerHTML = ''; }; $('hh').onclick = () => { $('sheetHost').innerHTML = ''; showHist(); };
     } catch (err) {
       const changed = /odds changed|no longer open/i.test(err.message); if (changed) await loadEvents();
-      $('sm').innerHTML = `<div class="msg">${esc(err.message)}${/wallet|deposit/i.test(err.message) ? ` <a href="games?b=${encodeURIComponent(BOT)}#wallet">Deposit</a>` : ''}</div>`; b.disabled = false;
+      $('sm').innerHTML = `<div class="msg">${esc(err.message)}${/wallet|deposit/i.test(err.message) ? ` <a href="lobby-wallet?b=${encodeURIComponent(BOT)}">Deposit</a>` : ''}</div>`; b.disabled = false;
       if (changed) { const keep = $('sm').innerHTML; openSlip(err.message); }
     }
   };
