@@ -10,12 +10,12 @@ const { verifyPayment, parseReceiptText, maskMatchesAccount, round2 } = require(
 
 const CATALOG = [
   { key: 'aviator',  name: 'Aviator',     page: 'lobby-aviator.html', q: 'game=aviator' },
-  { key: 'keno',     name: 'Keno',        page: 'keno.html' },
-  { key: 'mines',    name: 'Mines',       page: 'mines.html' },
-  { key: 'coinflip', name: 'Coin Flip',   page: 'coinflip.html' },
-  { key: 'jetx',     name: 'JetX',        page: 'jetx.html' },
-  { key: 'chicken',  name: 'Chicken Road', page: 'chicken.html' },
-  { key: 'slots',    name: '77 Multi Hot', page: 'slots.html' },
+  { key: 'keno',     name: 'Keno',        page: 'lobby-keno.html' },
+  { key: 'mines',    name: 'Mines',       page: 'lobby-mines.html' },
+  { key: 'coinflip', name: 'Coin Flip',   page: 'lobby-coinflip.html' },
+  { key: 'jetx',     name: 'JetX',        page: 'lobby-jetx.html' },
+  { key: 'chicken',  name: 'Chicken Road', page: 'lobby-chicken.html' },
+  { key: 'slots',    name: '77 Multi Hot', page: 'lobby-slots.html' },
 ];
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.randomBytes(8), (b) => CODE[b % CODE.length]).join('');
