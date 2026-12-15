@@ -608,6 +608,7 @@ require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified d
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
 const avAssistant = require('./aviator-assistant')(app, db, { MINIAPP_BASE, getLang: walletBot.getLang }); // greeting, high-flight alerts and deposit/bet guide in bot chats (needs aviator-assistant.sql)
 require('./game-admin')(app, db, { miniAuth, MINIAPP_BASE, presence }); // per-bot admins: stats, settings, coupons, broadcast
+require('./agents')(app, db, { miniAuth, MINIAPP_BASE }); // promotion agents: invited users, balance, their deposits (needs agents.sql)
 require('./profile')(app, db, { miniAuth }); // player profile page: balances, history, game stats
 require('./human-check')(app, db, { requireAdmin }); // Protection screen: human check, join check and the games join gate (tables bot_guard_settings, human_checks)
 require('./scheduled-posts')(app, db, { miniAuth, MINIAPP_BASE }); // scheduled / automatic posts (Admin > Posts)
