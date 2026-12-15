@@ -425,6 +425,17 @@ textarea{resize:none}
 .aseg{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 4px;scrollbar-width:none}
 .aseg::-webkit-scrollbar{display:none}
 .aseg .chipbtn{flex:none}
+.ag-link{display:flex;gap:8px;align-items:center;margin-top:12px}
+.ag-link code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--chalk);padding:11px 12px;border-radius:12px;font-size:13px;user-select:text}
+.ag-link button{flex:none;padding:11px 16px;border-radius:12px;background:var(--turf);color:#fff;font-weight:700;font-size:14px}
+.ag-seg{display:flex;gap:8px;padding:14px 16px 0}
+.ag-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.ag-row:last-child{border-bottom:0}
+.ag-row .t{min-width:0}.ag-row .t b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-row .t small{display:block;color:var(--muted);font-size:12.5px}
+.ag-row .a{text-align:right;flex:none;font-family:var(--display);font-weight:800;font-size:20px;line-height:1.1}
+.ag-row .a small{display:block;font-family:var(--body);font-weight:600;font-size:11.5px;color:var(--muted)}
+.ag-row .a.z{color:var(--muted)}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px 0}
 .kpi{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
 .kpi small{display:block;color:var(--muted);font-weight:700;font-size:11px;letter-spacing:.03em}
@@ -489,6 +500,7 @@ textarea{resize:none}
 <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.68-7.26A4 4 0 0 0 17.32 5z"/></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
 <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 12v4h-4a2 2 0 0 1 0-4z"/></symbol>
+<symbol id="i-agent" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.8L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></symbol>
 <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/></symbol>
@@ -652,6 +664,10 @@ textarea{resize:none}
 
   <!-- ================= WALLET ================= -->
   <!-- ================= PROFILE ================= -->
+  <section id="viewAgent" hidden>
+    <div id="agBody"><div class="empty">Loading…</div></div>
+  </section>
+
   <section id="viewProfile" hidden>
     <div id="pfBody"><div class="empty">Loading…</div></div>
   </section>
@@ -739,6 +755,7 @@ textarea{resize:none}
   <button data-tab="lobby" aria-pressed="true"><svg class="ico"><use href="#i-game"/></svg><span>Games</span></button>
   <button data-tab="wallet" aria-pressed="false"><svg class="ico"><use href="#i-wallet"/></svg><span>Wallet</span></button>
   <button data-tab="profile" aria-pressed="false"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></button>
+  <button data-tab="agent" aria-pressed="false" id="agentTab" hidden><svg class="ico"><use href="#i-agent"/></svg><span>Agent</span></button>
   <button data-tab="chat" aria-pressed="false"><svg class="ico"><use href="#i-chat"/></svg><span>Chat</span></button>
   <button data-tab="admin" aria-pressed="false" id="adminTab" hidden><svg class="ico"><use href="#i-wrench"/></svg><span>Admin</span></button>
 </nav>
@@ -972,12 +989,13 @@ function setTab(t) {
   if (t === 'bingo') { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }
   tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin'; $('viewProfile').hidden = t !== 'profile';
+  $('viewLobby').hidden = t !== 'lobby'; $('viewWallet').hidden = t !== 'wallet'; $('viewAdmin').hidden = t !== 'admin'; $('viewProfile').hidden = t !== 'profile'; $('viewAgent').hidden = t !== 'agent';
   if (window.spFabPaint) spFabPaint();
   $('cbFab').hidden = t !== 'wallet' || !(W.data && (W.data.cashbackPct > 0 || W.data.aviatorCashbackPct > 0));
   clearInterval(A.timer);
   if (t === 'wallet') loadWallet();
   if (t === 'profile') loadProfile();
+  if (t === 'agent') loadAgent();
   if (t === 'admin') loadAdmin();
   history.replaceState(null, '', t === 'wallet' ? '#wallet' : location.pathname + location.search);
 }
@@ -1084,6 +1102,7 @@ async function loadProfile() {
       </div>`;
     $('pfLb').onclick = () => { location.href = `leaderboard?b=${encodeURIComponent(BOT)}`; };
     if ($('pfCopy')) $('pfCopy').onclick = () => copy($('pfRef').value);
+    box.insertAdjacentHTML('beforeend', '<div id="agReq"></div>'); agentRequestCard();
   } catch (e) {
     box.innerHTML = `<div class="empty">${esc((e && e.message) || 'Could not load your profile.')}</div>`;
   }
@@ -1332,13 +1351,13 @@ $('cbFab').onclick = openCashback;
 /* ================================================================= */
 const A = { sub: 'overview', timer: null };
 const adm = (path, method, body) => api(`/api/mini/${BOT}/gadmin${path}`, method, body);
-const aSubs = [['overview', 'Overview'], ['requests', 'Requests'], ['coupons', 'Coupons'], ['logos', 'Logos'], ['broadcast', 'Broadcast'], ['posts', 'Posts'], ['sports', 'Sports ↗'], ['partners', 'Partners'], ['settings', 'Settings'], ['admins', 'Admins']];
+const aSubs = [['overview', 'Overview'], ['requests', 'Requests'], ['coupons', 'Coupons'], ['logos', 'Logos'], ['broadcast', 'Broadcast'], ['posts', 'Posts'], ['sports', 'Sports ↗'], ['partners', 'Partners'], ['settings', 'Settings'], ['agents', 'Agents'], ['admins', 'Admins']];
 const aErr = (e) => { $('aMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; };
 const aOk = (t) => { $('aMsg').innerHTML = `<div class="msg ok">${esc(t)}</div>`; };
 function renderASegs() { $('aTabs').innerHTML = aSubs.map(([k, l]) => `<button class="chipbtn" data-v="${k}" aria-pressed="${k === A.sub}">${l}</button>`).join(''); }
 $('aTabs').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; A.sub = b.dataset.v; renderASegs(); showSub(); };
 function loadAdmin() { renderASegs(); showSub(); }
-function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overview: aOverview, requests: aRequests, coupons: aCoupons, broadcast: aBroadcast, posts: aPosts, settings: aSettings, admins: aAdmins, partners: aPartners, logos: aLogos, sports: () => { location.href = `sports?b=${encodeURIComponent(BOT)}#admin`; } })[A.sub](); }
+function showSub() { clearInterval(A.timer); $('aMsg').innerHTML = ''; ({ overview: aOverview, requests: aRequests, coupons: aCoupons, broadcast: aBroadcast, posts: aPosts, settings: aSettings, admins: aAdmins, agents: aAgents, partners: aPartners, logos: aLogos, sports: () => { location.href = `sports?b=${encodeURIComponent(BOT)}#admin`; } })[A.sub](); }
 
 
 /* ================================================================= */
@@ -1724,6 +1743,114 @@ async function aAdmins() {
       <div id="adMsg"></div><button class="btn go" id="adAdd" style="margin-top:12px">Add admin</button></div>`;
     $('adAdd').onclick = async () => { try { await adm('/admins', 'POST', { telegram_id: $('adId').value }); aAdmins(); } catch (e) { $('adMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; } };
     $('adList').onclick = async (e) => { const b = e.target.closest('[data-rm]'); if (!b || !confirm('Remove this admin?')) return; try { await adm(`/admins/${b.dataset.rm}`, 'DELETE'); aAdmins(); } catch (err) { aErr(err); } };
+  } catch (e) { aErr(e); }
+}
+
+/* ================================================================= */
+/* Agent page (promotion agents only)                                  */
+/* Shows only the people this agent invited, their balance and the     */
+/* deposits of those people. Never the total number of users.          */
+/* ================================================================= */
+const AG = { view: 'users', page: 0, users: [], more: false };
+const agDay = (v) => { try { return new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return ''; } };
+async function loadAgent() {
+  const box = $('agBody');
+  box.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const [s, ref] = await Promise.all([api(`/api/mini/${BOT}/agent/summary`), api(`/api/mini/${BOT}/referral`).catch(() => null)]);
+    box.innerHTML = `
+      <div class="kpis">
+        <div class="kpi hot"><small>MY BALANCE</small><b>${fmt(s.balance)}</b><em>ETB · games wallet</em></div>
+        <div class="kpi"><small>BONUS</small><b>${fmt(s.bonus)}</b><em>ETB</em></div>
+        <div class="kpi"><small>INVITED USERS</small><b>${s.invited}</b><em>${s.depositors} deposited</em></div>
+        <div class="kpi"><small>THEIR DEPOSITS</small><b>${fmt(s.deposit_total)}</b><em>ETB · ${s.deposit_count} deposits</em></div>
+      </div>
+      <div class="panel"><h3>My earnings</h3>
+        <div class="pf-grid"><div class="pf-box" style="grid-column:1/-1"><small>Earned from invited users' deposits${s.pct > 0 ? ` (${s.pct}%)` : ''}</small><b class="g">${fmt(s.earned)} ETB</b></div></div>
+        ${ref && ref.link ? `<div class="ag-link"><code id="agLink">${esc(ref.link)}</code><button id="agCopy">Copy</button></div>` : ''}
+      </div>
+      <div class="ag-seg" id="agSeg">
+        <button class="chipbtn" data-v="users" aria-pressed="true">Invited users</button>
+        <button class="chipbtn" data-v="deposits" aria-pressed="false">Deposits</button>
+      </div>
+      <div class="panel" id="agList"></div>`;
+    if (ref && ref.link) $('agCopy').onclick = () => copyText(ref.link);
+    $('agSeg').onclick = (e) => {
+      const b = e.target.closest('button[data-v]'); if (!b) return;
+      AG.view = b.dataset.v;
+      $('agSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      agShow();
+    };
+    AG.view = 'users'; agShow();
+  } catch (e) { box.innerHTML = `<div class="pad"><div class="msg err">${esc(e.message)}</div></div>`; }
+}
+function agShow() { if (AG.view === 'deposits') agDeposits(); else { AG.page = 0; AG.users = []; agUsers(); } }
+async function agUsers() {
+  const list = $('agList');
+  if (!AG.users.length) list.innerHTML = '<div class="empty" style="padding:24px">Loading…</div>';
+  try {
+    const r = await api(`/api/mini/${BOT}/agent/users?page=${AG.page}`);
+    AG.users = AG.users.concat(r.users); AG.more = r.has_more;
+    if (!AG.users.length) { list.innerHTML = '<div class="empty" style="padding:24px">Nobody joined with your link yet. Share your invite link to get started.</div>'; return; }
+    list.innerHTML = `<h3>Invited users (${r.total})</h3>` + AG.users.map((u) => `
+      <div class="ag-row"><div class="t"><b>${esc(u.name)}</b><small>${u.username ? '@' + esc(u.username) + ' · ' : ''}Joined ${esc(agDay(u.joined))}</small></div>
+      <div class="a ${u.deposited > 0 ? '' : 'z'}">${u.deposited > 0 ? fmt(u.deposited) : 'No deposit'}<small>${u.deposit_count ? u.deposit_count + ' deposit' + (u.deposit_count > 1 ? 's' : '') + ' · last ' + esc(agDay(u.last_deposit)) : ''}</small></div></div>`).join('')
+      + (AG.more ? '<button class="btn" id="agMore" style="margin-top:12px">Load more</button>' : '');
+    if (AG.more) $('agMore').onclick = () => { AG.page++; agUsers(); };
+  } catch (e) { list.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+async function agDeposits() {
+  const list = $('agList');
+  list.innerHTML = '<div class="empty" style="padding:24px">Loading…</div>';
+  try {
+    const { deposits } = await api(`/api/mini/${BOT}/agent/deposits`);
+    if (!deposits.length) { list.innerHTML = '<div class="empty" style="padding:24px">The users you invited have not made a deposit yet.</div>'; return; }
+    list.innerHTML = '<h3>Latest deposits</h3>' + deposits.map((d) => `
+      <div class="ag-row"><div class="t"><b>${esc(d.name)}</b><small>${d.username ? '@' + esc(d.username) + ' · ' : ''}${esc(agDay(d.at))}</small></div>
+      <div class="a">+${fmt(d.amount)}<small>ETB</small></div></div>`).join('');
+  } catch (e) { list.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+/* Profile > "Become a promotion agent": request, then an admin approves or rejects */
+async function agentRequestCard() {
+  const box = $('agReq'); if (!box) return;
+  try {
+    const r = await api(`/api/mini/${BOT}/agent/request`);
+    if (r.is_agent) { $('agentTab').hidden = false; box.innerHTML = ''; return; }
+    const pending = r.status === 'pending';
+    box.innerHTML = `<div class="panel"><h3>Promotion agent</h3>
+      <p class="muted" style="margin-top:4px">Invite players with your link and follow their deposits in a private Agent tab. Send a request and an admin will review it.</p>
+      <div id="agReqMsg">${pending ? '<div class="msg ok">Request sent. Waiting for admin approval.</div>' : r.status === 'rejected' ? '<div class="msg err">Your last request was not approved. You can ask again after 24 hours.</div>' : ''}</div>
+      <button class="btn go" id="agReqBtn" style="margin-top:12px" ${pending ? 'disabled' : ''}>${pending ? 'Request pending' : 'Request to become an agent'}</button></div>`;
+    $('agReqBtn').onclick = async () => {
+      const b = $('agReqBtn'); b.disabled = true;
+      try {
+        await api(`/api/mini/${BOT}/agent/request`, 'POST');
+        $('agReqMsg').innerHTML = '<div class="msg ok">Request sent. Waiting for admin approval.</div>'; b.textContent = 'Request pending';
+      } catch (e) { b.disabled = false; $('agReqMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+    };
+  } catch (_) { box.innerHTML = ''; }
+}
+
+/* Admin > Agents: approve requests, or add someone by Telegram ID */
+async function aAgents() {
+  $('aBody').innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const { agents, requests = [] } = await adm('/agents');
+    const reqHtml = `<div class="panel"><h3>Agent requests${requests.length ? ' (' + requests.length + ')' : ''}</h3>
+      <div id="agReqList">${requests.length ? requests.map((q) => `<div class="cp"><span><b style="font-size:16px">${esc(q.name || 'Player')}</b>${q.username ? ' @' + esc(q.username) : ''}<span class="muted">ID ${q.telegram_id} · ${esc(agDay(q.at))}</span></span><span style="display:flex;gap:6px"><button class="smallbtn" data-ap="${q.telegram_id}">Approve</button><button class="smallbtn red" data-rj="${q.telegram_id}">Reject</button></span></div>`).join('') : '<div class="empty" style="padding:20px">No pending requests.</div>'}</div></div>`;
+    $('aBody').innerHTML = reqHtml + `<div class="panel"><h3>Promotion agents</h3>
+      <p class="muted" style="margin-top:4px">Agents get an Agent tab where they see only the users they invited, their own balance and those users' deposits. They cannot see the total number of users. Players can request to become an agent from their Profile; approve them above. You can also add someone directly by Telegram ID (they must press Start on the bot first).</p>
+      <div id="agAdmList">${agents.length ? agents.map((a) => `<div class="cp"><span><b style="font-size:16px">${esc(a.name || 'Agent')}</b>${a.username ? ' @' + esc(a.username) : ''}<span class="muted">ID ${a.telegram_id}</span></span><button class="smallbtn red" data-rm="${a.telegram_id}">Remove</button></div>`).join('') : '<div class="empty" style="padding:20px">No agents yet.</div>'}</div>
+      <label>Add agent (Telegram ID)</label><input type="text" id="agId" inputmode="numeric" placeholder="e.g. 123456789">
+      <div id="agMsg"></div><button class="btn go" id="agAdd" style="margin-top:12px">Add agent</button></div>`;
+    $('agAdd').onclick = async () => { try { await adm('/agents', 'POST', { telegram_id: $('agId').value }); aAgents(); } catch (e) { $('agMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; } };
+    $('agReqList').onclick = async (e) => {
+      const ap = e.target.closest('[data-ap]'), rj = e.target.closest('[data-rj]'); if (!ap && !rj) return;
+      if (rj && !confirm('Reject this request?')) return;
+      try { await adm(`/agents/requests/${(ap || rj).dataset[ap ? 'ap' : 'rj']}/${ap ? 'approve' : 'reject'}`, 'POST'); aAgents(); } catch (err) { aErr(err); }
+    };
+    $('agAdmList').onclick = async (e) => { const b = e.target.closest('[data-rm]'); if (!b || !confirm('Remove this agent?')) return; try { await adm(`/agents/${b.dataset.rm}`, 'DELETE'); aAgents(); } catch (err) { aErr(err); } };
   } catch (e) { aErr(e); }
 }
 
@@ -2670,6 +2797,7 @@ async function loadHist() {
   fetch(`${API_URL}/api/aviator/state`).then((r) => r.json()).then((d) => { if (d.online) $('tileLive').textContent = `LIVE · ${d.online}`; }).catch(() => {});
   loadLogos();
   api(`/api/mini/${BOT}/gadmin/me`).then((r) => { if (r.is_admin) { $('adminTab').hidden = false; if (location.hash === '#admin') setTab('admin'); } }).catch(() => {});
+  api(`/api/mini/${BOT}/agent/me`).then((r) => { if (r.is_agent) { $('agentTab').hidden = false; if (location.hash === '#agent') setTab('agent'); } }).catch(() => {});
   if (location.hash === '#wallet') setTab('wallet');
   if (new URLSearchParams(location.search).get('game') === 'aviator') openGame();
 })();
