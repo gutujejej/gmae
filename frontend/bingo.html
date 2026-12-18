@@ -66,6 +66,9 @@
   .game-stat.derash strong{color:var(--green)}
   .game-stat.players strong{color:var(--turf)}
   .called-ball{margin-left:auto;width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:900;font-size:20px;color:#fff;border:4px solid #fff;background:var(--pitch);box-shadow:0 8px 16px -6px rgba(0,0,0,.4)}
+  .snd-row{padding:0 16px 8px}
+  .snd-btn{padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font-size:12.5px;font-weight:700}
+  .snd-btn.off{color:var(--muted);background:transparent}
   .recent-balls{display:flex;gap:8px;padding:0 16px 12px;overflow-x:auto}
   .mini-ball{width:32px;height:32px;flex-shrink:0;border-radius:50%;background:#555;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800}
 
@@ -149,6 +152,7 @@
       <div class="game-stat players"><label>Players</label><strong id="playersCount">0</strong></div>
       <div class="called-ball" id="calledBall">--</div>
     </div>
+    <div class="snd-row"><button class="snd-btn" id="sndBtn" type="button">Sound: ON</button></div>
     <div class="recent-balls" id="recentBalls"></div>
     <div class="game-body">
       <div class="board" id="board"></div>
@@ -209,6 +213,94 @@ function showToast(msg){
   setTimeout(() => t.remove(), 3500);
 }
 
+/* ---------------- BALL CALLER + BINGO SHOUT (sound) ---------------- */
+
+// Ball clips: /sounds/bingo/01.wav ... 75.wav (file number = ball number)
+// Winner clip: bingo.wav (tries each path below until one loads)
+const CALL_SOUND_BASE = '/sounds/bingo/';
+const SHOUT_FILES = ['/sounds/bingo/bingo.wav', '/sounds/bingo.wav', '/sounds/bingo/bingo.wave', '/sounds/bingo.wave'];
+let soundOn = true;
+try{ soundOn = localStorage.getItem('bingoSound') !== 'off'; }catch(e){}
+let spokenRound = null, spokenCount = 0;
+let callQueue = [], callPlaying = false;
+const callCache = {};
+let shoutAudio = null, shoutIdx = 0;
+
+function updateSndBtn(){
+  const b = $('sndBtn'); if(!b) return;
+  b.textContent = 'Sound: ' + (soundOn ? 'ON' : 'OFF');
+  b.classList.toggle('off', !soundOn);
+}
+
+function callAudio(n){
+  if(!callCache[n]){
+    const a = new Audio(CALL_SOUND_BASE + String(n).padStart(2, '0') + '.wav');
+    a.preload = 'auto';
+    callCache[n] = a;
+  }
+  return callCache[n];
+}
+
+function playNextCall(){
+  if(callPlaying) return;
+  const n = callQueue.shift();
+  if(n === undefined) return;
+  callPlaying = true;
+  const a = callAudio(n);
+  const done = () => { a.onended = null; a.onerror = null; callPlaying = false; playNextCall(); };
+  a.onended = done;
+  a.onerror = done;
+  try{
+    a.currentTime = 0;
+    const p = a.play();
+    if(p && p.catch) p.catch(done);   // blocked or missing file: skip, never stall the game
+  }catch(e){ done(); }
+}
+
+// Called on every state render. Speaks only balls not spoken yet.
+function bingoCallSync(round){
+  if(!round || !round.calledNumbers) return;
+  const list = round.calledNumbers;
+  if(spokenRound !== round.id){
+    // First sight of this round: do not replay old balls, but speak the newest.
+    spokenRound = round.id;
+    spokenCount = Math.max(0, list.length - 1);
+    callQueue = [];
+  }
+  const fresh = list.slice(spokenCount);
+  spokenCount = list.length;
+  if(!soundOn || !fresh.length) return;
+  callQueue.push(...fresh);
+  if(callQueue.length > 3) callQueue = callQueue.slice(-3);  // tab was in background: keep latest only
+  playNextCall();
+}
+
+// Plays the "bingo" clip once when a winner is announced.
+function bingoShout(){
+  if(!soundOn) return;
+  callQueue = [];
+  const tryPlay = () => {
+    if(shoutIdx >= SHOUT_FILES.length) return;
+    shoutAudio = new Audio(SHOUT_FILES[shoutIdx]);
+    shoutAudio.onerror = () => { shoutIdx++; tryPlay(); };   // wrong path: try the next one
+    const p = shoutAudio.play();
+    if(p && p.catch) p.catch(() => {});
+  };
+  if(shoutAudio && shoutIdx < SHOUT_FILES.length){
+    try{ shoutAudio.currentTime = 0; const p = shoutAudio.play(); if(p && p.catch) p.catch(() => {}); }catch(e){}
+  } else {
+    tryPlay();
+  }
+}
+
+$('sndBtn').onclick = () => {
+  soundOn = !soundOn;
+  try{ localStorage.setItem('bingoSound', soundOn ? 'on' : 'off'); }catch(e){}
+  if(!soundOn) callQueue = [];
+  updateSndBtn();
+};
+updateSndBtn();
+
 /* ---------------- WINNER ANNOUNCEMENT ---------------- */
 
 const announcedRounds = new Set(); // never show the same round's result twice
@@ -218,6 +310,7 @@ const announcedRounds = new Set(); // never show the same round's result twice
 function maybeShowWinner(result){
   if(!result || !result.winner || announcedRounds.has(result.roundId)) return;
   announcedRounds.add(result.roundId);
+  bingoShout();
 
   const w = result.winner;
   const who = w.username || w.name || ('Player ' + w.telegramId);
@@ -408,6 +501,7 @@ function renderRoundState(s){
   $('derash').textContent = round.pool + ' ETB';
   $('playersCount').textContent = round.players;
   $('ballsCount').textContent = round.calledNumbers.length + '/75';
+  bingoCallSync(round);
 
   document.querySelectorAll('.bnum.marked').forEach(el => el.classList.remove('marked'));
   round.calledNumbers.forEach(n => {
