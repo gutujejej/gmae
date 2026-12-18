@@ -251,6 +251,7 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
       res.json({
         result,
         name: bot.bingo_name || 'Bingo',
+        bingoOnly: bot.bot_type === 'bingoonly',
         stakes: bot.bingo_stakes || [10, 20, 50, 100],
         stake,
         balance: Number((user && user.game_balance) || 0) + Number((user && user.balance) || 0) + Number((user && user.aviator_bonus) || 0),

@@ -294,10 +294,11 @@ module.exports = function attachWalletBot(app, db, { requireAdmin, MINIAPP_BASE 
         await bot.sendMessage(chatId, 'The game is not available right now.');
         return true;
       }
-      await bot.sendMessage(chatId, 'Tap below to play Aviator or Bingo.', {
+      const bingoOnly = row.bot_type === 'bingoonly';
+      await bot.sendMessage(chatId, bingoOnly ? 'Tap below to play Bingo.' : 'Tap below to play Aviator or Bingo.', {
         reply_markup: { inline_keyboard: [[{
-          text: '✈️ Play Aviator & Bingo',
-          web_app: { url: `${MINIAPP_BASE}/games?b=${row.id}` },
+          text: bingoOnly ? 'Play Bingo' : '✈️ Play Aviator & Bingo',
+          web_app: { url: bingoOnly ? `${MINIAPP_BASE}/bingo?b=${row.id}` : `${MINIAPP_BASE}/games?b=${row.id}` },
         }]] },
       });
       return true;

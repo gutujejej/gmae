@@ -83,6 +83,7 @@ module.exports = function attachPayments(app, db, { miniAuth }) {
       res.set('Cache-Control', 'no-store');
       res.json({
         name: row.name,
+        bingoOnly: row.bot_type === 'bingoonly',
         support: row.support_username || null,
         games: { balance: dep },
         bingo: { deposit: dep, bonus, playable: round2(dep + bonus) },

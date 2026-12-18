@@ -16,7 +16,7 @@
 // Deposit nudge: other code (the daily coupon) calls  app.get('avAssistant').nudgeDeposit(botId, users)
 // with the players who did NOT get the coupon. Each gets one friendly message by name, at most once a day.
 
-const EXCLUDED_TYPES = ['bonuses', 'p2p', 'store', 'sales'];
+const EXCLUDED_TYPES = ['bonuses', 'p2p', 'store', 'sales', 'bingoonly'];
 const GUIDES = ['deposit', 'bet', 'cashout', 'auto', 'safe'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

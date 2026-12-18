@@ -720,7 +720,7 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
   }
 
   // A bot is either Bingo (default) or P2P. A P2P bot must belong to one platform.
-  const botType = bot_type === 'p2p' ? 'p2p' : bot_type === 'store' ? 'store' : bot_type === 'bonuses' ? 'bonuses' : bot_type === 'sales' ? 'sales' : bot_type === 'toto' ? 'toto' : bot_type === 'lobby' ? 'lobby' : 'bingo';
+  const botType = bot_type === 'bingoonly' ? 'bingoonly' : bot_type === 'p2p' ? 'p2p' : bot_type === 'store' ? 'store' : bot_type === 'bonuses' ? 'bonuses' : bot_type === 'sales' ? 'sales' : bot_type === 'toto' ? 'toto' : bot_type === 'lobby' ? 'lobby' : 'bingo';
   let platformId = null;
   if (botType === 'p2p') {
     platformId = Number(p2p_platform_id);
@@ -845,7 +845,7 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     }
   }
   if ('bot_type' in patch) {
-    patch.bot_type = patch.bot_type === 'p2p' ? 'p2p' : patch.bot_type === 'store' ? 'store' : patch.bot_type === 'bonuses' ? 'bonuses' : patch.bot_type === 'sales' ? 'sales' : patch.bot_type === 'toto' ? 'toto' : patch.bot_type === 'lobby' ? 'lobby' : 'bingo';
+    patch.bot_type = patch.bot_type === 'bingoonly' ? 'bingoonly' : patch.bot_type === 'p2p' ? 'p2p' : patch.bot_type === 'store' ? 'store' : patch.bot_type === 'bonuses' ? 'bonuses' : patch.bot_type === 'sales' ? 'sales' : patch.bot_type === 'toto' ? 'toto' : patch.bot_type === 'lobby' ? 'lobby' : 'bingo';
     if (patch.bot_type !== 'p2p') patch.p2p_platform_id = null;
     else {
       const pid = Number(patch.p2p_platform_id);
