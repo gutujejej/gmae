@@ -342,6 +342,7 @@ async function loadLobby(){
   try{
     const s = await api(`/api/mini/${BOT}/bingo/state?stake=${selectedStake || ''}`);
     maybeShowWinner(s.result);
+    if(s.bingoOnly){ const g = document.querySelector('#tabs button[data-go="games"]'); if(g) g.hidden = true; }  // bingo-only bot: no Games tab
     $('gameTitle').innerHTML = `<span>${esc(s.name).toUpperCase()}</span>`;
     $('balanceLabel').textContent = s.balance.toFixed(2) + ' ETB';
 

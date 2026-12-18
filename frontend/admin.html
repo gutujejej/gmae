@@ -56,6 +56,7 @@
           <label>Bot type</label>
           <select id="botType">
             <option value="bingo">Bingo</option>
+            <option value="bingoonly">Bingo only (bingo + wallet)</option>
             <option value="p2p">P2P platform</option>
             <option value="store">Game store</option>
             <option value="bonuses">Ethio Bonuses</option>
@@ -275,6 +276,7 @@
         <label>Bot type</label>
         <select id="eType">
           <option value="bingo">Bingo</option>
+          <option value="bingoonly">Bingo only (bingo + wallet)</option>
           <option value="p2p">P2P platform</option>
           <option value="store">Game store</option>
             <option value="bonuses">Ethio Bonuses</option>
@@ -734,7 +736,7 @@
       }
       try {
         await api(`/api/admin/bots/${editId}`, 'PATCH', {
-          bot_type: 'bingo',
+          bot_type: $('eType').value === 'bingoonly' ? 'bingoonly' : 'bingo',
           name: $('eName').value.trim(),
           bonus: Number($('eBonus').value),
           channel: $('eChannel').value.trim(),
@@ -1041,7 +1043,7 @@
     function syncAddType() {
       const t = $('botType').value;
       const p2p = t === 'p2p';
-      const noBingo = t !== 'bingo';
+      const noBingo = t !== 'bingo' && t !== 'bingoonly';
       $('platformWrap').classList.toggle('hidden', !p2p);
       $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby');
       $('storeAdminLabel').textContent = t === 'lobby' ? 'Lobby admin Telegram ID (gets deposit and withdrawal alerts)' : t === 'toto' ? 'Owner Telegram ID (becomes the Toto Trade superadmin)' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional, gets a ping when a customer asks for a person)' : 'Store admin Telegram ID';
@@ -1064,7 +1066,7 @@
       $('ePlatformWrap').classList.toggle('hidden', t !== 'p2p');
       $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby');
       $('eStoreAdminLabel').textContent = t === 'toto' ? 'Owner Telegram ID' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional)' : 'Store admin Telegram ID';
-      $('eRegBox').classList.toggle('hidden', t !== 'bingo');
+      $('eRegBox').classList.toggle('hidden', t !== 'bingo' && t !== 'bingoonly');
     }
     $('botType').onchange = syncAddType;
     $('eType').onchange = syncEditType;
