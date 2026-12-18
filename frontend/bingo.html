@@ -215,9 +215,15 @@ function showToast(msg){
 
 /* ---------------- BALL CALLER + BINGO SHOUT (sound) ---------------- */
 
-// Ball clips: /sounds/bingo/01.wav ... 75.wav (file number = ball number)
+// Ball clips: /sounds/01.wav ... 75.wav (file number = ball number)
 // Winner clip: bingo.wav (tries each path below until one loads)
-const CALL_SOUND_BASE = '/sounds/bingo/';
+let CALL_SOUND_BASE = '/sounds/';
+// Finds where the 01.wav ... 75.wav files really are (checked once at page load).
+(async () => {
+  for(const b of ['/sounds/', '/sounds/bingo/']){
+    try{ const r = await fetch(b + '01.wav', { method: 'HEAD' }); if(r.ok){ CALL_SOUND_BASE = b; break; } }catch(e){}
+  }
+})();
 const SHOUT_FILES = ['/sounds/bingo/bingo.wav', '/sounds/bingo.wav', '/sounds/bingo/bingo.wave', '/sounds/bingo.wave'];
 let soundOn = true;
 try{ soundOn = localStorage.getItem('bingoSound') !== 'off'; }catch(e){}
