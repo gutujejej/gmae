@@ -211,7 +211,7 @@ const MENU = {
   promote: '📣 ድርጅቱን አስተዋውቅ',
 };
 
-const mainMenu = () => walletBot.extendedMenu({ balance: MENU.balance, invite: MENU.invite });
+const baseMenu = () => walletBot.extendedMenu({ balance: MENU.balance, invite: MENU.invite });
 
 // Gives a user a referral code if they don't have one yet (older users, or
 // anyone created before the referral program existed). Returns the code.
@@ -277,6 +277,9 @@ function attachHandlers(entry) {
   const { bot } = entry;
   // Always read fresh settings so admin edits apply instantly
   const row = () => entry.row;
+  if (row().bot_type === 'bingoonly') bingoMenu.guard(bot);   // falls back to plain buttons if Telegram refuses the premium icons
+  // Bingo only bots get their own menu (bingo-menu.js); every other bot keeps the standard one.
+  const mainMenu = () => (row().bot_type === 'bingoonly' ? bingoMenu.markup(bot) : baseMenu());
 
   bot.onText(/\/start(?:\s+(\S+))?/, async (msg, match) => {
     try {
@@ -320,6 +323,10 @@ function attachHandlers(entry) {
     const r = row();
 
     if (r.bot_type === 'bonuses') return;
+    // Bingo only bots: the Start button behaves like /start.
+    if (r.bot_type === 'bingoonly' && bingoMenu.keyOf(msg.text) === 'start') {
+      return bot.processUpdate({ update_id: Date.now(), message: { ...msg, text: '/start', entities: [{ offset: 0, length: 6, type: 'bot_command' }] } });
+    }
     // P2P bots only point people to the Mini App.
     if (r.bot_type === 'p2p') {
       if (text && !text.startsWith('/')) p2p.handleStart(bot, r, msg).catch(console.error);
@@ -337,6 +344,7 @@ function attachHandlers(entry) {
       const { data: existingUser } = await db.from('bot_users').select('*')
         .eq('bot_id', r.id).eq('telegram_id', msg.from.id).maybeSingle();
       if (existingUser && existingUser.bonus_given) {
+        if (r.bot_type === 'bingoonly' && await bingoMenu.handle(bot, r, msg, existingUser)) return;
         const handled = await walletBot.handleWalletMessage(bot, r, msg, existingUser);
         if (handled) return;
         if (!Object.values(MENU).includes(text) && await avAssistant.handleText(bot, r, msg, existingUser)) return; // deposit / bet guide + /alerts_on /alerts_off /help
@@ -412,6 +420,7 @@ function attachHandlers(entry) {
     const chatId = q.message.chat.id;
     const messageId = q.message.message_id;
     try {
+      if (await bingoMenu.handleCallback(bot, row(), q)) return;
       if (await walletBot.handleWalletCallback(bot, row(), q)) return;
       if (await avAssistant.handleCallback(bot, row(), q)) return;
       if (q.data !== 'continue') return bot.answerCallbackQuery(q.id);
@@ -459,7 +468,7 @@ function attachHandlers(entry) {
 
       const { data, error } = await db.rpc('claim_bonus_with_referral', {
         p_bot_id: r.id, p_telegram_id: q.from.id,
-        p_amount: Number(r.bonus), p_referral_amount: Number(r.referral_bonus || 0),
+        p_amount: r.bonus_open === false ? 0 : Number(r.bonus), p_referral_amount: Number(r.referral_bonus || 0),
       });
       if (error) throw error;
       const res = Array.isArray(data) ? data[0] : data;
@@ -603,6 +612,7 @@ const requireAdmin = (req, res, next) => {
 /* Bingo + wallet (deposit/withdraw) modules                           */
 /* ------------------------------------------------------------------ */
 const walletBot = require('./wallet-bot')(app, db, { requireAdmin, MINIAPP_BASE });
+const bingoMenu = require('./bingo-menu')(app, db, { MINIAPP_BASE }); // chat menu for Bingo only bots (needs bingo-only.sql)
 require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: mainMenu, sendMessage: null });
 require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified deposits
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
@@ -664,6 +674,8 @@ const publicBot = (b, stats = {}) => ({
   users: stats.users || 0, claimed: stats.claimed || 0,
   token_preview: '····' + b.token.slice(-6),
   bot_type: b.bot_type || 'bingo',
+  bonus_open: b.bonus_open !== false,
+  weekly_prizes: Array.isArray(b.weekly_prizes) ? b.weekly_prizes : [],
   p2p_platform_id: b.p2p_platform_id || null,
   store_admin_telegram_id: b.store_admin_telegram_id || null,
 });
@@ -817,13 +829,60 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
   res.status(201).json(publicBot(data));
 });
 
+// Release bonus: adds play-only bonus money (bot_users.balance) to one player or to every registered player.
+// Bonus money can be played but never withdrawn; winnings made with it are withdrawable.
+app.post('/api/admin/bots/:id/release-bonus', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const amount = Math.round(Number((req.body || {}).amount) * 100) / 100;
+    const all = (req.body || {}).all === true;
+    let tg = null;
+    if (!(amount > 0) || amount > 100000) return res.status(400).json({ error: 'Enter a bonus amount between 1 and 100000.' });
+    if (!all) {
+      tg = Number((req.body || {}).telegram_id);
+      if (!Number.isInteger(tg) || tg <= 0) return res.status(400).json({ error: 'Enter a Telegram ID, or leave it blank to release to everyone.' });
+    }
+    const { data: bot } = await db.from('bots').select('id').eq('id', id).maybeSingle();
+    if (!bot) return res.status(404).json({ error: 'Bot not found.' });
+    const { data, error } = await db.rpc('release_bonus', { p_bot_id: id, p_amount: amount, p_telegram_id: tg });
+    if (error) {
+      console.error('release_bonus error:', error);
+      return res.status(500).json({ error: 'Could not release the bonus. Run bingo-only.sql in Supabase first.' });
+    }
+    const count = Number(data) || 0;
+    res.json({ ok: true, count });
+
+    // Tell the players, slowly, in the background (Telegram allows about 30 messages a second).
+    if ((req.body || {}).notify !== false && count > 0) {
+      const entry = registry.get(id);
+      if (entry) {
+        let ids = [tg];
+        if (all) {
+          const { data: us } = await db.from('bot_users').select('telegram_id').eq('bot_id', id).eq('bonus_given', true).limit(50000);
+          ids = (us || []).map((u) => u.telegram_id);
+        }
+        const text = `A bonus of ${amount} ETB was added to your bonus balance. Bonus money is for playing only. Anything you win with it can be withdrawn.`;
+        (async () => {
+          for (const t of ids) {
+            try { await entry.bot.sendMessage(t, text); } catch (e) { /* blocked or left: skip */ }
+            await new Promise((r) => setTimeout(r, 60));
+          }
+        })().catch(() => {});
+      }
+    }
+  } catch (e) {
+    console.error('release-bonus error:', e);
+    if (!res.headersSent) res.status(500).json({ error: 'Something went wrong.' });
+  }
+});
+
 app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const allowed = [
     'name', 'channel', 'group_chat', 'bonus', 'verify', 'active', 'continue_url', 'continue_text',
     'referral_bonus', 'require_all_clicks',
     'bingo_name', 'bingo_enabled', 'bingo_stakes', 'bingo_payout_pct', 'deposit_phone', 'withdraw_min_deposit',
-    'bot_type', 'p2p_platform_id', 'store_admin_telegram_id',
+    'bot_type', 'p2p_platform_id', 'store_admin_telegram_id', 'bonus_open', 'weekly_prizes',
   ];
   const patch = {};
   for (const k of allowed) if (k in req.body) patch[k] = req.body[k];
@@ -860,6 +919,11 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     patch.bingo_name = String(patch.bingo_name || 'Bingo').trim().slice(0, 40) || 'Bingo';
   }
   if ('bingo_enabled' in patch) patch.bingo_enabled = patch.bingo_enabled !== false;
+  if ('bonus_open' in patch) patch.bonus_open = patch.bonus_open !== false;   // registration bonus open / closed
+  if ('weekly_prizes' in patch) {   // leaderboard prizes: 1st, 2nd, 3rd, 4th-10th
+    patch.weekly_prizes = (Array.isArray(patch.weekly_prizes) ? patch.weekly_prizes : String(patch.weekly_prizes || '').split(','))
+      .map((x) => Number(String(x).trim())).filter((n) => n > 0).slice(0, 4);
+  }
   if ('bingo_stakes' in patch) {
     const stakes = (Array.isArray(patch.bingo_stakes) ? patch.bingo_stakes : String(patch.bingo_stakes).split(','))
       .map((n) => Number(n)).filter((n) => n > 0);

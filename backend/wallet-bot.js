@@ -26,6 +26,10 @@ const LEGACY_LABELS = {
   '🏧 ገንዘብ ማውጣት': MENU_EXTRA.withdraw,
   '💰 ሂሳብ': '📊 ቀሪ ሂሳብ',
   '🔗 ጋብዝ & አግኝ': '👥 ጓደኞችን ጋብዝ',
+  // Bingo only bots (bingo-menu.js) use plain English buttons
+  'Deposit': MENU_EXTRA.deposit,
+  'Withdraw': MENU_EXTRA.withdraw,
+  'Invite': '👥 ጓደኞችን ጋብዝ',
 };
 const normalizeLabel = (text) => LEGACY_LABELS[text] || text;
 
@@ -252,7 +256,7 @@ module.exports = function attachWalletBot(app, db, { requireAdmin, MINIAPP_BASE 
       await bot.sendMessage(chatId, '💰 Open your wallet to deposit. Your payment is checked automatically.', {
         reply_markup: { inline_keyboard: [[{
           text: '💰 Deposit',
-          web_app: { url: `${MINIAPP_BASE}/games?b=${row.id}#wallet` },
+          web_app: { url: row.bot_type === 'bingoonly' ? `${MINIAPP_BASE}/bingopro?b=${row.id}#wallet` : `${MINIAPP_BASE}/games?b=${row.id}#wallet` },
         }]] },
       });
       return true;
@@ -298,7 +302,7 @@ module.exports = function attachWalletBot(app, db, { requireAdmin, MINIAPP_BASE 
       await bot.sendMessage(chatId, bingoOnly ? 'Tap below to play Bingo.' : 'Tap below to play Aviator or Bingo.', {
         reply_markup: { inline_keyboard: [[{
           text: bingoOnly ? 'Play Bingo' : '✈️ Play Aviator & Bingo',
-          web_app: { url: bingoOnly ? `${MINIAPP_BASE}/bingo?b=${row.id}` : `${MINIAPP_BASE}/games?b=${row.id}` },
+          web_app: { url: bingoOnly ? `${MINIAPP_BASE}/bingopro?b=${row.id}` : `${MINIAPP_BASE}/games?b=${row.id}` },
         }]] },
       });
       return true;

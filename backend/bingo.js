@@ -186,15 +186,15 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
   async function winnerInfo(round) {
     if (!round || !round.winner_telegram_id) return null;
     const [{ data: u }, { data: c }] = await Promise.all([
-      db.from('bot_users').select('username,first_name')
+      db.from('bot_users').select('username,first_name,display_name')
         .eq('bot_id', round.bot_id).eq('telegram_id', round.winner_telegram_id).maybeSingle(),
       db.from('bingo_cards').select('card_no')
         .eq('round_id', round.id).eq('telegram_id', round.winner_telegram_id).maybeSingle(),
     ]);
     return {
       telegramId: round.winner_telegram_id,
-      username: u && u.username ? '@' + u.username : null,
-      name: (u && u.first_name) || null,
+      username: u && !u.display_name && u.username ? '@' + u.username : null,
+      name: (u && (u.display_name || u.first_name)) || null,
       cardNo: c ? c.card_no : null,
     };
   }
@@ -263,7 +263,9 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
           sold: soldCount || 0,
           pool: Number(round.stake) * (playerCount || 0),
           winnerTelegramId: round.winner_telegram_id || null,
+          startsAt: round.created_at ? new Date(new Date(round.created_at).getTime() + JOIN_WINDOW_MS).toISOString() : null,
         } : null,
+        serverNow: Date.now(),
         myCard: myCard ? {
           cardNo: myCard.card_no,
           numbers: myCard.numbers,
@@ -402,6 +404,61 @@ module.exports = function attachBingo(app, db, { requireAdmin, miniAuth, mainMen
     } catch (err) {
       console.error('bingo claim error:', err);
       res.status(500).json({ error: 'Could not process claim. Please try again.' });
+    }
+  });
+
+  /* ================================================================ */
+  /* Mini App API — leaderboard + player profile (premium page)         */
+  /* ================================================================ */
+
+  // Weekly leaderboard: most bingo games played in the last 7 days.
+  app.get('/api/mini/:botId/bingo/leaderboard', async (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    try {
+      const bot = a.entry.row;
+      const { data: rows, error } = await db.rpc('bingo_leaderboard', { p_bot_id: bot.id, p_days: 7, p_limit: 1000 });
+      if (error) throw error;
+      const list = rows || [];
+      const top = list.slice(0, 10);
+      const names = {};
+      if (top.length) {
+        const { data: us } = await db.from('bot_users').select('telegram_id,username,first_name,display_name')
+          .eq('bot_id', bot.id).in('telegram_id', top.map((r) => r.telegram_id));
+        for (const u of us || []) names[u.telegram_id] = u.display_name || u.first_name || u.username || 'Player';
+      }
+      const idx = list.findIndex((r) => String(r.telegram_id) === String(a.user.id));
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        prizes: Array.isArray(bot.weekly_prizes) ? bot.weekly_prizes : [],
+        top: top.map((r, i) => ({ rank: i + 1, name: names[r.telegram_id] || 'Player', games: Number(r.games), wins: Number(r.wins) })),
+        me: { rank: idx >= 0 ? idx + 1 : null, games: idx >= 0 ? Number(list[idx].games) : 0 },
+      });
+    } catch (err) {
+      console.error('bingo leaderboard error:', err);
+      res.status(500).json({ error: 'Could not load the leaderboard.' });
+    }
+  });
+
+  // The player's own name and bingo totals.
+  app.get('/api/mini/:botId/bingo/me', async (req, res) => {
+    const a = miniAuth(req, res); if (!a) return;
+    try {
+      const bot = a.entry.row;
+      const { data: u } = await db.from('bot_users').select('username,first_name,display_name')
+        .eq('bot_id', bot.id).eq('telegram_id', a.user.id).maybeSingle();
+      const { data: st } = await db.rpc('bingo_player_stats', { p_bot_id: bot.id, p_telegram_id: a.user.id });
+      const s = Array.isArray(st) ? st[0] : st;
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        telegramId: a.user.id,
+        name: (u && (u.display_name || u.first_name || u.username)) || a.user.first_name || 'Player',
+        username: (u && u.username) || null,
+        games: Number((s && s.games) || 0),
+        wins: Number((s && s.wins) || 0),
+      });
+    } catch (err) {
+      console.error('bingo me error:', err);
+      res.status(500).json({ error: 'Could not load your profile.' });
     }
   });
 
