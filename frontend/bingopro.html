@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#04120d" />
+<title>Bingo</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#04120d; --bg2:#071d15; --line:rgba(70,210,160,.26); --line2:rgba(70,210,160,.14);
+  --ink:#f2fff9; --muted:#7fa393; --mint:#2ee6a6; --cyan:#2fd3e8; --gold:#ffc83a; --red:#ff5a4f;
+  --glass:linear-gradient(160deg,rgba(22,78,60,.62),rgba(8,36,28,.82));
+  --r:22px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter','Noto Sans Ethiopic','Nyala','Segoe UI',system-ui,sans-serif}
+body{min-height:100vh;background:radial-gradient(900px 520px at 50% -8%,#0f4a36 0%,#07211a 42%,#030d0a 100%) fixed}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.hidden{display:none!important}
+#app{max-width:520px;margin:0 auto;padding:0 14px calc(150px + env(safe-area-inset-bottom));min-height:100vh}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;margin:0 -14px 12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(180deg,rgba(4,18,13,.96),rgba(4,18,13,.82));backdrop-filter:blur(14px);border-bottom:1px solid var(--line2)}
+.bar{display:flex;align-items:center;gap:8px}
+.logo{display:flex;flex-direction:column;line-height:1;min-width:0;max-width:34%}
+.logo b{font-size:23px;font-weight:900;font-style:italic;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo b em{color:var(--mint);font-style:italic}
+.logo i{font-style:normal;font-size:8.5px;letter-spacing:.34em;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lang{padding:7px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(10,45,35,.7);font-size:12px;font-weight:800;color:var(--mint);white-space:nowrap}
+.lang span{color:var(--muted)}
+.pills{margin-left:auto;display:flex;flex-direction:column;gap:5px;min-width:0}
+.pill{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(10,40,31,.85);font-size:11px;font-weight:800;color:var(--cyan);white-space:nowrap}
+.pill b{color:var(--ink);font-size:13px}
+.pill.bonus{color:var(--gold)}
+.avatar{width:46px;height:46px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#03150e;background:linear-gradient(145deg,#3df2b4,#14b87d);box-shadow:0 8px 20px -8px rgba(46,230,166,.7);border:1px solid rgba(255,255,255,.25)}
+
+/* cards */
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 22px 44px -26px #000;margin-bottom:14px;position:relative}
+.h1{font-size:30px;font-weight:900;text-align:center;margin:6px 0 16px}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.big{font-size:50px;font-weight:900;letter-spacing:-1px;line-height:1.1;margin:8px 0 14px}
+.btn{padding:11px 20px;border-radius:14px;border:1px solid var(--line);background:rgba(18,84,86,.5);color:var(--cyan);font-weight:800;font-size:15px}
+.btn.green{background:rgba(18,110,78,.55);color:var(--mint)}
+.btn.solid{background:linear-gradient(135deg,#2fe9ab,#14b87d);color:#03150e;border:0;box-shadow:0 14px 26px -12px rgba(46,230,166,.8)}
+.btn:disabled{opacity:.45}
+.ico{position:absolute;right:20px;top:20px;width:52px;height:52px;opacity:.55;color:var(--mint)}
+.note{font-size:12.5px;color:var(--muted);line-height:1.5}
+.row{display:flex;gap:10px;align-items:center}
+input,select{width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(3,16,12,.85);color:var(--ink);font:inherit;font-size:15px;outline:none}
+input:focus{border-color:var(--mint)}
+label.f{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px;font-weight:700}
+
+/* home */
+.stats{display:grid;grid-template-columns:1.3fr 1fr 1.3fr;text-align:center;align-items:center;padding:16px 8px}
+.stats>div+div{border-left:1px solid var(--line2)}
+.stats small{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:700}
+.stats strong{font-size:27px;font-weight:900;letter-spacing:-.5px}
+.stats .live small{color:var(--mint)}
+.stats .live small:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:6px;box-shadow:0 0 8px var(--mint)}
+.stakes{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}
+.chip{flex:none;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(10,40,31,.7);color:var(--muted);font-weight:800;font-size:13.5px}
+.chip.on{background:linear-gradient(135deg,#2fe9ab,#14b87d);color:#03150e;border-color:transparent}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 10px}
+.sec b{font-size:17px;font-weight:900}.sec span{color:var(--mint);font-weight:900}
+.pick{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.cell{aspect-ratio:1;border-radius:9px;border:1px solid var(--line2);background:rgba(20,60,48,.55);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:#cfe9de}
+.cell.taken{filter:blur(2.6px);opacity:.55;pointer-events:none}
+.cell.sel{background:linear-gradient(135deg,#2fe9ab,#14b87d);color:#03150e;border-color:transparent;box-shadow:0 0 14px rgba(46,230,166,.6)}
+.dock{position:fixed;left:0;right:0;bottom:calc(74px + env(safe-area-inset-bottom));z-index:15;padding:0 14px;pointer-events:none}
+.dock>*{pointer-events:auto;max-width:492px;margin:0 auto;display:block}
+.play{width:100%;padding:15px;border-radius:16px;font-weight:900;font-size:16px}
+.stake{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:14;padding:9px 22px;border-radius:999px;border:1px solid var(--line);background:rgba(6,30,22,.92);backdrop-filter:blur(10px);font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:12px}
+.stake i{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}
+.stake b{color:var(--ink);font-size:17px;letter-spacing:0}
+.hasdock .stake{bottom:calc(150px + env(safe-area-inset-bottom))}
+.msg{padding:11px 14px;border-radius:12px;font-size:13px;margin:0 0 12px;background:rgba(255,90,79,.14);border:1px solid rgba(255,90,79,.4);color:#ffb3ad}
+.msg.ok{background:rgba(46,230,166,.12);border-color:rgba(46,230,166,.4);color:#9ff5d3}
+.wait{text-align:center;padding:26px 14px}
+.wait .cd{font-size:54px;font-weight:900;letter-spacing:-1px;color:var(--mint);margin:6px 0}
+
+/* game */
+.gtop{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.gtop .g{flex:1;text-align:center}.gtop small{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.gtop strong{font-size:18px;font-weight:900}
+.ball{width:70px;height:70px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:#fff;border:4px solid rgba(255,255,255,.9);background:#3b6df0;box-shadow:0 10px 22px -8px #000}
+.recent{display:flex;gap:7px;overflow-x:auto;padding:0 2px 12px}
+.mini{width:32px;height:32px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#fff}
+.snd{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(10,40,31,.7);color:var(--mint);font-size:12px;font-weight:800;margin:0 0 10px}
+.snd.off{color:var(--muted)}
+.gbody{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.board,.mycard{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.bh{text-align:center;font-weight:900;font-size:12px;padding:4px 0;border-radius:6px;color:#fff}
+.col-B{background:#3b6df0}.col-I{background:#e0453f}.col-N{background:#c98f1f}.col-G{background:#2fae52}.col-O{background:#9b5de5}
+.bn,.cc{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:10.5px;font-weight:700;background:rgba(20,60,48,.55);color:#9fc3b3}
+.bn.marked{background:linear-gradient(135deg,#2fe9ab,#14b87d);color:#03150e}
+.cc{font-size:14px;color:#e6fff5;background:rgba(10,45,35,.9);border:1px solid var(--line2)}
+.cc.marked{background:linear-gradient(135deg,#2fe9ab,#14b87d);color:#03150e;border-color:transparent}
+.cc.free{color:var(--gold)}
+.bingo{width:100%;margin-top:10px;padding:14px;border-radius:14px;font-weight:900;font-size:17px;letter-spacing:.06em;background:linear-gradient(135deg,#ffd75a,#f0a400);color:#2b1f00;box-shadow:0 14px 26px -12px rgba(255,200,58,.8)}
+.bingo:disabled{opacity:.35;box-shadow:none}
+
+/* rank */
+.prizes{text-align:center}.prizes .lbl{color:var(--mint);margin-bottom:12px;display:block}
+.pz{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pz div{padding:12px 4px;border-radius:14px;border:1px solid var(--line2);background:rgba(8,34,27,.9)}
+.pz div:first-child{border-top:2px solid var(--mint)}
+.pz b{display:block;font-size:20px;font-weight:900}.pz small{display:block;margin-top:5px;font-size:10.5px;color:var(--muted);font-weight:800}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px;align-items:end;margin:26px 0 14px}
+.pd{text-align:center}
+.pd .av{margin:0 auto -18px;position:relative;z-index:2;width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#03150e;background:#dfe7ee;border:1px solid rgba(255,255,255,.4)}
+.pd.p1 .av{width:78px;height:78px;font-size:36px;background:linear-gradient(145deg,#3df2b4,#14b87d)}
+.pd.p3 .av{background:linear-gradient(145deg,#ffa95b,#e8641e)}
+.pd .st{border-radius:18px;border:1px solid var(--line);background:var(--glass);padding:26px 6px 14px}
+.pd.p1 .st{padding-top:34px;border-color:rgba(255,200,58,.4)}
+.pd .st b{display:block;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd .st small{color:var(--muted);font-size:11.5px;font-weight:700}
+.me{position:sticky;top:96px;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-radius:20px;border:1px solid var(--line);background:rgba(7,36,27,.96);backdrop-filter:blur(10px);margin-bottom:12px}
+.me b{font-size:15px}.me .n{font-size:30px;font-weight:900;text-align:right}
+.li{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;border:1px solid var(--line2);background:var(--glass);margin-bottom:10px}
+.li .rk{font-size:20px;font-weight:900;color:var(--muted);width:26px}.li .nm{flex:1;font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .gm{text-align:right}.li .gm b{display:block;font-size:22px;font-weight:900}.li .gm small{font-size:11px;color:var(--muted);letter-spacing:.08em;font-weight:800}
+
+/* profile */
+.pf{display:flex;gap:16px;align-items:center}
+.pf .avatar{width:84px;height:84px;font-size:42px;border-radius:22px}
+.pf h2{margin:0;font-size:25px;font-weight:900}.pf p{margin:4px 0 0;color:var(--muted);font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.two div{padding:18px 8px;text-align:center;border-radius:16px;background:rgba(3,18,13,.7);border:1px solid var(--line2)}
+.two b{display:block;font-size:34px;font-weight:900}.two small{color:var(--muted);font-weight:700;font-size:12.5px}
+.link{display:flex;gap:10px;align-items:center;padding:8px;border-radius:16px;background:rgba(3,18,13,.7);margin-top:12px}
+.link code{flex:1;min-width:0;padding:0 8px;font-size:13px;color:#cfe9de;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:17px 16px;margin-bottom:10px;border-radius:18px;border:1px solid var(--line2);background:var(--glass);font-weight:800;font-size:16px}
+.opt svg{width:22px;height:22px;color:var(--mint);flex:none}.opt .go{margin-left:auto;color:var(--muted)}
+.opt.out{color:var(--red);background:rgba(60,18,16,.35)}.opt.out svg{color:var(--mint)}
+.cap{font-size:13px;letter-spacing:.14em;font-weight:900;color:var(--muted);margin:20px 4px 12px}
+
+/* wallet */
+.hist{display:flex;justify-content:space-between;align-items:center;padding:13px 4px;border-bottom:1px solid var(--line2)}
+.hist b{font-size:15px}.hist small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.tag{padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid var(--line)}
+.tag.ok{color:var(--mint)}.tag.wait{color:var(--gold)}.tag.no{color:var(--red)}
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.66);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:linear-gradient(180deg,#0b2b20,#05160f);border-top:1px solid var(--line);border-radius:26px 26px 0 0;padding:22px 18px calc(24px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px;font-size:21px;font-weight:900}
+.chips{display:flex;gap:8px;margin:10px 0 4px}
+.recv{padding:14px;border-radius:16px;background:rgba(3,18,13,.8);border:1px solid var(--line2);margin-top:12px}
+.recv b{font-size:22px;letter-spacing:.04em}
+
+/* nav */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(3,13,10,.88),rgba(3,13,10,.98));backdrop-filter:blur(16px);border-top:1px solid var(--line2)}
+.bnav>div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.bnav button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0;color:var(--muted);font-size:11.5px;font-weight:800;position:relative}
+.bnav svg{width:26px;height:26px}
+.bnav button.on{color:var(--mint)}
+.bnav button.on:before{content:"";position:absolute;top:-9px;width:52px;height:3px;border-radius:3px;background:var(--mint);box-shadow:0 0 12px var(--mint)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:90;max-width:88%;padding:12px 18px;border-radius:14px;background:#0d3a2b;border:1px solid var(--line);font-weight:700;font-size:14px;text-align:center}
+.win{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:20px}
+.win>div{width:100%;max-width:340px;text-align:center;padding:28px 20px;border-radius:28px;border:1px solid rgba(255,200,58,.5);background:linear-gradient(160deg,#103d2e,#06180f);box-shadow:0 0 60px rgba(255,200,58,.25)}
+.win .t{font-size:44px;font-weight:900;color:var(--gold);letter-spacing:.04em}
+.win .u{font-size:22px;font-weight:900;margin:6px 0 4px;word-break:break-all}.win .c{color:var(--muted);font-size:14px}.win .p{font-size:38px;font-weight:900;color:var(--mint);margin-top:10px}
+.center{display:flex;align-items:center;justify-content:center;padding:60px 20px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top"><div class="bar">
+    <div class="logo"><b id="logoName">Bingo</b><i id="logoSub">BINGO</i></div>
+    <button class="lang" id="langBtn" type="button"></button>
+    <div class="pills">
+      <div class="pill"><span data-t="depBal"></span><b id="pDep">0.00</b></div>
+      <div class="pill bonus"><span data-t="bonBal"></span><b id="pBon">0.00</b></div>
+    </div>
+    <button class="avatar" id="avBtn" type="button">B</button>
+  </div></header>
+
+  <div id="authFail" class="center hidden">Please open this from the bot inside Telegram.</div>
+
+  <!-- HOME -->
+  <section id="v-home">
+    <div id="homeMsg"></div>
+    <div id="homeLobby" class="hidden">
+      <div class="card stats">
+        <div><small data-t="pool"></small><strong id="sPool">0 ETB</strong></div>
+        <div class="live"><small>LIVE</small><strong id="sPlayers">0</strong></div>
+        <div><small id="sCdLbl"></small><strong id="sCd">--:--</strong></div>
+      </div>
+      <div class="stakes" id="stakeRow"></div>
+      <div class="sec"><b data-t="pick"></b><span id="pickCount">0 / 1</span></div>
+      <div class="pick" id="pickGrid"></div>
+    </div>
+
+    <div id="homeWait" class="hidden">
+      <div class="card wait">
+        <div class="lbl" data-t="startsIn"></div>
+        <div class="cd" id="wCd">--:--</div>
+        <div class="note" data-t="locked"></div>
+      </div>
+      <div class="card"><div class="lbl" id="wCardLbl"></div><div class="mycard" id="wCard" style="margin-top:12px"></div></div>
+    </div>
+
+    <div id="homeGame" class="hidden">
+      <div class="card gtop">
+        <div class="g"><small data-t="pool"></small><strong id="gPool">0</strong></div>
+        <div class="g"><small data-t="balls"></small><strong id="gBalls">0/75</strong></div>
+        <div class="g"><small data-t="players"></small><strong id="gPlayers">0</strong></div>
+        <div class="ball" id="calledBall">--</div>
+      </div>
+      <button class="snd" id="sndBtn" type="button">Sound: ON</button>
+      <div class="recent" id="recentBalls"></div>
+      <div class="gbody">
+        <div class="board" id="board"></div>
+        <div>
+          <div class="mycard" id="mycard"></div>
+          <button class="bingo" id="bingoBtn" disabled data-t="bingoBtn"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RANK -->
+  <section id="v-rank" class="hidden"><div id="rankBody" class="center">...</div></section>
+
+  <!-- PROFILE -->
+  <section id="v-profile" class="hidden"><div id="profBody" class="center">...</div></section>
+
+  <!-- WALLET -->
+  <section id="v-wallet" class="hidden">
+    <div class="h1" data-t="myWallet"></div>
+    <div class="card">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="15" height="11" rx="2.5"/><path d="M7 7V5.5A1.5 1.5 0 0 1 8.5 4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1"/><circle cx="10.5" cy="12.5" r="2"/></svg>
+      <div class="lbl" data-t="depBal"></div>
+      <div class="big" id="wDep">0.00</div>
+      <div class="row"><button class="btn" id="btnDep" data-t="deposit"></button><button class="btn green" id="btnWd" data-t="withdraw"></button></div>
+    </div>
+    <div class="card">
+      <svg class="ico" style="color:var(--gold)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>
+      <div class="lbl" style="color:var(--gold)" data-t="bonBal"></div>
+      <div class="big" id="wBon">0.00</div>
+      <div class="note" data-t="bonNote"></div>
+    </div>
+    <div class="card">
+      <div class="lbl" data-t="promo"></div>
+      <div class="note" style="margin:6px 0 12px" data-t="promoHint"></div>
+      <div class="row"><input id="promoIn" maxlength="20" autocomplete="off" autocapitalize="characters" /><button class="btn" id="promoBtn" style="white-space:nowrap" data-t="apply"></button></div>
+    </div>
+    <div class="cap" data-t="history"></div>
+    <div id="histBody"></div>
+  </section>
+</div>
+
+<div class="dock hidden" id="dock"><button class="btn solid play" id="playBtn" disabled></button></div>
+<div class="stake" id="stakePill"><i></i><span>YOUR STAKE</span><b id="stakeVal">0 ETB</b></div>
+
+<nav class="bnav"><div>
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span data-t="home"></span></button>
+  <button data-tab="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span data-t="rank"></span></button>
+  <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span data-t="profile"></span></button>
+  <button data-tab="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg><span data-t="wallet"></span></button>
+</div></nav>
+
+<script src="join-gate.js"></script>
+<script>
+const API_URL = 'https://gmae-production-90b6f4b7.up.railway.app';
+const tg = window.Telegram && window.Telegram.WebApp;
+const BOT = new URLSearchParams(location.search).get('b');
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => Number(n || 0).toFixed(2);
+const COLS = ['B', 'I', 'N', 'G', 'O'];
+const bgMap = { B: '#3b6df0', I: '#e0453f', N: '#c98f1f', G: '#2fae52', O: '#9b5de5' };
+const colOf = (n) => (n <= 15 ? 'B' : n <= 30 ? 'I' : n <= 45 ? 'N' : n <= 60 ? 'G' : 'O');
+
+/* ---------------- language ---------------- */
+const T = {
+  am: {
+    depBal: 'የተቀማጭ ሂሳብ', bonBal: 'የቦነስ ሂሳብ', home: 'መነሻ', rank: 'ደረጃ', profile: 'ፕሮፋይል', wallet: 'ቦርሳ',
+    pool: 'ደራሽ', players: 'ተጫዋቾች', balls: 'ኳሶች', startsIn: 'ጨዋታው ሊጀምር ነው', waitFirst: 'ካርቴላ ይምረጡ',
+    pick: 'ካርቴላ ይምረጡ', selectCard: 'ካርቴላ ይምረጡ', playCard: 'ካርቴላ #{n} ይጫወቱ - {s} ብር', locked: 'ካርቴላዎ ተመዝግቧል። ጨዋታው በራስ-ሰር ይጀምራል።',
+    yourCard: 'የእርስዎ ካርቴላ #{n}', bingoBtn: 'ቢንጎ!', bingoTitle: 'ቢንጎ!', youWon: 'አሸንፈዋል!', wonWith: 'በካርቴላ #{n} አሸንፏል', won: 'አሸንፈዋል!', lost: 'ዙሩ ተጠናቋል',
+    myWallet: 'የኔ ሂሳብ', deposit: 'ገቢ ለማድረግ', withdraw: 'ወጪ ለማድረግ', bonNote: 'የቦነስ ገንዘብ ለመጫወት ብቻ ነው። በቦነስ ካሸነፉ ማውጣት ይችላሉ።',
+    promo: 'የማስተዋወቂያ ኮድ', promoHint: 'የቦነስ ሂሳብ ለመጨመር ኮድዎን ያስገቡ።', apply: 'ይጠቀሙ', history: 'የገቢ ታሪክ', noHist: 'ምንም ታሪክ የለም',
+    weekly: 'ሳምንታዊ ሽልማቶች', yourRank: 'የእርሶ ደረጃ', gamesWord: 'የተጫወቱት', winsWord: 'ያሸነፉት', games: 'ጨዋታዎች',
+    notTop: 'እስካሁን ደረጃ የለዎትም። ብዙ ይጫወቱ!', youAre: 'አሁን {n}ኛ ደረጃ ላይ ነዎት', noRank: 'ገና ማንም አልተጫወተም',
+    invite: 'የእርሶ መጋበዣ ሊንክ', copy: 'ሊንኩን ኮፒ አድርግ', copied: 'ተቀድቷል', account: 'ACCOUNT OPTIONS', help: 'እርዳታ', lang: 'ቋንቋ', admin: 'አድሚን', exit: 'ውጣ',
+    method: 'የክፍያ መንገድ', amount: 'መጠን (ብር)', ref: 'የግብይት ቁጥር ወይም የክፍያ SMS', send: 'ላክ', sendTo: 'ገንዘቡን ወደዚህ ይላኩ', cancel: 'ዝጋ',
+    wdPhone: 'የቴሌብር ስልክ ቁጥር', wdAcc: 'የተቀመጠ አካውንት', wdOther: 'ሌላ ቁጥር', wdNeed: 'ገንዘብ ለማውጣት ቢያንስ {n} ብር ገቢ ማድረግ ይኖርብዎታል።', wdOnly: 'የሚወጣው ከተቀማጭ ሂሳብ ብቻ ነው።',
+    firstBonus: 'የመጀመሪያ ገቢ ቦነስ {p}%', retry: 'እንደገና ሞክር', copiedNum: 'ቁጥሩ ተቀድቷል', pending: 'በመጠባበቅ ላይ', done: 'ተረጋግጧል', rejected: 'ውድቅ', soundOn: 'ድምፅ: በርቷል', soundOff: 'ድምፅ: ጠፍቷል'
+  },
+  en: {
+    depBal: 'Deposit balance', bonBal: 'Bonus balance', home: 'Home', rank: 'Rank', profile: 'Profile', wallet: 'Wallet',
+    pool: 'Prize pool', players: 'Players', balls: 'Balls', startsIn: 'Game starts in', waitFirst: 'Pick a card to start',
+    pick: 'Choose your card', selectCard: 'Select a card', playCard: 'Play card #{n} - {s} ETB', locked: 'Your card is locked in. The round starts automatically.',
+    yourCard: 'Your card #{n}', bingoBtn: 'BINGO!', bingoTitle: 'BINGO!', youWon: 'You won!', wonWith: 'Won with card #{n}', won: 'You won this round!', lost: 'Round ended',
+    myWallet: 'My wallet', deposit: 'Deposit', withdraw: 'Withdraw', bonNote: 'Bonus money is for playing only. Anything you win with it can be withdrawn.',
+    promo: 'Promo code', promoHint: 'Enter your code to add bonus balance.', apply: 'Apply', history: 'Deposit history', noHist: 'No history yet',
+    weekly: 'Weekly prizes', yourRank: 'Your rank', gamesWord: 'Games', winsWord: 'Wins', games: 'GAMES',
+    notTop: 'You are not ranked yet. Play more to reach the Top 10!', youAre: 'You are currently {n}th', noRank: 'Nobody has played yet',
+    invite: 'Your invite link', copy: 'Copy link', copied: 'Copied', account: 'ACCOUNT OPTIONS', help: 'Help', lang: 'Language', admin: 'Admin', exit: 'Exit',
+    method: 'Payment method', amount: 'Amount (ETB)', ref: 'Transaction number or payment SMS', send: 'Submit', sendTo: 'Send the money to', cancel: 'Close',
+    wdPhone: 'Telebirr phone number', wdAcc: 'Saved account', wdOther: 'Another number', wdNeed: 'You need to deposit at least {n} ETB before you can withdraw.', wdOnly: 'Only deposit money can be withdrawn.',
+    firstBonus: 'First deposit bonus {p}%', retry: 'Retry', copiedNum: 'Number copied', pending: 'Pending', done: 'Confirmed', rejected: 'Rejected', soundOn: 'Sound: ON', soundOff: 'Sound: OFF'
+  }
+};
+let lang = 'am';
+try { lang = localStorage.getItem('bpLang') || 'am'; } catch (e) {}
+const t = (k, v) => {
+  let s = (T[lang] && T[lang][k]) || T.en[k] || k;
+  if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]);
+  return s;
+};
+
+/* ---------------- api ---------------- */
+async function api(path, method = 'GET', body) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20000);
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method, headers: { 'Content-Type': 'application/json', Authorization: `tma ${tg.initData}` },
+      body: body ? JSON.stringify(body) : undefined, signal: ctl.signal,
+    });
+  } catch (e) {
+    throw new Error(e && e.name === 'AbortError' ? 'The server is taking too long to answer.' : 'Could not reach the server. Check your internet connection.');
+  } finally { clearTimeout(timer); }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 403 && data && data.code === 'JOIN_REQUIRED' && window.JoinGate) JoinGate.show(data.channels || [], data.missing || []);
+  if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+function copyText(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text); } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve();
+}
+
+/* ---------------- state ---------------- */
+let tab = 'home', W = null, S = null, ME = null, REF = null, RANK = null, HIST = [];
+let selStake = null, selCard = null, curRound = null, pollTimer = null, cdTimer = null, lobbyMode = false, clockOff = 0, TAKEN = [];
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+  $('langBtn').innerHTML = lang === 'am' ? 'አማ <span>|</span> EN' : 'EN <span>|</span> አማ';
+  if (typeof updateSndBtn === 'function') updateSndBtn();
+  updatePlayBtn(); tickCd();
+  if (tab === 'rank') renderRank(); if (tab === 'profile') renderProfile(); if (tab === 'wallet') { renderWallet(); renderHist(); }
+  if (S && S.myCard && S.round && S.round.status === 'waiting') showWaiting(S);
+}
+$('langBtn').onclick = () => { lang = lang === 'am' ? 'en' : 'am'; try { localStorage.setItem('bpLang', lang); } catch (e) {} applyLang(); };
+
+/* ---------------- sounds (ball calls + bingo shout) ---------------- */
+// Ball clips: /sounds/01.wav ... 75.wav (file number = ball number)
+// Winner clip: bingo.wav (tries each path below until one loads)
+let CALL_SOUND_BASE = '/sounds/';
+// Finds where the 01.wav ... 75.wav files really are (checked once at page load).
+(async () => {
+  for(const b of ['/sounds/', '/sounds/bingo/']){
+    try{ const r = await fetch(b + '01.wav', { method: 'HEAD' }); if(r.ok){ CALL_SOUND_BASE = b; break; } }catch(e){}
+  }
+})();
+const SHOUT_FILES = ['/sounds/bingo/bingo.wav', '/sounds/bingo.wav', '/sounds/bingo/bingo.wave', '/sounds/bingo.wave'];
+let soundOn = true;
+try{ soundOn = localStorage.getItem('bingoSound') !== 'off'; }catch(e){}
+let spokenRound = null, spokenCount = 0;
+let callQueue = [], callPlaying = false;
+const callCache = {};
+let shoutAudio = null, shoutIdx = 0;
+
+function updateSndBtn(){
+  const b = $('sndBtn'); if(!b) return;
+  b.textContent = 'Sound: ' + (soundOn ? 'ON' : 'OFF');
+  b.classList.toggle('off', !soundOn);
+}
+
+function callAudio(n){
+  if(!callCache[n]){
+    const a = new Audio(CALL_SOUND_BASE + String(n).padStart(2, '0') + '.wav');
+    a.preload = 'auto';
+    callCache[n] = a;
+  }
+  return callCache[n];
+}
+
+function playNextCall(){
+  if(callPlaying) return;
+  const n = callQueue.shift();
+  if(n === undefined) return;
+  callPlaying = true;
+  const a = callAudio(n);
+  const done = () => { a.onended = null; a.onerror = null; callPlaying = false; playNextCall(); };
+  a.onended = done;
+  a.onerror = done;
+  try{
+    a.currentTime = 0;
+    const p = a.play();
+    if(p && p.catch) p.catch(done);   // blocked or missing file: skip, never stall the game
+  }catch(e){ done(); }
+}
+
+// Called on every state render. Speaks only balls not spoken yet.
+function bingoCallSync(round){
+  if(!round || !round.calledNumbers) return;
+  const list = round.calledNumbers;
+  if(spokenRound !== round.id){
+    // First sight of this round: do not replay old balls, but speak the newest.
+    spokenRound = round.id;
+    spokenCount = Math.max(0, list.length - 1);
+    callQueue = [];
+  }
+  const fresh = list.slice(spokenCount);
+  spokenCount = list.length;
+  if(!soundOn || !fresh.length) return;
+  callQueue.push(...fresh);
+  if(callQueue.length > 3) callQueue = callQueue.slice(-3);  // tab was in background: keep latest only
+  playNextCall();
+}
+
+// Plays the "bingo" clip once when a winner is announced.
+function bingoShout(){
+  if(!soundOn) return;
+  callQueue = [];
+  const tryPlay = () => {
+    if(shoutIdx >= SHOUT_FILES.length) return;
+    shoutAudio = new Audio(SHOUT_FILES[shoutIdx]);
+    shoutAudio.onerror = () => { shoutIdx++; tryPlay(); };   // wrong path: try the next one
+    const p = shoutAudio.play();
+    if(p && p.catch) p.catch(() => {});
+  };
+  if(shoutAudio && shoutIdx < SHOUT_FILES.length){
+    try{ shoutAudio.currentTime = 0; const p = shoutAudio.play(); if(p && p.catch) p.catch(() => {}); }catch(e){}
+  } else {
+    tryPlay();
+  }
+}
+
+$('sndBtn').onclick = () => {
+  soundOn = !soundOn;
+  try{ localStorage.setItem('bingoSound', soundOn ? 'on' : 'off'); }catch(e){}
+  if(!soundOn) callQueue = [];
+  updateSndBtn();
+};
+updateSndBtn();
+
+
+
+/* ---------------- navigation ---------------- */
+function go(name) {
+  tab = name;
+  clearInterval(pollTimer); lobbyMode = false;
+  ['home', 'rank', 'profile', 'wallet'].forEach((v) => $('v-' + v).classList.toggle('hidden', v !== name));
+  document.querySelectorAll('.bnav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  if (name !== 'home') { $('dock').classList.add('hidden'); document.body.classList.remove('hasdock'); }
+  window.scrollTo(0, 0);
+  if (name === 'home') loadHome();
+  if (name === 'rank') loadRank();
+  if (name === 'profile') loadProfile();
+  if (name === 'wallet') loadWallet();
+}
+document.querySelector('.bnav').onclick = (e) => { const b = e.target.closest('button[data-tab]'); if (b) go(b.dataset.tab); };
+$('avBtn').onclick = () => go('profile');
+
+/* ---------------- balances ---------------- */
+function renderBalances() {
+  if (!W) return;
+  $('pDep').textContent = money(W.withdrawable);
+  $('pBon').textContent = money(W.locked);
+}
+async function loadBalances() {
+  try { W = await api(`/api/mini/${BOT}/wallets`); renderBalances(); if (tab === 'wallet') renderWallet(); } catch (e) {}
+}
+
+/* ---------------- HOME ---------------- */
+function showView(which) {
+  $('homeLobby').classList.toggle('hidden', which !== 'lobby');
+  $('homeWait').classList.toggle('hidden', which !== 'wait');
+  $('homeGame').classList.toggle('hidden', which !== 'game');
+  const dock = which === 'lobby';
+  $('dock').classList.toggle('hidden', !dock); document.body.classList.toggle('hasdock', dock);
+}
+function homeMsg(text, retry) {
+  $('homeMsg').innerHTML = text ? `<div class="msg">${esc(text)}${retry ? ` <a href="#" id="retryHome" style="color:#fff;font-weight:800;text-decoration:underline">${t('retry')}</a>` : ''}</div>` : '';
+  const r = $('retryHome'); if (r) r.onclick = (e) => { e.preventDefault(); loadHome(); };
+}
+async function loadHome() {
+  try {
+    const s = await api(`/api/mini/${BOT}/bingo/state?stake=${selStake || ''}`);
+    S = s; clockOff = (s.serverNow || Date.now()) - Date.now();
+    maybeShowWinner(s.result);
+    $('logoName').innerHTML = brandHtml(s.name); $('logoSub').textContent = String(s.name || '').toUpperCase().split('').join(' ');
+    if (!selStake) selStake = s.stake;
+    renderStakes(s.stakes);
+    $('stakeVal').textContent = (s.myCard ? selStake : 0) + ' ETB';
+    homeMsg('');
+    if (s.round && s.myCard) {
+      curRound = s.round.id;
+      if (s.round.status === 'waiting') showWaiting(s); else enterGame(s);
+      return;
+    }
+    lobbyMode = true; showView('lobby');
+    renderStats(s);
+    const taken = await api(`/api/mini/${BOT}/bingo/taken-cards?stake=${selStake}`);
+    TAKEN = taken.taken || []; if (selCard && TAKEN.includes(selCard)) selCard = null;
+    renderPicker(); updatePlayBtn();
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => { if (tab === 'home' && lobbyMode) loadHome(); }, 3500);
+  } catch (e) { homeMsg(e.message, true); }
+}
+function brandHtml(name) {
+  const n = String(name || 'Bingo').trim(); const i = n.indexOf(' ');
+  return i > 0 ? `${esc(n.slice(0, i))}<em>${esc(n.slice(i))}</em>` : esc(n);
+}
+function renderStats(s) {
+  $('sPool').textContent = (s.round ? s.round.pool : 0) + ' ETB';
+  $('sPlayers').textContent = s.round ? s.round.players : 0;
+  tickCd();
+}
+function leftMs() {
+  if (!S || !S.round || S.round.status !== 'waiting' || !S.round.startsAt) return null;
+  return Math.max(0, new Date(S.round.startsAt).getTime() - (Date.now() + clockOff));
+}
+function fmtMs(ms) { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function tickCd() {
+  const ms = leftMs();
+  if ($('sCd')) { $('sCd').textContent = ms == null ? '--:--' : fmtMs(ms); $('sCdLbl').textContent = ms == null ? t('waitFirst') : t('startsIn'); }
+  if ($('wCd')) $('wCd').textContent = ms == null ? '--:--' : fmtMs(ms);
+}
+clearInterval(cdTimer); cdTimer = setInterval(tickCd, 1000);
+function renderStakes(stakes) {
+  $('stakeRow').innerHTML = (stakes || []).map((st) => `<button class="chip ${st === selStake ? 'on' : ''}" data-s="${st}">${st} ETB</button>`).join('');
+  $('stakeRow').querySelectorAll('.chip').forEach((el) => { el.onclick = () => { selStake = Number(el.dataset.s); selCard = null; loadHome(); }; });
+}
+function renderPicker() {
+  const set = new Set(TAKEN); let h = '';
+  for (let i = 1; i <= ((S && S.maxCards) || 100); i++) h += `<div class="cell ${set.has(i) ? 'taken' : (selCard === i ? 'sel' : '')}" data-n="${i}">${i}</div>`;
+  $('pickGrid').innerHTML = h;
+  $('pickCount').textContent = (selCard ? 1 : 0) + ' / 1';
+}
+$('pickGrid').onclick = (e) => {
+  const c = e.target.closest('.cell'); if (!c || c.classList.contains('taken')) return;
+  const n = Number(c.dataset.n); selCard = selCard === n ? null : n; renderPicker(); updatePlayBtn();
+};
+function updatePlayBtn() {
+  const b = $('playBtn'); if (!b) return;
+  b.disabled = !selCard;
+  b.textContent = selCard ? t('playCard', { n: selCard, s: selStake }) : t('selectCard');
+}
+$('playBtn').onclick = async () => {
+  if (!selCard) return;
+  $('playBtn').disabled = true; homeMsg('');
+  try {
+    const r = await api(`/api/mini/${BOT}/bingo/join`, 'POST', { stake: selStake, cardNo: selCard });
+    curRound = r.roundId; loadBalances(); loadHome();
+  } catch (e) { homeMsg(e.message); $('playBtn').disabled = false; }
+};
+
+function cardHtml(numbers, marked) {
+  let h = COLS.map((c) => `<div class="bh col-${c}">${c}</div>`).join('');
+  for (let i = 0; i < 25; i++) {
+    const n = numbers[i];
+    h += n === 0 ? '<div class="cc free">*</div>' : `<div class="cc ${marked && marked[i] ? 'marked' : ''}">${n}</div>`;
+  }
+  return h;
+}
+function showWaiting(s) {
+  lobbyMode = false; showView('wait');
+  $('wCardLbl').textContent = t('yourCard', { n: s.myCard.cardNo });
+  $('wCard').innerHTML = cardHtml(s.myCard.numbers, s.myCard.numbers.map((n) => n === 0));
+  tickCd();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try {
+      const x = await api(`/api/mini/${BOT}/bingo/state?stake=${selStake}`);
+      S = x; clockOff = (x.serverNow || Date.now()) - Date.now();
+      maybeShowWinner(x.result);
+      if (x.round && x.round.status === 'playing') { clearInterval(pollTimer); enterGame(x); }
+      else if (!x.round) { clearInterval(pollTimer); selCard = null; loadHome(); }
+    } catch (e) {}
+  }, 2000);
+}
+
+/* game */
+function buildBoard() {
+  const r = { B: 1, I: 16, N: 31, G: 46, O: 61 };
+  let h = COLS.map((c) => `<div class="bh col-${c}">${c}</div>`).join('');
+  for (let i = 0; i < 15; i++) COLS.forEach((c) => { const n = r[c] + i; h += `<div class="bn" id="bd-${n}">${n}</div>`; });
+  $('board').innerHTML = h;
+}
+function enterGame(s) {
+  lobbyMode = false; showView('game'); clearInterval(pollTimer);
+  buildBoard(); renderRound(s); pollGame();
+}
+function renderRound(s) {
+  const round = s.round;
+  $('gPool').textContent = round.pool; $('gPlayers').textContent = round.players;
+  $('gBalls').textContent = round.calledNumbers.length + '/75';
+  bingoCallSync(round);
+  document.querySelectorAll('.bn.marked').forEach((el) => el.classList.remove('marked'));
+  round.calledNumbers.forEach((n) => { const c = $('bd-' + n); if (c) c.classList.add('marked'); });
+  if (round.calledNumbers.length) {
+    const last = round.calledNumbers[round.calledNumbers.length - 1], col = colOf(last);
+    $('calledBall').textContent = col + '-' + last; $('calledBall').style.background = bgMap[col];
+  }
+  $('recentBalls').innerHTML = [...round.calledNumbers].reverse().slice(0, 10).map((n) => `<div class="mini" style="background:${bgMap[colOf(n)]}">${n}</div>`).join('');
+  if (s.myCard) {
+    const called = new Set(round.calledNumbers);
+    const marked = s.myCard.numbers.map((n) => n === 0 || called.has(n));
+    $('mycard').innerHTML = cardHtml(s.myCard.numbers, marked);
+    $('bingoBtn').disabled = s.myCard.won || !winClient(marked);
+  }
+  if (round.status === 'finished') {
+    clearInterval(pollTimer);
+    if (round.winnerTelegramId) toast(String(round.winnerTelegramId) === String(window.__myId) ? t('won') : t('lost'));
+    setTimeout(() => { selCard = null; loadBalances(); if (tab === 'home') loadHome(); }, 3000);
+  }
+}
+function winClient(m) {
+  const at = (r, c) => m[r * 5 + c], f = [0, 1, 2, 3, 4];
+  for (let r = 0; r < 5; r++) if (f.every((c) => at(r, c))) return true;
+  for (let c = 0; c < 5; c++) if (f.every((r) => at(r, c))) return true;
+  return f.every((i) => at(i, i)) || f.every((i) => at(i, 4 - i));
+}
+function pollGame() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try {
+      const x = await api(`/api/mini/${BOT}/bingo/state?stake=${selStake}`);
+      S = x; maybeShowWinner(x.result);
+      if (!x.round) { clearInterval(pollTimer); selCard = null; loadBalances(); loadHome(); return; }
+      renderRound(x);
+    } catch (e) {}
+  }, 2500);
+}
+$('bingoBtn').onclick = async () => {
+  if (!curRound) return;
+  $('bingoBtn').disabled = true;
+  try {
+    await api(`/api/mini/${BOT}/bingo/claim`, 'POST', { roundId: curRound });
+    clearInterval(pollTimer); selCard = null; loadBalances(); loadHome();
+  } catch (e) { homeMsg(e.message); $('bingoBtn').disabled = false; }
+};
+
+const announced = new Set();
+function maybeShowWinner(result) {
+  if (!result || !result.winner || announced.has(result.roundId)) return;
+  announced.add(result.roundId); bingoShout();
+  const w = result.winner, who = w.username || w.name || ('Player ' + w.telegramId), me = String(w.telegramId) === String(window.__myId);
+  const el = document.createElement('div'); el.className = 'win';
+  el.innerHTML = `<div><div class="t">${t('bingoTitle')}</div><div class="u">${me ? t('youWon') : esc(who)}</div><div class="c">${t('wonWith', { n: esc(w.cardNo == null ? '?' : w.cardNo) })}</div><div class="p">${esc(result.prize)} ETB</div></div>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3000);
+  if (me) loadBalances();
+}
+
+/* ---------------- RANK ---------------- */
+async function loadRank() {
+  try { RANK = await api(`/api/mini/${BOT}/bingo/leaderboard`); renderRank(); }
+  catch (e) { $('rankBody').className = 'center'; $('rankBody').textContent = e.message; }
+}
+function renderRank() {
+  if (!RANK) return;
+  const top = RANK.top || [], pz = RANK.prizes || [];
+  let h = '';
+  if (pz.length) {
+    const labels = ['1ST', '2ND', '3RD', '4-10TH'];
+    h += `<div class="card prizes"><span class="lbl">${t('weekly')}</span><div class="pz">${pz.map((p, i) => `<div><b>${Number(p).toLocaleString()}</b><small>${labels[i]}</small></div>`).join('')}</div></div>`;
+  }
+  if (!top.length) h += `<div class="center">${t('noRank')}</div>`;
+  else {
+    const p = (i) => top[i] ? `<div class="pd p${i + 1}"><div class="av">${esc(String(top[i].name).charAt(0).toUpperCase())}</div><div class="st"><b>${esc(top[i].name)}</b><small>${top[i].games} ${t('games')}</small></div></div>` : '<div></div>';
+    h += `<div class="podium">${p(1)}${p(0)}${p(2)}</div>`;
+  }
+  const m = RANK.me || {};
+  h += `<div class="me"><div><b>${t('yourRank')}: ${m.rank ? '#' + m.rank : '--'}</b><div class="note" style="margin-top:4px">${m.rank ? t('youAre', { n: m.rank }) : t('notTop')}</div></div><div><small class="note">${t('gamesWord')}</small><div class="n">${m.games || 0}</div></div></div>`;
+  top.slice(3).forEach((r) => { h += `<div class="li"><div class="rk">${r.rank}</div><div class="nm">${esc(r.name)}</div><div class="gm"><b>${r.games}</b><small>${t('games')}</small></div></div>`; });
+  $('rankBody').className = ''; $('rankBody').innerHTML = h;
+}
+
+/* ---------------- PROFILE ---------------- */
+async function loadProfile() {
+  try {
+    const [me, ref] = await Promise.all([api(`/api/mini/${BOT}/bingo/me`), api(`/api/mini/${BOT}/referral`).catch(() => null)]);
+    ME = me; REF = ref;
+    try { const g = await api(`/api/mini/${BOT}/gadmin/me`); ME.isAdmin = !!g.is_admin; } catch (e) {}
+    renderProfile();
+  } catch (e) { $('profBody').className = 'center'; $('profBody').textContent = e.message; }
+}
+const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+function renderProfile() {
+  if (!ME) return;
+  const ini = esc(String(ME.name || 'P').charAt(0).toUpperCase());
+  $('avBtn').textContent = ini;
+  let h = `<div class="card"><div class="pf"><div class="avatar">${ini}</div><div><h2>${esc(ME.name)}</h2><p>${esc(ME.telegramId)}</p></div></div>
+    <div class="two"><div><b>${ME.games}</b><small>${t('gamesWord')}</small></div><div><b>${ME.wins}</b><small>${t('winsWord')}</small></div></div></div>`;
+  if (REF && REF.link) h += `<div class="card"><div class="lbl">${t('invite')}</div><div class="link"><code>${esc(REF.link)}</code><button class="btn solid" id="cpLink" style="padding:11px 14px;font-size:13px">${t('copy')}</button></div></div>`;
+  h += `<div class="cap">${t('account')}</div>
+    <button class="opt" id="optLang">${svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>')}<span>${t('lang')}</span><span class="go">${lang === 'am' ? 'አማርኛ' : 'English'}</span></button>`;
+  if (W && W.support) h += `<button class="opt" id="optHelp">${svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>')}<span>${t('help')}</span><span class="go">&gt;</span></button>`;
+  if (ME.isAdmin) h += `<button class="opt" id="optAdmin">${svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-.5-.5-2.2z"/>')}<span>${t('admin')}</span><span class="go">&gt;</span></button>`;
+  h += `<button class="opt out" id="optExit">${svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}<span>${t('exit')}</span></button>`;
+  $('profBody').className = ''; $('profBody').innerHTML = h;
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  on('cpLink', () => copyText(REF.link).then(() => toast(t('copied'))));
+  on('optLang', () => $('langBtn').click());
+  on('optHelp', () => { const u = 'https://t.me/' + String(W.support).replace(/^@/, ''); if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); });
+  on('optAdmin', () => { location.href = `games?b=${encodeURIComponent(BOT)}#admin`; });
+  on('optExit', () => { if (tg && tg.close) tg.close(); });
+}
+
+/* ---------------- WALLET ---------------- */
+async function loadWallet() {
+  await loadBalances(); renderWallet();
+  try { const d = await api(`/api/mini/${BOT}/deposits`); HIST = d.deposits || []; } catch (e) { HIST = []; }
+  renderHist();
+}
+function renderWallet() { if (!W) return; $('wDep').textContent = money(W.withdrawable); $('wBon').textContent = money(W.locked); }
+function renderHist() {
+  if (!HIST.length) { $('histBody').innerHTML = `<div class="center" style="padding:24px">${t('noHist')}</div>`; return; }
+  const st = (s) => (s === 'pending' ? ['wait', t('pending')] : s === 'rejected' ? ['no', t('rejected')] : ['ok', t('done')]);
+  $('histBody').innerHTML = HIST.map((d) => { const x = st(d.status); return `<div class="hist"><div><b>${money(d.amount)} ETB</b><small>${new Date(d.at).toLocaleString()}</small></div><span class="tag ${x[0]}">${x[1]}</span></div>`; }).join('');
+}
+function openSheet(html) {
+  const el = document.createElement('div'); el.className = 'sheet';
+  el.innerHTML = `<div>${html}</div>`;
+  el.onclick = (e) => { if (e.target === el) el.remove(); };
+  document.body.appendChild(el); return el;
+}
+$('btnDep').onclick = () => {
+  if (!W) return;
+  const methods = W.methods || []; let m = methods[0];
+  const fb = W.firstBonus && W.firstBonus.pct > 0 && W.firstBonus.eligible ? `<div class="msg ok">${t('firstBonus', { p: W.firstBonus.pct })}</div>` : '';
+  const sh = openSheet(`<h3>${t('deposit')}</h3>${fb}<div id="dMsg"></div>
+    <label class="f">${t('method')}</label><div class="chips">${methods.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-m="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>
+    <div class="recv"><div class="note">${t('sendTo')}</div><b id="dNum"></b><div class="note" id="dHolder" style="margin-top:4px"></div><button class="btn" id="dCopy" style="margin-top:10px;padding:8px 14px;font-size:13px">${t('copy')}</button></div>
+    <label class="f">${t('amount')} (min ${W.minDeposit})</label><input id="dAmt" type="number" inputmode="decimal" />
+    <label class="f">${t('ref')}</label><input id="dRef" />
+    <div class="row" style="margin-top:16px"><button class="btn" id="dX" style="flex:1">${t('cancel')}</button><button class="btn solid" id="dGo" style="flex:2">${t('send')}</button></div>`);
+  const paint = () => { sh.querySelector('#dNum').textContent = m ? m.number : ''; sh.querySelector('#dHolder').textContent = m ? m.holder : ''; };
+  paint();
+  sh.querySelectorAll('.chip').forEach((c) => { c.onclick = () => { m = methods.find((x) => x.id === c.dataset.m); sh.querySelectorAll('.chip').forEach((o) => o.classList.toggle('on', o === c)); paint(); }; });
+  sh.querySelector('#dCopy').onclick = () => copyText(m.number).then(() => toast(t('copiedNum')));
+  sh.querySelector('#dX').onclick = () => sh.remove();
+  sh.querySelector('#dGo').onclick = async () => {
+    const b = sh.querySelector('#dGo'); b.disabled = true; sh.querySelector('#dMsg').innerHTML = '';
+    try {
+      const r = await api(`/api/mini/${BOT}/deposit`, 'POST', { method: m.id, amount: sh.querySelector('#dAmt').value, reference: sh.querySelector('#dRef').value });
+      sh.querySelector('#dMsg').innerHTML = `<div class="msg ok">${esc(r.message || (r.result === 'credited' ? '+' + r.amount + ' ETB' : 'OK'))}</div>`;
+      loadWallet();
+    } catch (e) { sh.querySelector('#dMsg').innerHTML = `<div class="msg">${esc(e.message)}</div>`; b.disabled = false; }
+  };
+};
+$('btnWd').onclick = async () => {
+  if (!W) return;
+  if (!W.canWithdraw) return toast(t('wdNeed', { n: W.withdrawMinDeposit }));
+  let accs = []; try { accs = (await api(`/api/mini/${BOT}/withdraw-accounts`)).accounts || []; } catch (e) {}
+  const opts = accs.map((a) => `<option value="${a.id}">${esc(a.name)} - ${esc(a.account)}</option>`).join('') + `<option value="">${t('wdOther')}</option>`;
+  const sh = openSheet(`<h3>${t('withdraw')}</h3><div class="note">${t('wdOnly')} (${money(W.withdrawable)} ETB)</div><div id="wMsg" style="margin-top:10px"></div>
+    ${accs.length ? `<label class="f">${t('wdAcc')}</label><select id="wAcc">${opts}</select>` : ''}
+    <div id="wPhoneBox" ${accs.length ? 'class="hidden"' : ''}><label class="f">${t('wdPhone')}</label><input id="wPhone" type="tel" inputmode="tel" /></div>
+    <label class="f">${t('amount')}</label><input id="wAmt" type="number" inputmode="decimal" />
+    <div class="row" style="margin-top:16px"><button class="btn" id="wX" style="flex:1">${t('cancel')}</button><button class="btn solid" id="wGo" style="flex:2">${t('send')}</button></div>`);
+  const sel = sh.querySelector('#wAcc');
+  if (sel) sel.onchange = () => sh.querySelector('#wPhoneBox').classList.toggle('hidden', !!sel.value);
+  sh.querySelector('#wX').onclick = () => sh.remove();
+  sh.querySelector('#wGo').onclick = async () => {
+    const b = sh.querySelector('#wGo'); b.disabled = true; sh.querySelector('#wMsg').innerHTML = '';
+    const body = { amount: sh.querySelector('#wAmt').value };
+    if (sel && sel.value) body.account_id = Number(sel.value); else body.phone = sh.querySelector('#wPhone').value;
+    try {
+      const r = await api(`/api/mini/${BOT}/withdraw`, 'POST', body);
+      sh.querySelector('#wMsg').innerHTML = `<div class="msg ok">${esc(r.message)}</div>`; loadWallet();
+    } catch (e) { sh.querySelector('#wMsg').innerHTML = `<div class="msg">${esc(e.message)}</div>`; b.disabled = false; }
+  };
+};
+$('promoBtn').onclick = async () => {
+  const code = $('promoIn').value.trim(); if (!code) return;
+  $('promoBtn').disabled = true;
+  try { const r = await api(`/api/mini/${BOT}/coupon/redeem`, 'POST', { code }); toast(r.message || 'OK'); $('promoIn').value = ''; loadWallet(); }
+  catch (e) { toast(e.message); }
+  $('promoBtn').disabled = false;
+};
+
+/* ---------------- start ---------------- */
+(function init() {
+  if (!tg || !tg.initData || !BOT) { $('authFail').classList.remove('hidden'); $('stakePill').classList.add('hidden'); document.querySelector('.bnav').classList.add('hidden'); return; }
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor('#04120d'); tg.setBackgroundColor('#04120d'); } catch (e) {}
+  window.__myId = tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user; if (u && u.first_name) $('avBtn').textContent = u.first_name.charAt(0).toUpperCase();
+  applyLang(); loadBalances();
+  const h = (location.hash || '').replace('#', '');
+  go(['home', 'rank', 'profile', 'wallet'].includes(h) ? h : 'home');
+})();
+</script>
+</body>
+</html>

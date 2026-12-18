@@ -294,6 +294,23 @@
       </div>
     </div>
 
+    <div id="eOnlyBox" class="hidden">
+      <div class="section-title" style="margin:14px 0 8px">Bingo only: bonus control</div>
+      <div class="check">
+        <input type="checkbox" id="eBonusOpen" />
+        <span>Registration bonus is open (new players receive the bonus amount below; untick to close it)</span>
+      </div>
+      <label>Weekly leaderboard prizes in ETB: 1st, 2nd, 3rd, 4th-10th (optional)</label>
+      <input type="text" id="eWeeklyPrizes" placeholder="1000, 700, 500, 100" />
+      <label>Release bonus (adds play-only bonus money; winnings made with it can be withdrawn)</label>
+      <div class="grid">
+        <div><input type="number" id="eRelAmount" min="1" placeholder="Amount (birr)" /></div>
+        <div><input type="text" id="eRelTg" placeholder="Telegram ID (blank = everyone)" /></div>
+      </div>
+      <button class="btn small" id="eRelBtn" type="button" style="margin-top:8px">Release bonus</button>
+      <div id="eRelMsg" class="msg"></div>
+    </div>
+
     <div id="eRegBox">
     <label>Bonus amount (birr)</label>
     <input type="number" id="eBonus" min="0" />
@@ -703,6 +720,9 @@
       $('eDepositPhone').value = b.deposit_phone || '0930008319';
       $('eWithdrawMin').value = b.withdraw_min_deposit ?? 100;
       $('eType').value = b.bot_type || 'bingo';
+      $('eBonusOpen').checked = b.bonus_open !== false;
+      $('eWeeklyPrizes').value = (b.weekly_prizes || []).join(', ');
+      hide($('eRelMsg')); $('eRelAmount').value = ''; $('eRelTg').value = '';
       $('eStoreAdmin').value = b.store_admin_telegram_id || '';
       fillPlatformSelect('ePlatform', b.p2p_platform_id);
       syncEditType();
@@ -753,10 +773,26 @@
           bingo_payout_pct: Number($('eBingoPayoutPct').value) || 80,
           deposit_phone: $('eDepositPhone').value.trim() || '0930008319',
           withdraw_min_deposit: Number($('eWithdrawMin').value) || 0,
+          ...($('eType').value === 'bingoonly' ? { bonus_open: $('eBonusOpen').checked, weekly_prizes: $('eWeeklyPrizes').value } : {}),
         });
         $('editDlg').close();
         loadBots();
       } catch (e) { show($('editMsg'), e.message, 'error'); }
+    };
+
+    $('eRelBtn').onclick = async () => {
+      hide($('eRelMsg'));
+      const amount = Number($('eRelAmount').value);
+      const tgv = $('eRelTg').value.trim();
+      if (!(amount > 0)) return show($('eRelMsg'), 'Enter the bonus amount', 'error');
+      const ask = tgv ? `Release ${amount} birr bonus to Telegram ID ${tgv}?` : `Release ${amount} birr bonus to EVERY registered player of this bot?`;
+      if (!confirm(ask)) return;
+      $('eRelBtn').disabled = true;
+      try {
+        const r = await api(`/api/admin/bots/${editId}/release-bonus`, 'POST', { amount, telegram_id: tgv || null, all: !tgv, notify: true });
+        show($('eRelMsg'), `Released ${amount} birr to ${r.count} player(s).`, 'success');
+      } catch (e) { show($('eRelMsg'), e.message, 'error'); }
+      $('eRelBtn').disabled = false;
     };
 
     let pollTimer;
@@ -1067,6 +1103,7 @@
       $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby');
       $('eStoreAdminLabel').textContent = t === 'toto' ? 'Owner Telegram ID' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional)' : 'Store admin Telegram ID';
       $('eRegBox').classList.toggle('hidden', t !== 'bingo' && t !== 'bingoonly');
+      $('eOnlyBox').classList.toggle('hidden', t !== 'bingoonly');
     }
     $('botType').onchange = syncAddType;
     $('eType').onchange = syncEditType;

@@ -987,7 +987,7 @@ function openSupport() {
 }
 function setTab(t) {
   if (t === 'chat') { openSupport(); return; }
-  if (t === 'lobby' && window.__bingoOnly) { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }  // bingo-only bot: no Games lobby
+  if (t === 'lobby' && window.__bingoOnly) { location.href = `bingopro?b=${encodeURIComponent(BOT)}`; return; }  // bingo-only bot: no Games lobby
   if (t === 'bingo') { location.href = `bingo?b=${encodeURIComponent(BOT)}`; return; }
   tab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
@@ -2795,7 +2795,7 @@ async function loadHist() {
 (function init() {
   if (!tg || !tg.initData || !BOT) { $('authFail').hidden = false; $('viewLobby').hidden = true; return; }
   tg.ready(); tg.expand();
-  api(`/api/mini/${BOT}/wallets`).then((d) => { PLATFORM.name = d.name || PLATFORM.name; SUPPORT = d.support || ''; if (d.bingoOnly) { window.__bingoOnly = true; $('lobbyTab').hidden = true; $('bingoTab').hidden = false; if (tab === 'lobby' && !location.hash && new URLSearchParams(location.search).get('game') !== 'aviator') { location.replace(`bingo?b=${encodeURIComponent(BOT)}`); return; } } $('botName').textContent = PLATFORM.name; $('balPill').innerHTML = `<svg class="ico"><use href="#i-plane"/></svg> ${fmt(d.aviator.balance)} ETB`; me.balance = d.aviator.balance; }).catch(() => {});
+  api(`/api/mini/${BOT}/wallets`).then((d) => { PLATFORM.name = d.name || PLATFORM.name; SUPPORT = d.support || ''; if (d.bingoOnly) { window.__bingoOnly = true; $('lobbyTab').hidden = true; $('bingoTab').hidden = false; if (tab === 'lobby' && !location.hash && new URLSearchParams(location.search).get('game') !== 'aviator') { location.replace(`bingopro?b=${encodeURIComponent(BOT)}`); return; } } $('botName').textContent = PLATFORM.name; $('balPill').innerHTML = `<svg class="ico"><use href="#i-plane"/></svg> ${fmt(d.aviator.balance)} ETB`; me.balance = d.aviator.balance; }).catch(() => {});
   fetch(`${API_URL}/api/aviator/state`).then((r) => r.json()).then((d) => { if (d.online) $('tileLive').textContent = `LIVE · ${d.online}`; }).catch(() => {});
   loadLogos();
   api(`/api/mini/${BOT}/gadmin/me`).then((r) => { if (r.is_admin) { $('adminTab').hidden = false; if (location.hash === '#admin') setTab('admin'); } }).catch(() => {});
