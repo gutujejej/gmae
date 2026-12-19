@@ -613,7 +613,7 @@ const requireAdmin = (req, res, next) => {
 /* ------------------------------------------------------------------ */
 const walletBot = require('./wallet-bot')(app, db, { requireAdmin, MINIAPP_BASE });
 const bingoMenu = require('./bingo-menu')(app, db, { MINIAPP_BASE }); // chat menu for Bingo only bots (needs bingo-only.sql)
-require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: mainMenu, sendMessage: null });
+require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: baseMenu, sendMessage: null });
 require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified deposits
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
 const avAssistant = require('./aviator-assistant')(app, db, { MINIAPP_BASE, getLang: walletBot.getLang }); // greeting, high-flight alerts and deposit/bet guide in bot chats (needs aviator-assistant.sql)
