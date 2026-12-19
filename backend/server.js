@@ -24,6 +24,14 @@ for (const [k, v] of Object.entries({
   if (!v) { console.error(`Missing env var: ${k}`); process.exit(1); }
 }
 
+// A player blocked the bot, deleted the chat or closed their account: Telegram answers 403 and there is nothing to fix.
+// Hide only those; every other unhandled error is still printed.
+process.on('unhandledRejection', (reason) => {
+  const msg = String((reason && (reason.message || (reason.response && reason.response.body && reason.response.body.description))) || reason || '');
+  if (/ETELEGRAM: 403|bot was blocked by the user|user is deactivated|chat not found|bot can't initiate/i.test(msg)) return;
+  console.error('Unhandled rejection:', reason);
+});
+
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
