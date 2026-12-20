@@ -29,6 +29,19 @@ const ICONS = {
   help: '5467666648263564704',       // question mark
 };
 
+// Ordinary emoji shown after the label (same ones as the reference menu). Written as code points, so they work in every chat.
+const EMOJI = {
+  start: '\u{1F680}', play: '\u{1F3AE}', deposit: '\u{1F4B0}', withdraw: '\u{1F4B8}', transfer: '\u{1F504}', balance: '\u{1F4B3}',
+  history: '\u{1F4DC}', invite: '\u{1F465}', howto: '\u{1F4D6}', username: '\u270F\uFE0F', help: '\u2753',
+};
+
+// How the menu buttons get their pictures. Set the Railway variable BINGO_MENU_ICONS to change it:
+//   emoji    ordinary emoji in the button text. Works for every bot. (default)
+//   premium  Telegram premium icons. Telegram shows them only when the bot owner has Telegram Premium
+//            or the bot has a username bought on Fragment. If Telegram refuses them, emoji are used instead.
+//   none     plain text buttons
+const ICON_MODE = String(process.env.BINGO_MENU_ICONS || 'emoji').toLowerCase();
+
 const LABELS = {
   start: 'Start', play: 'Play', deposit: 'Deposit', withdraw: 'Withdraw', transfer: 'Transfer', balance: 'Balance',
   history: 'History', invite: 'Invite', howto: 'How to Play', username: 'Update Username', help: 'Help',
@@ -52,12 +65,16 @@ module.exports = function attachBingoMenu(app, db, { MINIAPP_BASE }) {
   // Commands such as /start are never menu buttons (norm() would turn "/start" into "start").
   const keyOf = (text) => (String(text || '').trim().startsWith('/') ? null : (KEY_BY_LABEL[norm(text)] || null));
 
+  function button(k, bot) {
+    const premium = ICON_MODE === 'premium' && !(bot && bot.__noIcons);
+    if (premium) return { text: LABELS[k], icon_custom_emoji_id: ICONS[k] };
+    if (ICON_MODE === 'none') return { text: LABELS[k] };
+    return { text: `${LABELS[k]} ${EMOJI[k]}` };
+  }
+
   function markup(bot) {
-    const useIcons = !(bot && bot.__noIcons);
     return {
-      keyboard: LAYOUT.map((line) => line.map((k) => (useIcons
-        ? { text: LABELS[k], icon_custom_emoji_id: ICONS[k] }
-        : { text: LABELS[k] }))),
+      keyboard: LAYOUT.map((line) => line.map((k) => button(k, bot))),
       resize_keyboard: true,
       is_persistent: true,
     };
@@ -78,7 +95,7 @@ module.exports = function attachBingoMenu(app, db, { MINIAPP_BASE }) {
         if (!hasIcons) throw e;
         bot.__noIcons = true;
         console.warn('bingo menu: Telegram refused the button icons, using plain buttons:', e && e.message);
-        const plain = { ...rm, keyboard: rm.keyboard.map((line) => line.map((b) => ({ text: b.text }))) };
+        const plain = { ...rm, keyboard: rm.keyboard.map((line) => line.map((b) => { const k = keyOf(b.text); return { text: k ? `${b.text} ${EMOJI[k]}` : b.text }; })) };
         return orig(chatId, text, { ...opts, reply_markup: plain });
       }
     };
