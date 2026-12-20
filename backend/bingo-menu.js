@@ -68,6 +68,7 @@ module.exports = function attachBingoMenu(app, db, { MINIAPP_BASE }) {
     if (bot.__iconGuard) return;
     bot.__iconGuard = true;
     const orig = bot.sendMessage.bind(bot);
+    bot.__rawSend = orig;
     bot.sendMessage = async (chatId, text, opts) => {
       try {
         return await orig(chatId, text, opts);
@@ -237,12 +238,37 @@ module.exports = function attachBingoMenu(app, db, { MINIAPP_BASE }) {
     return false;
   }
 
+  // /icontest: sends the same icon three different ways and reports Telegram's real answer for each,
+  // so you can see which one your account is allowed to use.
+  async function iconTest(bot, row, msg) {
+    const chatId = msg.chat.id;
+    const send = bot.__rawSend || bot.sendMessage.bind(bot);
+    const attempt = async (label, fn) => {
+      try { await fn(); } catch (e) {
+        await bot.sendMessage(chatId, `${label} was refused by Telegram: ${(e && e.message) || e}`).catch(() => {});
+      }
+    };
+    const rocket = String.fromCodePoint(0x1F680);
+    const t1 = 'Test 1: custom emoji inside message text: ';
+    await attempt('Test 1', () => send(chatId, t1 + rocket, {
+      entities: JSON.stringify([{ type: 'custom_emoji', offset: t1.length, length: rocket.length, custom_emoji_id: ICONS.start }]),
+    }));
+    await attempt('Test 2', () => send(chatId, 'Test 2: inline button with an icon', {
+      reply_markup: { inline_keyboard: [[{ text: 'Play', icon_custom_emoji_id: ICONS.play, callback_data: 'bm_test' }]] },
+    }));
+    await attempt('Test 3', () => send(chatId, 'Test 3: the menu with icons on the keyboard buttons', {
+      reply_markup: { keyboard: LAYOUT.map((line) => line.map((k) => ({ text: LABELS[k], icon_custom_emoji_id: ICONS[k] }))), resize_keyboard: true, is_persistent: true },
+    }));
+    await bot.sendMessage(chatId, 'Done. Tell me which of the three tests showed a picture before the words.', { reply_markup: markup(bot) }).catch(() => {});
+  }
+
   // Called for registered users in bingo-only bots. Returns true when the message was handled here.
   async function handle(bot, row, msg, user) {
     if (!isBingoOnly(row)) return false;
     guard(bot);
     const text = String(msg.text || '').trim();
     if (!text) return false;
+    if (text === '/icontest') { await iconTest(bot, row, msg); return true; }
     const key = pk(row.id, msg.from.id);
     const k = keyOf(text);
     const st = pending.get(key);
@@ -272,6 +298,7 @@ module.exports = function attachBingoMenu(app, db, { MINIAPP_BASE }) {
 
   // Inline buttons for Transfer. Returns true when the callback was handled here.
   async function handleCallback(bot, row, q) {
+    if (isBingoOnly(row) && q.data === 'bm_test') { await bot.answerCallbackQuery(q.id, { text: 'Button works.' }).catch(() => {}); return true; }
     if (!isBingoOnly(row) || !q.data || !q.data.startsWith('bm_tr_')) return false;
     const chatId = q.message.chat.id, key = pk(row.id, q.from.id), st = pending.get(key);
     const done = (t) => bot.editMessageText(t, { chat_id: chatId, message_id: q.message.message_id }).catch(() => {});
