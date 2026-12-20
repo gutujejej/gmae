@@ -49,7 +49,8 @@ const MIN_TRANSFER = 10;
 
 module.exports = function attachBingoMenu(app, db, { MINIAPP_BASE }) {
   const isBingoOnly = (row) => !!row && row.bot_type === 'bingoonly';
-  const keyOf = (text) => KEY_BY_LABEL[norm(text)] || null;
+  // Commands such as /start are never menu buttons (norm() would turn "/start" into "start").
+  const keyOf = (text) => (String(text || '').trim().startsWith('/') ? null : (KEY_BY_LABEL[norm(text)] || null));
 
   function markup(bot) {
     const useIcons = !(bot && bot.__noIcons);

@@ -289,7 +289,7 @@ function attachHandlers(entry) {
   // Bingo only bots get their own menu (bingo-menu.js); every other bot keeps the standard one.
   const mainMenu = () => (row().bot_type === 'bingoonly' ? bingoMenu.markup(bot) : baseMenu());
 
-  bot.onText(/\/start(?:\s+(\S+))?/, async (msg, match) => {
+  const startHandler = async (msg, match) => {
     try {
       // P2P bots have no registration bonus: they just open the Cross P2P Mini App.
       if (row().bot_type === 'bonuses') return;
@@ -322,7 +322,8 @@ function attachHandlers(entry) {
       console.error('/start error:', err);
       bot.sendMessage(msg.chat.id, 'Something went wrong. Please try again.');
     }
-  });
+  };
+  bot.onText(/\/start(?:\s+(\S+))?/, startHandler);
 
   // Menu buttons arrive as ordinary text messages. Only registered users
   // (bonus claimed) get answers; anyone else is pointed back to /start.
@@ -332,9 +333,7 @@ function attachHandlers(entry) {
 
     if (r.bot_type === 'bonuses') return;
     // Bingo only bots: the Start button behaves like /start.
-    if (r.bot_type === 'bingoonly' && bingoMenu.keyOf(msg.text) === 'start') {
-      return bot.processUpdate({ update_id: Date.now(), message: { ...msg, text: '/start', entities: [{ offset: 0, length: 6, type: 'bot_command' }] } });
-    }
+    if (r.bot_type === 'bingoonly' && bingoMenu.keyOf(msg.text) === 'start') return startHandler(msg, null);
     // P2P bots only point people to the Mini App.
     if (r.bot_type === 'p2p') {
       if (text && !text.startsWith('/')) p2p.handleStart(bot, r, msg).catch(console.error);
