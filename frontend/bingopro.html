@@ -206,7 +206,7 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px;font-w
         <div class="g"><small data-t="players"></small><strong id="gPlayers">0</strong></div>
         <div class="ball" id="calledBall">--</div>
       </div>
-      <button class="snd" id="sndBtn" type="button">Sound: ON</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="snd" id="sndBtn" type="button">Sound: ON</button><button class="snd" id="voiceBtn" type="button">Voice: Amharic</button></div>
       <div class="recent" id="recentBalls"></div>
       <div class="gbody">
         <div class="board" id="board"></div>
@@ -353,36 +353,54 @@ function applyLang() {
 $('langBtn').onclick = () => { lang = lang === 'am' ? 'en' : 'am'; try { localStorage.setItem('bpLang', lang); } catch (e) {} applyLang(); };
 
 /* ---------------- sounds (ball calls + bingo shout) ---------------- */
-// Ball clips: /sounds/01.wav ... 75.wav (file number = ball number)
-// Winner clip: bingo.wav (tries each path below until one loads)
-let CALL_SOUND_BASE = '/sounds/';
-// Finds where the 01.wav ... 75.wav files really are (checked once at page load).
-(async () => {
-  for(const b of ['/sounds/', '/sounds/bingo/']){
-    try{ const r = await fetch(b + '01.wav', { method: 'HEAD' }); if(r.ok){ CALL_SOUND_BASE = b; break; } }catch(e){}
-  }
-})();
-const SHOUT_FILES = ['/sounds/bingo/bingo.wav', '/sounds/bingo.wav', '/sounds/bingo/bingo.wave', '/sounds/bingo.wave'];
+// Ball calls: 01.wav ... 75.wav (file number = ball number), one folder per voice.
+// Each folder is looked up in more than one place, so it works wherever you uploaded it.
+const VOICES = ['am', 'om', 'en'];
+const VOICE_NAMES = { am: 'Amharic', om: 'Afaan Oromo', en: 'English' };
+const VOICE_DIRS = { am: ['/sounds/'], om: ['/sounds/om/', '/om/'], en: ['/sounds/en/', '/en/'] };
+const SHOUT_FILES = {
+  am: ['/sounds/bingo/bingo.wav', '/sounds/bingo.wav', '/sounds/am/bingo.wav', '/am/bingo.wav'],
+  om: ['/sounds/om/bingo.wav', '/om/bingo.wav'],
+  en: ['/sounds/en/bingo.wav', '/en/bingo.wav'],
+};
+let voice = 'am';
 let soundOn = true;
+try{ const v = localStorage.getItem('bingoVoice'); if(VOICES.includes(v)) voice = v; }catch(e){}
 try{ soundOn = localStorage.getItem('bingoSound') !== 'off'; }catch(e){}
 let spokenRound = null, spokenCount = 0;
 let callQueue = [], callPlaying = false;
 const callCache = {};
-let shoutAudio = null, shoutIdx = 0;
+const voiceBase = {};          // voice -> folder where its clips were found
+const shoutState = {};         // voice -> { idx }
+
+// Finds the folder that really holds 01.wav for a voice (checked once per voice).
+async function resolveVoice(v){
+  if(voiceBase[v]) return;
+  for(const b of VOICE_DIRS[v]){
+    try{ const r = await fetch(b + '01.wav', { method: 'HEAD' }); if(r.ok){ voiceBase[v] = b; return; } }catch(e){}
+  }
+  voiceBase[v] = VOICE_DIRS[v][0];
+}
+resolveVoice(voice);
 
 function updateSndBtn(){
   const b = $('sndBtn'); if(!b) return;
   b.textContent = 'Sound: ' + (soundOn ? 'ON' : 'OFF');
   b.classList.toggle('off', !soundOn);
 }
+function updateVoiceBtn(){
+  const b = $('voiceBtn'); if(!b) return;
+  b.textContent = 'Voice: ' + VOICE_NAMES[voice];
+}
 
 function callAudio(n){
-  if(!callCache[n]){
-    const a = new Audio(CALL_SOUND_BASE + String(n).padStart(2, '0') + '.wav');
+  const key = voice + n;
+  if(!callCache[key]){
+    const a = new Audio((voiceBase[voice] || VOICE_DIRS[voice][0]) + String(n).padStart(2, '0') + '.wav');
     a.preload = 'auto';
-    callCache[n] = a;
+    callCache[key] = a;
   }
-  return callCache[n];
+  return callCache[key];
 }
 
 function playNextCall(){
@@ -419,22 +437,20 @@ function bingoCallSync(round){
   playNextCall();
 }
 
-// Plays the "bingo" clip once when a winner is announced.
+// Plays the "bingo" clip of the chosen voice once when a winner is announced.
 function bingoShout(){
   if(!soundOn) return;
   callQueue = [];
-  const tryPlay = () => {
-    if(shoutIdx >= SHOUT_FILES.length) return;
-    shoutAudio = new Audio(SHOUT_FILES[shoutIdx]);
-    shoutAudio.onerror = () => { shoutIdx++; tryPlay(); };   // wrong path: try the next one
-    const p = shoutAudio.play();
+  const st = shoutState[voice] || (shoutState[voice] = { idx: 0 });
+  const files = SHOUT_FILES[voice];
+  const play = () => {
+    if(st.idx >= files.length) return;
+    const a = new Audio(files[st.idx]);
+    a.onerror = () => { st.idx++; play(); };   // wrong path: try the next one
+    const p = a.play();
     if(p && p.catch) p.catch(() => {});
   };
-  if(shoutAudio && shoutIdx < SHOUT_FILES.length){
-    try{ shoutAudio.currentTime = 0; const p = shoutAudio.play(); if(p && p.catch) p.catch(() => {}); }catch(e){}
-  } else {
-    tryPlay();
-  }
+  play();
 }
 
 $('sndBtn').onclick = () => {
@@ -443,9 +459,15 @@ $('sndBtn').onclick = () => {
   if(!soundOn) callQueue = [];
   updateSndBtn();
 };
+if($('voiceBtn')) $('voiceBtn').onclick = () => {
+  voice = VOICES[(VOICES.indexOf(voice) + 1) % VOICES.length];
+  try{ localStorage.setItem('bingoVoice', voice); }catch(e){}
+  callQueue = [];
+  resolveVoice(voice);
+  updateVoiceBtn();
+};
 updateSndBtn();
-
-
+updateVoiceBtn();
 
 /* ---------------- navigation ---------------- */
 function go(name) {
