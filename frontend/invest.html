@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Niko Invest</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Outfit:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#08090f;--surf:#0f1018;--surf2:#161820;--surf3:#1d1f2a;--border:rgba(180,150,255,0.08);--accent:#7c5cfc;--accent2:#a78bfa;--gold:#f0a500;--green:#00c48c;--red:#ff4d6d;--text:#eeeeff;--muted:#a0a0b0;--nav:54px;--r:16px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 60% 40% at 15% 5%,rgba(124,92,252,0.07),transparent 60%),radial-gradient(ellipse 40% 35% at 85% 90%,rgba(240,165,0,0.04),transparent 50%)}
+.loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:14px}
+.loader-ring{width:42px;height:42px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+.loader p{font-size:11px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase}
+@keyframes spin{to{transform:rotate(360deg)}}
+.app{position:relative;z-index:1;padding-bottom:calc(var(--nav)+12px)}
+.topbar{display:none;align-items:center;justify-content:space-between;padding:14px 32px;border-bottom:1px solid var(--border);background:rgba(15,16,24,0.95);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+.topbar-logo{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700}
+.topbar-logo span{color:var(--accent2)}
+.topbar-nav{display:flex;gap:2px}
+.topbar-nav button{background:none;border:none;font-family:'Outfit',sans-serif;font-size:13px;color:var(--muted);padding:7px 16px;border-radius:8px;cursor:pointer;transition:all .2s}
+.topbar-nav button.active{background:rgba(124,92,252,0.12);color:var(--accent2)}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff}
+.notif-btn{position:relative;background:none;border:none;cursor:pointer;padding:4px;display:flex;align-items:center}
+.notif-btn svg{width:22px;height:22px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.notif-dot{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;background:var(--red);border-radius:50px;display:none;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;line-height:1;border:2px solid var(--bg)}
+.bnav{position:fixed;bottom:0;left:0;right:0;height:var(--nav);background:rgba(15,16,24,0.97);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-around;z-index:100}
+.nb{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--muted);font-family:'Outfit',sans-serif;font-size:10px;cursor:pointer;padding:8px;position:relative;transition:color .2s}
+.nb svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nb.active{color:var(--accent2)}
+.nb.active::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:28px;height:2px;background:var(--accent);border-radius:0 0 3px 3px}
+.nb-badge{position:absolute;top:4px;right:4px;background:var(--red);color:#fff;font-size:8px;font-weight:700;border-radius:50%;width:14px;height:14px;display:flex;align-items:center;justify-content:center}
+.sec{display:none;padding:22px 16px;animation:fadeUp .3s ease both}
+.sec.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.greet{background:linear-gradient(135deg,rgba(124,92,252,0.18),rgba(240,165,0,0.08));border:1px solid rgba(124,92,252,0.2);border-radius:var(--r);padding:20px;margin-bottom:18px;position:relative;overflow:hidden}
+.greet::after{content:var(--brand-wm,'NIKOINVEST');position:absolute;right:-10px;top:50%;transform:translateY(-50%);font-family:'Cormorant Garamond',serif;font-size:48px;font-weight:700;color:rgba(124,92,252,0.06);pointer-events:none}
+.greet-label{font-size:10px;color:var(--accent2);letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px}
+.greet-name{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:700;margin-bottom:3px}
+.greet-bal{font-size:12px;color:var(--muted)}
+.greet-bal span{color:var(--gold);font-weight:600;font-size:15px}
+.qs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.qs-card{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:14px}
+.qs-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-bottom:7px}
+.qs-val{font-family:'Space Mono',monospace;font-size:20px;font-weight:700}
+.qs-val.gold{color:var(--gold)}.qs-val.green{color:var(--green)}.qs-val.purple{color:var(--accent2)}.qs-val.red{color:var(--red)}
+.tabs{display:flex;gap:8px;margin-bottom:18px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{background:var(--surf);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:'Outfit',sans-serif;font-size:12px;padding:7px 18px;cursor:pointer;white-space:nowrap;transition:all .2s}
+.tab.active{background:rgba(124,92,252,0.14);border-color:var(--accent);color:var(--accent2)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcard{background:var(--surf);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;cursor:pointer;transition:transform .2s,border-color .2s}
+.pcard:hover{transform:translateY(-3px);border-color:var(--accent)}
+.pcard-img{width:100%;height:120px;object-fit:cover;background:var(--surf2);display:block}
+.pcard-body{padding:11px}
+.pcard-name{font-size:12px;font-weight:600;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard-price{font-family:'Space Mono',monospace;font-size:11px;color:var(--gold)}
+.pcard-yield{font-size:10px;color:var(--green);margin-top:3px}
+.buy-btn{width:100%;margin-top:9px;padding:8px;background:var(--accent);border:none;border-radius:8px;color:#fff;font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;cursor:pointer;transition:opacity .2s}
+.buy-btn:hover{opacity:.85}
+.mpi{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.mpi-img{width:54px;height:54px;border-radius:10px;object-fit:cover;background:var(--surf2);flex-shrink:0}
+.mpi-info{flex:1;min-width:0}
+.mpi-name{font-size:12px;font-weight:600;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mpi-bar-wrap{height:3px;background:var(--surf3);border-radius:2px;overflow:hidden;margin:5px 0}
+.mpi-bar{height:100%;background:var(--green);border-radius:2px}
+.mpi-meta{display:flex;justify-content:space-between;font-size:9px;color:var(--muted)}
+.mpi-earn{font-family:'Space Mono',monospace;font-size:12px;color:var(--green);font-weight:700;flex-shrink:0}
+</style><style>
+.w-hero{background:linear-gradient(135deg,#100c24,#0c1428);border:1px solid rgba(124,92,252,0.2);border-radius:var(--r);padding:26px 18px;margin-bottom:18px;text-align:center;position:relative;overflow:hidden}
+.w-hero::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle at 20% 50%,rgba(124,92,252,0.1),transparent 50%),radial-gradient(circle at 80% 50%,rgba(240,165,0,0.06),transparent 50%);pointer-events:none}
+.w-label{font-size:10px;color:var(--accent2);letter-spacing:.12em;text-transform:uppercase;margin-bottom:7px;position:relative}
+.w-amount{font-family:'Cormorant Garamond',serif;font-size:46px;font-weight:700;color:var(--gold);position:relative}
+.w-sub{font-size:11px;color:var(--muted);margin-top:5px;position:relative}
+.w-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:22px}
+.w-action{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:14px 6px;text-align:center;cursor:pointer;transition:all .2s}
+.w-action:hover{border-color:var(--accent);background:var(--surf2)}
+.w-action-icon{width:34px;height:34px;border-radius:10px;background:rgba(124,92,252,0.1);display:flex;align-items:center;justify-content:center;margin:0 auto 7px}
+.w-action-icon svg{width:17px;height:17px;stroke:var(--accent2);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.w-action-label{font-size:10px;font-weight:500}
+/* GLITCH FIX: added min-height and explicit background to acard and tx-list */
+.acard{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;min-height:60px}
+.acard-title{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-bottom:12px}
+.arow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.arow:last-child{border-bottom:none}
+.arow-key{font-size:11px;color:var(--muted)}
+.arow-val{font-size:12px;font-weight:500}
+/* GLITCH FIX: min-height + background prevents transparent gap artifact */
+.tx-list{display:flex;flex-direction:column;gap:8px;min-height:60px}
+.tx-item{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:13px;display:flex;align-items:center;gap:11px}
+.tx-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tx-icon.cr{background:rgba(0,196,140,0.1)}.tx-icon.db{background:rgba(255,77,109,0.1)}.tx-icon.ea{background:rgba(240,165,0,0.1)}
+.tx-icon svg{width:16px;height:16px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tx-icon.cr svg{stroke:var(--green)}.tx-icon.db svg{stroke:var(--red)}.tx-icon.ea svg{stroke:var(--gold)}
+.tx-info{flex:1}.tx-name{font-size:12px;font-weight:500;margin-bottom:2px}.tx-date{font-size:10px;color:var(--muted)}
+.tx-amt{font-family:'Space Mono',monospace;font-size:12px;font-weight:700}
+.tx-amt.pos{color:var(--green)}.tx-amt.neg{color:var(--red)}
+.prof-hero{background:linear-gradient(160deg,rgba(124,92,252,0.12),rgba(240,165,0,0.06));border:1px solid var(--border);border-radius:var(--r);padding:26px 18px;text-align:center;margin-bottom:18px}
+.prof-av{width:80px;height:80px;border-radius:50%;border:3px solid var(--accent);background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px;color:#fff;position:relative;margin:0 auto 12px}
+.prof-online{position:absolute;bottom:3px;right:3px;width:13px;height:13px;background:var(--green);border:2px solid var(--surf);border-radius:50%}
+.prof-name{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;margin-bottom:3px}
+.prof-phone{font-size:11px;color:var(--muted);margin-bottom:10px}
+.prof-badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:9px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;background:rgba(124,92,252,0.12);color:var(--accent2)}
+.prof-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);border-radius:12px;overflow:hidden;margin-top:16px}
+.prof-stat{background:var(--surf);padding:12px 6px;text-align:center}
+.prof-stat-val{font-family:'Space Mono',monospace;font-size:14px;font-weight:700;color:var(--gold)}
+.prof-stat-label{font-size:9px;color:var(--muted);margin-top:2px;text-transform:uppercase}
+.fcard{background:var(--surf);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:14px}
+.fcard-title{font-size:13px;font-weight:600;margin-bottom:15px}
+.fg{margin-bottom:13px}
+.fg label{display:block;font-size:10px;color:var(--muted);margin-bottom:5px;letter-spacing:.04em}
+.fg input,.fg textarea,.fg select{width:100%;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 13px;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;transition:border-color .2s;outline:none}
+.fg input:focus,.fg textarea:focus,.fg select:focus{border-color:var(--accent)}
+.fg textarea{resize:vertical;min-height:85px}
+.btn-p{width:100%;padding:12px;background:var(--accent);border:none;border-radius:10px;color:#fff;font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .2s}
+.btn-p:hover{opacity:.85}.btn-p:disabled{opacity:.4;cursor:not-allowed}
+.btn-s{padding:10px 16px;background:var(--surf2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer;transition:all .2s}
+.btn-s:hover{border-color:var(--accent);color:var(--accent2)}
+.btn-outline-green{padding:10px 16px;background:rgba(0,196,140,0.1);border:1px solid rgba(0,196,140,0.3);border-radius:10px;color:var(--green);font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer;transition:all .2s;width:100%}
+.alert{padding:10px 14px;border-radius:10px;font-size:12px;margin-bottom:12px}
+.alert-ok{background:rgba(0,196,140,0.1);border:1px solid rgba(0,196,140,0.2);color:var(--green)}
+.alert-err{background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.2);color:var(--red)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.msheet{background:var(--surf);border:1px solid var(--border);border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:22px;animation:slideUp .3s ease both;position:relative;max-height:92vh;overflow-y:auto}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.mhandle{width:36px;height:3px;background:var(--border);border-radius:2px;margin:0 auto 18px}
+.mtitle{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:700;margin-bottom:16px}
+.mclose{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+.rinfo{background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;text-align:center}
+.rnum{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--gold);letter-spacing:.08em;margin:8px 0}
+.rnote{font-size:11px;color:var(--muted)}
+.brow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.brow:last-child{border-bottom:none}
+.brow-key{font-size:11px;color:var(--muted)}.brow-val{font-size:12px;font-weight:600}
+.empty{text-align:center;padding:36px 20px;color:var(--muted);font-size:12px}
+/* BANK CARD: real images */
+.bank-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.bank-card{background:var(--surf2);border:2px solid var(--border);border-radius:10px;padding:11px;text-align:center;cursor:pointer;transition:all .2s}
+.bank-card.selected{border-color:var(--accent);background:rgba(124,92,252,0.1)}
+.bank-card img{height:32px;width:auto;max-width:80px;object-fit:contain;margin:0 auto 5px;display:block}
+.bank-card span{display:block;font-size:10px;font-weight:600}
+.bank-info-box{background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;display:none}
+.bank-info-box.show{display:block}
+.copy-btn{padding:5px 12px;background:rgba(124,92,252,0.15);border:1px solid var(--accent);border-radius:8px;color:var(--accent2);font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif}
+.notif-panel{position:fixed;top:0;right:-320px;width:300px;height:100vh;background:var(--surf);border-left:1px solid var(--border);z-index:300;transition:right .3s;padding:20px;overflow-y:auto}
+.notif-panel.open{right:0}
+.notif-item{padding:12px;border-radius:10px;background:var(--surf2);border:1px solid var(--border);margin-bottom:8px}
+.notif-item.unread{border-color:rgba(124,92,252,0.3);background:rgba(124,92,252,0.06)}
+.notif-title{font-size:12px;font-weight:600;margin-bottom:3px}
+.notif-msg{font-size:11px;color:var(--muted);line-height:1.5}
+.collapse-toggle{width:100%;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;transition:all .2s}
+.collapse-toggle:hover{border-color:var(--accent);color:var(--accent2)}
+.collapse-toggle svg{transition:transform .2s;width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.collapse-toggle.open svg{transform:rotate(180deg)}
+.collapse-body{display:none;padding:4px 0}
+.collapse-body.open{display:block}
+.inbox-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.inbox-title{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700}
+.search-wrap{position:relative;margin-bottom:16px}
+.search-wrap input{width:100%;background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:11px 16px 11px 40px;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none}
+.search-results{background:var(--surf);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px;display:none}
+.search-result-item{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;transition:background .15s;border-bottom:1px solid var(--border)}
+.search-result-item:last-child{border-bottom:none}
+.search-result-item:hover{background:var(--surf2)}
+.user-av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0}
+.user-av-sm{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff;flex-shrink:0}
+.conv-item{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);cursor:pointer;transition:opacity .15s}
+.conv-item:last-child{border-bottom:none}
+.conv-item:hover{opacity:.8}
+.conv-info{flex:1;min-width:0}
+.conv-name{font-size:13px;font-weight:600;margin-bottom:3px}
+.conv-preview{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-meta{text-align:right;flex-shrink:0}
+.conv-time{font-size:10px;color:var(--muted);margin-bottom:4px}
+.conv-unread{background:var(--accent);color:#fff;font-size:9px;font-weight:700;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;margin-left:auto}
+.chat-view{display:none;flex-direction:column;height:calc(100vh - var(--nav) - 22px)}
+.chat-view.open{display:flex}
+.chat-header{display:flex;align-items:center;gap:12px;padding:0 0 14px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.chat-back{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;display:flex;align-items:center}
+.chat-back svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chat-partner-name{font-size:15px;font-weight:600;flex:1}
+.messages-wrap{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.msg-bubble{max-width:75%;padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.5;word-break:break-word}
+.msg-bubble.mine{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.msg-bubble.theirs{background:var(--surf2);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px}
+.chat-input-wrap{display:flex;gap:10px;align-items:center;padding-top:12px;border-top:1px solid var(--border);flex-shrink:0}
+.chat-input{flex:1;background:var(--surf2);border:1px solid var(--border);border-radius:24px;padding:10px 16px;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.chat-input:focus{border-color:var(--accent)}
+.chat-send{width:40px;height:40px;background:var(--accent);border:none;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.chat-send svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.typing-indicator{font-size:10px;color:var(--muted);padding:4px 8px;font-style:italic;min-height:20px}
+.uprof-av{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;color:#fff;margin:0 auto 12px}
+.giveaway-box{background:linear-gradient(135deg,rgba(240,165,0,0.15),rgba(124,92,252,0.1));border:1px solid rgba(240,165,0,0.3);border-radius:14px;padding:18px;margin-bottom:14px;text-align:center}
+.giveaway-input{background:var(--surf2);border:2px solid var(--border);border-radius:10px;padding:11px 14px;color:var(--text);font-family:'Space Mono',monospace;font-size:16px;text-align:center;letter-spacing:.1em;text-transform:uppercase;width:100%;outline:none;margin:10px 0}
+.giveaway-input:focus{border-color:var(--gold)}
+@media(min-width:768px){
+  .topbar{display:flex}.bnav{display:none}.app{padding-bottom:0}
+  .sec{padding:28px 32px}.pgrid{grid-template-columns:repeat(4,1fr)}.qs{grid-template-columns:repeat(4,1fr)}
+}
+/* ---- admin page ---- */
+.adm-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:12px;scrollbar-width:none}
+.adm-tabs::-webkit-scrollbar{display:none}
+.adm-tabs button{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surf2);color:var(--muted);font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer}
+.adm-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.adm-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.adm-stat{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:14px}
+.adm-stat small{display:block;font-size:10px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px}
+.adm-stat b{font-size:20px;font-weight:700}
+.adm-stat.hot b{color:var(--gold)}
+.adm-card{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.adm-card h4{font-size:14px;font-weight:600;margin-bottom:3px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.adm-card .sub{font-size:11px;color:var(--muted);line-height:1.6}
+.adm-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.adm-acts button{padding:8px 12px;border-radius:9px;border:1px solid var(--border);background:var(--surf2);color:var(--text);font-family:'Outfit',sans-serif;font-size:11.5px;font-weight:600;cursor:pointer}
+.adm-acts button.ok{color:var(--green);border-color:rgba(0,196,140,.35)}
+.adm-acts button.no{color:var(--red);border-color:rgba(255,77,109,.35)}
+.adm-acts button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.adm-tag{font-size:9.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(124,92,252,.15);color:var(--accent2)}
+.adm-tag.red{background:rgba(255,77,109,.14);color:var(--red)}.adm-tag.gold{background:rgba(240,165,0,.14);color:var(--gold)}.adm-tag.green{background:rgba(0,196,140,.14);color:var(--green)}
+.adm-h{font-size:12px;font-weight:700;color:var(--accent2);letter-spacing:.06em;text-transform:uppercase;margin:16px 2px 10px}
+.adm-empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:12px}
+.adm-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.adm-modal{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center}
+.adm-modal>div{width:100%;max-width:480px;max-height:88vh;overflow:auto;background:var(--surf);border:1px solid var(--border);border-radius:20px 20px 0 0;padding:20px 16px calc(22px + env(safe-area-inset-bottom))}
+.adm-modal h3{font-size:16px;margin-bottom:12px}
+@media(min-width:700px){.adm-modal{align-items:center}.adm-modal>div{border-radius:20px}}
+</style>
+</head><body>
+<div class="bg"></div>
+<div class="loader" id="loader"><div class="loader-ring"></div><p id="loader-text">Loading NikoInvest</p></div>
+<div class="app" id="app" style="display:none">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo" id="brand-logo">Niko<span>Invest</span></div>
+    <div class="topbar-nav">
+      <button class="active" onclick="goSec('home',this)">Home</button>
+      <button onclick="goSec('tasks',this);loadReferral()">Tasks</button>
+      <button onclick="goSec('wallet',this)">Wallet</button>
+      <button onclick="goSec('profile',this)">Profile</button>
+      <button id="tn-admin" style="display:none" onclick="goSec('admin',this)">Admin</button>
+    </div>
+    <div class="topbar-right">
+      <button class="notif-btn" onclick="toggleNotifPanel()" title="Notifications">
+        <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        <div class="notif-dot" id="notif-dot"></div>
+      </button>
+      <div class="topbar-av" id="top-av">N</div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION PANEL -->
+  <div class="notif-panel" id="notif-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:700">Notifications</div>
+      <button onclick="toggleNotifPanel();markNotifsRead()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px">Mark all read ✕</button>
+    </div>
+    <div id="notif-list"><div class="empty">No notifications yet.</div></div>
+  </div>
+  <div id="notif-overlay" style="display:none;position:fixed;inset:0;z-index:299" onclick="toggleNotifPanel()"></div>
+
+  <!-- HOME -->
+  <div class="sec active" id="sec-home">
+    <div class="greet">
+      <div class="greet-label">Welcome back</div>
+      <div class="greet-name" id="g-name">Loading...</div>
+      <div class="greet-bal">Balance: <span id="g-bal">—</span> ETB</div>
+    </div>
+    <div class="qs">
+      <div class="qs-card"><div class="qs-label">Total Earned</div><div class="qs-val gold" id="qs-earn">—</div></div>
+      <div class="qs-card"><div class="qs-label">Active Products</div><div class="qs-val green" id="qs-prod">—</div></div>
+      <div class="qs-card"><div class="qs-label">Days Active</div><div class="qs-val purple" id="qs-days">—</div></div>
+      <div class="qs-card"><div class="qs-label">Withdrawable</div><div class="qs-val red" id="qs-wd">—</div></div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="t-market" onclick="switchTab('market')">Products</button>
+      <button class="tab" id="t-mine" onclick="switchTab('mine')">My Products</button>
+    </div>
+    <div id="tc-market"><div class="pgrid" id="pgrid"><div class="empty">Loading products...</div></div></div>
+    <div id="tc-mine" style="display:none"><div id="myprod-list"><div class="empty">Loading...</div></div></div>
+  </div>
+
+  <!-- INBOX -->
+  <div class="sec" id="sec-admin">
+    <div style="font-size:20px;font-weight:700;margin-bottom:12px">Admin</div>
+    <div id="adm-msg"></div>
+    <div class="adm-tabs">
+      <button data-t="overview" onclick="admTab('overview')">Overview</button>
+      <button data-t="users" onclick="admTab('users')">Users</button>
+      <button data-t="products" onclick="admTab('products')">Products</button>
+      <button data-t="deposits" onclick="admTab('deposits')">Deposits</button>
+      <button data-t="withdrawals" onclick="admTab('withdrawals')">Withdrawals</button>
+      <button data-t="codes" onclick="admTab('codes')">Codes</button>
+      <button data-t="settings" onclick="admTab('settings')">Settings</button>
+    </div>
+    <div id="adm-body"></div>
+  </div>
+
+  <div class="sec" id="sec-inbox">
+    <div id="inbox-list-view">
+      <div class="inbox-header">
+        <div class="inbox-title">Inbox</div>
+        <button onclick="toggleNotifPanel()" style="position:relative;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:8px 14px;cursor:pointer;display:flex;align-items:center;gap:7px;color:var(--text);font-family:'Outfit',sans-serif;font-size:12px;font-weight:600">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+          Alerts
+          <span id="nb-notif-badge" style="display:none;background:var(--red);color:#fff;font-size:9px;font-weight:700;border-radius:50px;min-width:17px;height:17px;padding:0 4px;align-items:center;justify-content:center;position:absolute;top:-6px;right:-6px"></span>
+        </button>
+      </div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="user-search-input" placeholder="Search users to chat..." oninput="searchUsers(this.value)" autocomplete="off"/>
+      </div>
+      <div class="search-results" id="search-results"></div>
+      <div id="conv-list"><div class="empty">No conversations yet.</div></div>
+    </div>
+    <div class="chat-view" id="chat-view">
+      <div class="chat-header">
+        <button class="chat-back" onclick="closeChat()"><svg viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg></button>
+        <div class="user-av-sm" id="chat-partner-av">?</div>
+        <div><div class="chat-partner-name" id="chat-partner-name">—</div><div style="font-size:10px;color:var(--muted)">Member</div></div>
+        <button class="btn-s" style="padding:6px 12px;font-size:10px;margin-left:auto" onclick="viewPartnerProfile()">Profile</button>
+      </div>
+      <div class="typing-indicator" id="typing-indicator"></div>
+      <div class="messages-wrap" id="messages-wrap"></div>
+      <div class="chat-input-wrap">
+        <input class="chat-input" id="chat-input" placeholder="Type a message..."
+          oninput="emitTyping()"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage();}"/>
+        <button class="chat-send" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div><!-- TASKS / REFERRAL -->
+  <div class="sec" id="sec-tasks">
+    <div style="font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:700;margin-bottom:18px">Tasks & Referral</div>
+    <div style="background:linear-gradient(135deg,rgba(124,92,252,0.18),rgba(240,165,0,0.08));border:1px solid rgba(124,92,252,0.2);border-radius:16px;padding:20px;margin-bottom:16px">
+      <div style="font-size:10px;color:var(--accent2);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Your Referral Code</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <div style="font-family:'Space Mono',monospace;font-size:26px;font-weight:700;color:var(--gold)" id="ref-code">——</div>
+        <button class="copy-btn" onclick="copyRefCode()">Copy Code</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button onclick="copyRefLink()" style="flex:1;padding:10px;background:var(--accent);border:none;border-radius:10px;color:#fff;font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer">📋 Copy Link</button>
+        <button onclick="shareRefLink()" style="flex:1;padding:10px;background:rgba(0,196,140,0.12);border:1px solid rgba(0,196,140,0.2);border-radius:10px;color:var(--green);font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer">🔗 Share</button>
+      </div>
+      <div style="background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:10px;color:var(--muted);word-break:break-all" id="ref-link-display">—</div>
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:10px">Earn <span style="color:var(--gold);font-weight:700">20%</span> of your referrals' first deposit!</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px">
+      <div class="qs-card"><div class="qs-label">Invited</div><div class="qs-val purple" id="ref-total">0</div></div>
+      <div class="qs-card"><div class="qs-label">Deposited</div><div class="qs-val green" id="ref-deposited">0</div></div>
+      <div class="qs-card"><div class="qs-label">Earned</div><div class="qs-val gold" id="ref-earned">0</div></div>
+    </div>
+    <div class="fcard">
+      <div class="fcard-title">Your Team</div>
+      <div id="ref-users-list"><div class="empty">No referrals yet. Share your code!</div></div>
+    </div>
+  </div>
+
+  <!-- WALLET -->
+  <div class="sec" id="sec-wallet">
+    <div class="w-hero">
+      <div class="w-label">Available Balance</div>
+      <div class="w-amount" id="w-bal">—</div>
+      <div class="w-sub">Ethiopian Birr (ETB)</div>
+    </div>
+    <div class="w-actions">
+      <div class="w-action" onclick="openM('m-recharge')">
+        <div class="w-action-icon"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7-7 7 7"/></svg></div>
+        <div class="w-action-label">Deposit</div>
+      </div>
+      <div class="w-action" onclick="openM('m-withdraw')">
+        <div class="w-action-icon"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7 7 7-7"/></svg></div>
+        <div class="w-action-label">Withdraw</div>
+      </div>
+      <div class="w-action" onclick="openM('m-giveaway')">
+        <div class="w-action-icon"><svg viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg></div>
+        <div class="w-action-label">Giveaway</div>
+      </div>
+    </div>
+    <div class="acard">
+      <div class="acard-title">Account Details</div>
+      <div class="arow"><span class="arow-key">Account Name</span><span class="arow-val" id="ac-name">—</span></div>
+      <div class="arow"><span class="arow-key">Phone Number</span><span class="arow-val" id="ac-phone">—</span></div>
+      <div class="arow"><span class="arow-key">Registration Bonus</span><span class="arow-val" style="color:var(--green)">100 ETB</span></div>
+      <div class="arow"><span class="arow-key">Total Deposited</span><span class="arow-val" id="ac-dep">—</span></div>
+      <div class="arow"><span class="arow-key">Total Withdrawn</span><span class="arow-val" id="ac-wd">—</span></div>
+    </div>
+    <div class="acard">
+      <div class="acard-title">Recent Transactions</div>
+      <!-- GLITCH FIX: starts with Loading placeholder not empty -->
+      <div class="tx-list" id="w-tx-list"><div class="empty">Loading...</div></div>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="sec" id="sec-profile">
+    <div class="prof-hero">
+      <div class="prof-av" id="p-av">N<div class="prof-online"></div></div>
+      <div class="prof-name" id="p-name">Loading...</div>
+      <div class="prof-phone" id="p-phone">—</div>
+      <span class="prof-badge" id="p-badge">Member</span>
+      <div class="prof-stats">
+        <div class="prof-stat"><div class="prof-stat-val" id="ps-bal">—</div><div class="prof-stat-label">Balance</div></div>
+        <div class="prof-stat"><div class="prof-stat-val" id="ps-prod">—</div><div class="prof-stat-label">Products</div></div>
+        <div class="prof-stat"><div class="prof-stat-val" id="ps-earn">—</div><div class="prof-stat-label">Earned</div></div>
+      </div>
+    </div>
+    <div class="fcard">
+      <button class="collapse-toggle" id="edit-toggle" onclick="toggleCollapse('edit-toggle','edit-body')">
+        ✏️ Edit Profile
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="collapse-body" id="edit-body">
+        <div id="prof-alert" style="margin-top:10px"></div>
+        <div class="fg" style="margin-top:10px"><label>Full Name</label><input type="text" id="f-name" placeholder="Your name"/></div>
+        <div class="fg"><label>Telegram</label><input type="text" id="f-phone" disabled/></div>
+        <button class="btn-p" onclick="saveProfile()">Save Changes</button>
+      </div>
+    </div>
+    <div class="fcard">
+      <button class="collapse-toggle" id="gw-toggle" onclick="toggleCollapse('gw-toggle','gw-body')">
+        🎁 Claim Giveaway
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="collapse-body" id="gw-body" style="padding-top:12px">
+        <div class="giveaway-box">
+          <div style="font-size:28px;margin-bottom:8px">🎁</div>
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px">Enter Giveaway Code</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Get codes from our Telegram channel</div>
+          <input class="giveaway-input" id="gw-code-inline" placeholder="Enter code" maxlength="20"/>
+          <div id="gw-alert-inline" style="margin-bottom:8px"></div>
+          <button class="btn-p" onclick="claimGiveaway('gw-code-inline','gw-alert-inline')">Claim Reward</button>
+        </div>
+      </div>
+    </div>
+    <div class="fcard">
+      <button class="collapse-toggle" id="tx-toggle" onclick="toggleCollapse('tx-toggle','tx-body')">
+        📋 Transaction History
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="collapse-body" id="tx-body" style="padding-top:12px">
+        <!-- GLITCH FIX: starts with Loading placeholder -->
+        <div class="tx-list" id="p-tx-list"><div class="empty">Loading...</div></div>
+      </div>
+    </div>
+    <div class="fcard" style="margin-top:14px">
+      <div class="fcard-title">Community & Support</div>
+      <a href="https://t.me/niko_invest_channel" target="_blank" style="display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);text-decoration:none">
+        <div style="width:38px;height:38px;border-radius:10px;background:rgba(0,136,204,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0088cc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text)">Telegram Channel</div><div style="font-size:11px;color:var(--muted)">@niko_invest_channel</div></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="#" data-sup="1" style="display:flex;align-items:center;gap:12px;padding:13px 0;text-decoration:none">
+        <div style="width:38px;height:38px;border-radius:10px;background:rgba(124,92,252,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        </div><!-- Telegram Group — NEW -->
+  <a href="https://t.me/nikoinvest_members" target="_blank"
+    style="display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);text-decoration:none">
+    <div style="width:38px;height:38px;border-radius:10px;background:rgba(0,136,204,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0088cc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+    </div>
+    <div style="flex:1">
+      <div style="font-size:13px;font-weight:600;color:var(--text)">Telegram Group</div>
+      <div style="font-size:11px;color:var(--muted)">@nikoinvest_members</div>
+    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+  </a>
+        <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text)">Support</div><div style="font-size:11px;color:var(--muted)"><span data-suptext>Support</span></div></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+    <div style="margin-top:10px"><button class="btn-s" onclick="logout()">Close</button></div>
+  </div>
+</div><!-- BOTTOM NAV -->
+<div class="bnav">
+  <button class="nb active" id="nb-home" onclick="goSec('home',this)">
+    <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>Home
+  </button>
+  <button class="nb" id="nb-tasks" onclick="goSec('tasks',this);loadReferral()">
+    <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Tasks
+  </button>
+  <button class="nb" id="nb-wallet" onclick="goSec('wallet',this)">
+    <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Wallet
+  </button>
+  <button class="nb" id="nb-admin" style="display:none" onclick="goSec('admin',this)">
+    <svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><polyline points="9,12 11,14 15,10"/></svg>Admin
+  </button>
+  <button class="nb" id="nb-profile" onclick="goSec('profile',this)">
+    <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Profile
+  </button>
+</div>
+
+<!-- BUY MODAL -->
+<div class="overlay" id="m-buy">
+  <div class="msheet">
+    <div class="mhandle"></div>
+    <button class="mclose" onclick="closeM('m-buy')">✕</button>
+    <div class="mtitle">Buy Product</div>
+    <div id="buy-alert"></div>
+    <div class="acard" style="margin-bottom:14px">
+      <div class="brow"><span class="brow-key">Product</span><span class="brow-val" id="bm-name">—</span></div>
+      <div class="brow"><span class="brow-key">Price</span><span class="brow-val" style="color:var(--gold)" id="bm-price">—</span></div>
+      <div class="brow"><span class="brow-key">Daily Return</span><span class="brow-val" style="color:var(--green)" id="bm-daily">—</span></div>
+      <div class="brow"><span class="brow-key">Duration</span><span class="brow-val" id="bm-dur">—</span></div>
+      <div class="brow"><span class="brow-key">Total Return</span><span class="brow-val" style="color:var(--accent2)" id="bm-total">—</span></div>
+    </div>
+    <div id="bm-info"></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Your balance: <span style="color:var(--gold);font-weight:600" id="bm-bal">—</span> ETB</div>
+    <button class="btn-p" id="buy-btn" onclick="confirmBuy()">Confirm Purchase</button>
+  </div>
+</div>
+
+<!-- DEPOSIT MODAL — real bank logos -->
+<div class="overlay" id="m-recharge">
+  <div class="msheet">
+    <div class="mhandle"></div>
+    <button class="mclose" onclick="closeM('m-recharge')">✕</button>
+    <div class="mtitle">Deposit Funds</div>
+    <div id="rc-alert"></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">Choose Payment Method</div>
+    <div class="bank-grid">
+      <div class="bank-card selected" id="bank-telebirr" onclick="selectBank('telebirr')">
+        <img src="https://play-lh.googleusercontent.com/g3RY_WUMmBvRFQRjGwkFYEMDxgp9OerkVDKBfFBPFODR5OFbBJcqFaGBwJWEAMQpqA=w120-h120-rw" alt="TeleBirr" onerror="this.style.display='none';this.nextSibling.style.fontSize='22px'"/>
+        <span>TeleBirr</span>
+      </div>
+      <div class="bank-card" id="bank-cbebirr" onclick="selectBank('cbebirr')">
+        <img src="https://play-lh.googleusercontent.com/I7aKfaHFkFnBWaBamSGD4xDqNEGVGPQJpXlBJhUFysgcHe4MUmHiURmFPBhcXvOTLA=w120-h120-rw" alt="CBE Birr" onerror="this.style.display='none';this.nextSibling.style.fontSize='22px'"/>
+        <span>CBE Birr</span>
+      </div>
+      <div class="bank-card" id="bank-cbe" onclick="selectBank('cbe')">
+        <img src="https://play-lh.googleusercontent.com/svfSCMz3vBMnP29DWZGS4TGG0TElI_lSPFmnBb5JE8gN_tLkB1NHrdbXk2JcFkLBWQ=w120-h120-rw" alt="CBE Bank" onerror="this.style.display='none';this.nextSibling.style.fontSize='22px'"/>
+        <span>CBE Bank</span>
+      </div>
+      <div class="bank-card" id="bank-awash" onclick="selectBank('awash')">
+        <img src="https://play-lh.googleusercontent.com/V4yHMPyMVFg7GJHnO5QNqzJXBPnGdQbOQrLUcbqaFJsS8B8GqNvJGPRLIMFULDCYXQ=w120-h120-rw" alt="Awash Bank" onerror="this.style.display='none';this.nextSibling.style.fontSize='22px'"/>
+        <span>Awash Bank</span>
+      </div>
+    </div>
+
+    <div class="bank-info-box show" id="info-telebirr">
+      <div class="rinfo">
+        <div class="rnote">Send TeleBirr payment to:</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0">
+          <div class="rnum"><span id="acc-telebirr-num">-</span></div>
+          <button class="copy-btn" onclick="copyText(document.getElementById('acc-telebirr-num').textContent,'Number copied!')">Copy</button>
+        </div>
+        <div class="rnote">Account Name: <strong><span id="acc-telebirr-name">-</span></strong></div>
+      </div>
+    </div>
+    <div class="bank-info-box" id="info-cbebirr">
+      <div class="rinfo">
+        <div class="rnote">Send CBE Birr payment to:</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0">
+          <div class="rnum"><span id="acc-cbebirr-num">-</span></div>
+          <button class="copy-btn" onclick="copyText(document.getElementById('acc-cbebirr-num').textContent,'Number copied!')">Copy</button>
+        </div>
+        <div class="rnote">Account Name: <strong><span id="acc-cbebirr-name">-</span></strong></div>
+      </div>
+    </div>
+    <div class="bank-info-box" id="info-cbe">
+      <div class="rinfo">
+        <div class="rnote">Transfer to CBE Bank Account:</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0">
+          <div class="rnum" style="font-size:16px"><span id="acc-cbe-num">-</span></div>
+          <button class="copy-btn" onclick="copyText(document.getElementById('acc-cbe-num').textContent,'Account copied!')">Copy</button>
+        </div>
+        <div class="rnote">Account Name: <strong><span id="acc-cbe-name">-</span></strong></div>
+      </div>
+    </div>
+    <div class="bank-info-box" id="info-awash">
+      <div class="rinfo">
+        <div class="rnote">Contact support for Awash Bank details:</div>
+        <div style="margin:10px 0">
+          <a href="#" data-sup="1" style="color:var(--accent2);text-decoration:none;font-size:13px"><span data-suptext>Support</span></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="fg"><label>Your Phone / Account Number</label><input type="text" id="rc-depositor" placeholder="Your number/account you sent from"/></div>
+    <div class="fg"><label>Transaction Message / Reference</label><textarea id="rc-msg" placeholder="Paste the full SMS/confirmation message you received after sending..."></textarea></div>
+    <div class="fg"><label>Amount Sent (ETB)</label><input type="number" id="rc-amt" placeholder="Enter amount" min="100"/></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:12px">⚠️ Each transaction message can only be used once.</div>
+    <button class="btn-p" onclick="submitRecharge()">Submit Deposit Request</button>
+  </div>
+</div><!-- WITHDRAW MODAL — real bank logos -->
+<div class="overlay" id="m-withdraw">
+  <div class="msheet">
+    <div class="mhandle"></div>
+    <button class="mclose" onclick="closeM('m-withdraw')">✕</button>
+    <div class="mtitle">Withdraw Funds</div>
+    <div id="wd-alert"></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">Select Withdrawal Method</div>
+    <div class="bank-grid" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="bank-card selected" id="wbank-telebirr" onclick="selectWBank('telebirr')">
+        <img src="https://play-lh.googleusercontent.com/g3RY_WUMmBvRFQRjGwkFYEMDxgp9OerkVDKBfFBPFODR5OFbBJcqFaGBwJWEAMQpqA=w120-h120-rw" alt="TeleBirr" onerror="this.style.display='none'"/>
+        <span>TeleBirr</span>
+      </div>
+      <div class="bank-card" id="wbank-cbebirr" onclick="selectWBank('cbebirr')">
+        <img src="https://play-lh.googleusercontent.com/I7aKfaHFkFnBWaBamSGD4xDqNEGVGPQJpXlBJhUFysgcHe4MUmHiURmFPBhcXvOTLA=w120-h120-rw" alt="CBE Birr" onerror="this.style.display='none'"/>
+        <span>CBE Birr</span>
+      </div>
+      <div class="bank-card" id="wbank-cbe" onclick="selectWBank('cbe')">
+        <img src="https://play-lh.googleusercontent.com/svfSCMz3vBMnP29DWZGS4TGG0TElI_lSPFmnBb5JE8gN_tLkB1NHrdbXk2JcFkLBWQ=w120-h120-rw" alt="CBE Bank" onerror="this.style.display='none'"/>
+        <span>CBE</span>
+      </div>
+      <div class="bank-card" id="wbank-awash" onclick="selectWBank('awash')">
+        <img src="https://play-lh.googleusercontent.com/V4yHMPyMVFg7GJHnO5QNqzJXBPnGdQbOQrLUcbqaFJsS8B8GqNvJGPRLIMFULDCYXQ=w120-h120-rw" alt="Awash" onerror="this.style.display='none'"/>
+        <span>Awash</span>
+      </div>
+      <div class="bank-card" id="wbank-dashen" onclick="selectWBank('dashen')">
+        <img src="https://play-lh.googleusercontent.com/nGMXQWMQtBSxHhmdJGkJcCqFkJJdFLJrHRvjyFt1bUDEkJLhzRHjQqtSlxFLiMhsEA=w120-h120-rw" alt="Dashen" onerror="this.style.display='none'"/>
+        <span>Dashen</span>
+      </div>
+      <div class="bank-card" id="wbank-abyssinia" onclick="selectWBank('abyssinia')">
+        <img src="https://play-lh.googleusercontent.com/qigNiMaUNUBjReGp4my04MNlRPDcRPjJ4YBN6_A-Wz1KF5BOQ7jAuVz3UGMGBJ5BXHI=w120-h120-rw" alt="Abyssinia" onerror="this.style.display='none'"/>
+        <span>Abyssinia</span>
+      </div>
+    </div>
+    <div class="fg"><label>Account Number / Phone</label><input type="text" id="wd-phone" placeholder="Your account number"/></div>
+    <div class="fg"><label>Account Holder Name</label><input type="text" id="wd-acname" placeholder="Name on account"/></div>
+    <div class="fg"><label>Amount (ETB)</label><input type="number" id="wd-amt" placeholder="Minimum 500" min="500"/></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Available: <span style="color:var(--gold);font-weight:600" id="wd-avail">—</span> ETB</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:14px">10% service fee applies. Min withdrawal: 500 ETB. Processing: 24-48h.</div>
+    <button class="btn-p" onclick="submitWithdraw()">Request Withdrawal</button>
+  </div>
+</div>
+
+<!-- GIVEAWAY MODAL -->
+<div class="overlay" id="m-giveaway">
+  <div class="msheet">
+    <div class="mhandle"></div>
+    <button class="mclose" onclick="closeM('m-giveaway')">✕</button>
+    <div class="mtitle">🎁 Claim Giveaway</div>
+    <div id="gw-alert"></div>
+    <div class="giveaway-box">
+      <div style="font-size:36px;margin-bottom:8px">🎁</div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:4px">Enter your giveaway code</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Get codes from our official Telegram channel<br><a href="https://t.me/niko_invest_channel" target="_blank" style="color:var(--accent2)">@niko_invest_channel</a></div>
+      <input class="giveaway-input" id="gw-code" placeholder="ENTER CODE" maxlength="20"/>
+    </div>
+    <button class="btn-p" onclick="claimGiveaway('gw-code','gw-alert')">Claim Reward 🎉</button>
+  </div>
+</div>
+
+<!-- USER PROFILE MODAL -->
+<div class="overlay" id="m-uprof">
+  <div class="msheet">
+    <div class="mhandle"></div>
+    <button class="mclose" onclick="closeM('m-uprof')">✕</button>
+    <div style="text-align:center;margin-bottom:16px">
+      <div class="uprof-av" id="uprof-av">?</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:700" id="uprof-name">—</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px" id="uprof-joined">—</div>
+      <span style="display:inline-block;margin-top:8px;padding:3px 12px;border-radius:20px;font-size:9px;font-weight:600;background:rgba(124,92,252,0.12);color:var(--accent2)">Member</span>
+    </div>
+    <button class="btn-p" onclick="startChatFromProfile()">Send Message</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast-msg" style="position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(20,20,35,0.97);color:#fff;padding:10px 22px;border-radius:30px;font-size:12px;font-weight:600;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;border:1px solid var(--border);white-space:nowrap"></div><script>
+const tg=window.Telegram&&window.Telegram.WebApp;
+const BOT=new URLSearchParams(location.search).get('b');
+const API_BASE='https://gmae-production-90b6f4b7.up.railway.app';   // the same server as the other pages
+const API=API_BASE+'/api/mini/'+BOT+'/invest';
+let SET={},REF_LINK='',LIMITS={min_deposit:1000,min_withdraw:500,fee_rate:0.1};
+function logout(){if(tg&&tg.close)tg.close();}
+
+async function api(path,opts={}){
+  const h={'Content-Type':'application/json','Authorization':'tma '+(tg?tg.initData:'')};
+  return fetch(API+path,{...opts,headers:{...h,...(opts.headers||{})}});
+}
+
+/* platform settings: deposit accounts and support (edited in Admin > Settings) */
+function applySettings(){
+  const s=SET||{};
+  const put=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v||'Not set yet';};
+  put('acc-telebirr-num',s.telebirr_number);put('acc-telebirr-name',s.telebirr_name);
+  put('acc-cbebirr-num',s.cbebirr_number);put('acc-cbebirr-name',s.cbebirr_name);
+  put('acc-cbe-num',s.cbe_number);put('acc-cbe-name',s.cbe_name);
+  const sup=String(s.support||'').trim().replace(/^https?:\/\/t\.me\//,'').replace(/^@/,'');
+  document.querySelectorAll('[data-sup]').forEach(a=>{a.setAttribute('href',sup?'https://t.me/'+sup:'#');});
+  document.querySelectorAll('[data-suptext]').forEach(e=>{e.textContent=sup?'@'+sup:'Not set yet';});
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('[data-sup]');if(!a)return;
+  const h=a.getAttribute('href')||'#';e.preventDefault();
+  if(h!=='#'){if(tg&&tg.openTelegramLink)tg.openTelegramLink(h);else window.open(h,'_blank');}
+});
+
+let CU=null,PRODS=[],ORDERS=[],TXS=[];
+let chatPartnerId=null,chatPartnerName=null,viewingUserId=null;
+let socket=null,typingTimer=null,selProd=null;
+let selectedBank='telebirr',selectedWBank='telebirr';
+
+window.addEventListener('DOMContentLoaded',async()=>{
+  const lt=document.getElementById('loader-text'),ring=document.querySelector('.loader-ring');
+  if(!tg||!tg.initData||!BOT){ring.style.display='none';lt.textContent='Please open this page from the Telegram bot.';return;}
+  tg.ready();tg.expand();
+  try{tg.setHeaderColor('#0a0a12');tg.setBackgroundColor('#0a0a12');}catch(e){}
+  try{
+    const sp=(tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'';
+    const r=await api('/me'+(sp?'?ref='+encodeURIComponent(sp):''));const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Could not load your account.');
+    CU=d.user;SET=d.settings||{};if(d.limits)LIMITS=d.limits;
+    applyBrand(SET.brand_name);applySettings();initUI();
+    await Promise.all([loadProds(),loadOrders(),loadTxs(),loadNotifications()]);
+    document.getElementById('loader').style.display='none';
+    document.getElementById('app').style.display='block';
+    setInterval(()=>{if(!document.hidden)loadNotifications();},30000);
+  }catch(e){console.error(e);ring.style.display='none';lt.textContent=e.message;}
+});
+
+function initUI(){
+  const u=CU;
+  const av=(u.name||u.phone||'N')[0].toUpperCase();
+  document.getElementById('g-name').textContent=u.name||u.phone||'—';
+  document.getElementById('g-bal').textContent=fmt(u.balance||0);
+  document.getElementById('top-av').textContent=av;
+  document.getElementById('p-av').childNodes[0].textContent=av;
+  document.getElementById('p-name').textContent=u.name||'—';
+  document.getElementById('p-phone').textContent=u.phone||'—';
+  document.getElementById('ps-bal').textContent=fmt(u.balance||0);
+  document.getElementById('w-bal').textContent=fmt(u.balance||0);
+  document.getElementById('ac-name').textContent=u.name||'—';
+  document.getElementById('ac-phone').textContent=u.phone||'—';
+  document.getElementById('ac-dep').textContent=fmt(u.total_deposited||0)+' ETB';
+  document.getElementById('ac-wd').textContent=fmt(u.total_withdrawn||0)+' ETB';
+  document.getElementById('wd-avail').textContent=fmt(u.balance||0);
+  document.getElementById('bm-bal').textContent=fmt(u.balance||0);
+  document.getElementById('f-name').value=u.name||'';
+  document.getElementById('f-phone').value=u.phone||'';
+  if(u.role==='admin'){
+    document.getElementById('tn-admin').style.display='';document.getElementById('nb-admin').style.display='';
+    document.getElementById('p-badge').textContent='Admin';
+    document.getElementById('p-badge').style.background='rgba(240,165,0,0.12)';
+    document.getElementById('p-badge').style.color='var(--gold)';
+  }
+}
+
+/* ---- brand name (editable in Admin > Settings) ---- */
+let BRAND='NikoInvest';
+function brandParts(n){
+  n=String(n||'').trim();
+  const sp=n.lastIndexOf(' ');
+  if(sp>0)return[n.slice(0,sp+1),n.slice(sp+1)];
+  const m=n.match(/^(.+?)([A-Z][^A-Z]*)$/);
+  return m?[m[1],m[2]]:[n,''];
+}
+function applyBrand(name){
+  if(name)BRAND=String(name);
+  const[a,b]=brandParts(BRAND);
+  const el=document.getElementById('brand-logo');if(el)el.innerHTML=esc(a)+(b?'<span>'+esc(b)+'</span>':'');
+  document.title=BRAND+' – Dashboard';
+  const lt=document.getElementById('loader-text');if(lt)lt.textContent='Loading '+BRAND;
+  document.documentElement.style.setProperty('--brand-wm',JSON.stringify(BRAND.toUpperCase()));
+}
+
+/* ================= ADMIN PAGE ================= */
+let ADM={tab:'overview',users:[],prods:[],editProd:null};
+async function admApi(path,method,body){
+  const r=await api(path,{method:method||'GET',body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Something went wrong');
+  return d;
+}
+function admMsg(text,ok){const el=document.getElementById('adm-msg');if(el)el.innerHTML=text?`<div class="alert alert-${ok?'ok':'err'}">${esc(text)}</div>`:'';}
+function admBody(html){const b=document.getElementById('adm-body');if(b)b.innerHTML=html;}
+function admModal(html){admClose();const m=document.createElement('div');m.className='adm-modal';m.id='adm-modal';m.innerHTML='<div>'+html+'</div>';m.onclick=e=>{if(e.target===m)admClose();};document.body.appendChild(m);}
+function admClose(){const m=document.getElementById('adm-modal');if(m)m.remove();}
+function loadAdmin(){if(!CU||CU.role!=='admin')return;admTab(ADM.tab||'overview');}
+function admTab(name){
+  ADM.tab=name;admMsg('');
+  document.querySelectorAll('.adm-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.t===name));
+  admBody('<div class="adm-empty">Loading...</div>');
+  const f={overview:admOverview,users:admUsers,products:admProducts,deposits:admDeposits,withdrawals:admWithdrawals,codes:admCodes,settings:admSettings}[name];
+  if(f)f().catch(e=>{admBody('');admMsg(e.message);});
+}
+const admDate=d=>d?new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+
+/* ---- overview ---- */
+async function admOverview(){
+  const [s,e]=await Promise.all([admApi('/admin/stats'),admApi('/admin/earnings/status')]);
+  const st=(l,v,hot,go)=>`<div class="adm-stat ${hot?'hot':''}" ${go?`onclick="admTab('${go}')" style="cursor:pointer"`:''}><small>${l}</small><b>${v}</b></div>`;
+  admBody(`<div class="adm-grid">
+    ${st('Users',fmtInt(s.total))}${st('Active users',fmtInt(s.active))}
+    ${st('New this month',fmtInt(s.newThisMonth))}${st('Orders',fmtInt(s.total_orders))}
+    ${st('Total deposited',fmt(s.total_deposited)+' ETB')}${st('Total withdrawn',fmt(s.total_withdrawn)+' ETB')}
+    ${st('Deposits waiting',fmtInt(s.pending_recharge),s.pending_recharge>0,'deposits')}${st('Withdrawals waiting',fmtInt(s.pending_withdraw),s.pending_withdraw>0,'withdrawals')}
+  </div>
+  <div class="adm-card"><h4>Daily earnings</h4>
+    <div class="sub">Active orders: <b>${fmtInt(e.active_orders)}</b><br>Paid out today: <b>${fmt(e.total_earned_today)} ETB</b><br>Automatic payout: ${esc(e.next_distribution)}</div>
+    <div class="adm-acts"><button class="pri" onclick="admRunEarnings()">Pay today's earnings now</button></div>
+  </div>`);
+}
+const fmtInt=n=>Number(n||0).toLocaleString('en-US');
+async function admRunEarnings(){
+  if(!confirm("Pay today's daily earnings to all active orders now? Each order is paid only once per day."))return;
+  try{const d=await admApi('/admin/earnings/distribute-now','POST');admMsg(`Paid ${d.processed} orders, ${fmt(d.total)} ETB in total.`,true);admOverview();}catch(e){admMsg(e.message);}
+}
+
+/* ---- users ---- */
+async function admUsers(){
+  const d=await admApi('/admin/users');ADM.users=d.users||[];
+  admBody(`<div class="fg"><input id="adm-q" placeholder="Search name or phone" oninput="admRenderUsers(this.value)"></div><div id="adm-ulist"></div>`);
+  admRenderUsers('');
+}
+function admRenderUsers(q){
+  q=(q||'').toLowerCase();
+  const list=ADM.users.filter(u=>!q||(u.name||'').toLowerCase().includes(q)||String(u.phone||'').includes(q));
+  const el=document.getElementById('adm-ulist');if(!el)return;
+  if(!list.length){el.innerHTML='<div class="adm-empty">No users found</div>';return;}
+  el.innerHTML=list.slice(0,100).map(u=>`<div class="adm-card">
+    <h4>${esc(u.name||'No name')} ${u.role==='admin'?'<span class="adm-tag gold">Admin</span>':''} ${u.banned?'<span class="adm-tag red">Banned</span>':''}</h4>
+    <div class="sub">${esc(u.phone||'')}<br>Balance <b>${fmt(u.balance)} ETB</b> &middot; Deposited ${fmt(u.total_deposited)} &middot; Withdrawn ${fmt(u.total_withdrawn)}<br>Joined ${admDate(u.created_at)}</div>
+    <div class="adm-acts">
+      <button class="pri" onclick="admGive('${u.id}')">Give product</button>
+      <button onclick="admOrders('${u.id}')">Products</button>
+      <button onclick="admBalance('${u.id}')">Balance</button>
+      <button class="${u.banned?'ok':'no'}" onclick="admBan('${u.id}')">${u.banned?'Unban':'Ban'}</button>
+    </div></div>`).join('')+(list.length>100?'<div class="adm-empty">Showing the first 100. Use the search.</div>':'');
+}
+const admUser=id=>ADM.users.find(u=>u.id===id);
+async function admLoadProds(){const d=await admApi('/admin/products');ADM.prods=d.products||[];return ADM.prods;}
+async function admGive(id){
+  const u=admUser(id);if(!u)return;
+  try{await admLoadProds();}catch(e){return admMsg(e.message);}
+  if(!ADM.prods.length)return admMsg('Add a product first (Products tab).');
+  admModal(`<h3>Give a product to ${esc(u.name||u.phone)}</h3>
+    <div class="note" style="font-size:12px;color:var(--muted);margin-bottom:12px">No money is taken from the user. The product earns its daily return like a purchased one, starting tomorrow.</div>
+    <div id="adm-mm"></div>
+    <div class="fg"><label>Product</label><select id="adm-gp">${ADM.prods.map(p=>`<option value="${p.id}">${esc(p.name)} - ${fmt(p.price)} ETB, ${Number(p.daily_return_pct)}% daily, ${p.duration_days} days${p.active?'':' (hidden)'}</option>`).join('')}</select></div>
+    <div class="fg"><label>How many</label><input id="adm-gq" type="number" min="1" max="10" value="1"></div>
+    <div class="adm-two"><button class="btn-s" onclick="admClose()">Cancel</button><button class="btn-p" id="adm-gbtn" onclick="admGiveGo('${id}')">Give product</button></div>`);
+}
+async function admGiveGo(id){
+  const b=document.getElementById('adm-gbtn');b.disabled=true;
+  try{
+    const d=await admApi(`/admin/users/${id}/give-product`,'POST',{product_id:document.getElementById('adm-gp').value,quantity:Number(document.getElementById('adm-gq').value)||1});
+    admClose();admMsg(d.message,true);
+  }catch(e){document.getElementById('adm-mm').innerHTML=`<div class="alert alert-err">${esc(e.message)}</div>`;b.disabled=false;}
+}
+async function admOrders(id){
+  const u=admUser(id);
+  try{
+    const d=await admApi(`/admin/users/${id}/orders`);const o=d.orders||[];
+    admModal(`<h3>Products of ${esc(u?(u.name||u.phone):'')}</h3>`+(o.length?o.map(x=>`<div class="adm-card"><h4>${esc(x.product_name)} ${x.is_gift?'<span class="adm-tag gold">Gift</span>':''} <span class="adm-tag ${x.status==='active'?'green':''}">${esc(x.status)}</span></h4><div class="sub">${fmt(x.price)} ETB &middot; earned ${fmt(x.total_earned)} ETB &middot; ${admDate(x.created_at)}</div></div>`).join(''):'<div class="adm-empty">No products yet</div>')+`<button class="btn-s" style="width:100%;margin-top:6px" onclick="admClose()">Close</button>`);
+  }catch(e){admMsg(e.message);}
+}
+async function admBalance(id){
+  const u=admUser(id);if(!u)return;
+  const v=prompt(`Set the balance of ${u.name||u.phone} (ETB). Current: ${u.balance}`,u.balance);
+  if(v===null)return;const n=Number(v);
+  if(!isFinite(n)||n<0)return admMsg('Enter a number of 0 or more.');
+  try{await admApi(`/admin/users/${id}`,'PUT',{balance:n});u.balance=n;admRenderUsers(document.getElementById('adm-q')?.value||'');admMsg('Balance updated.',true);}catch(e){admMsg(e.message);}
+}
+async function admBan(id){
+  const u=admUser(id);if(!u)return;
+  if(!confirm(`${u.banned?'Unban':'Ban'} ${u.name||u.phone}?`))return;
+  try{await admApi(`/admin/users/${id}/ban`,'PUT',{banned:!u.banned});u.banned=!u.banned;admRenderUsers(document.getElementById('adm-q')?.value||'');}catch(e){admMsg(e.message);}
+}
+
+/* ---- products ---- */
+async function admProducts(){
+  await admLoadProds();const e=ADM.editProd?ADM.prods.find(p=>p.id===ADM.editProd):null;
+  admBody(`<div class="adm-card"><h4>${e?'Edit product':'Add a product'}</h4>
+    <div class="fg"><label>Name</label><input id="ap-name" value="${esc(e?e.name:'')}"></div>
+    <div class="adm-two"><div class="fg"><label>Price (ETB, min 1000)</label><input id="ap-price" type="number" value="${e?e.price:''}"></div>
+    <div class="fg"><label>Daily return (%)</label><input id="ap-pct" type="number" step="0.01" value="${e?e.daily_return_pct:''}"></div></div>
+    <div class="adm-two"><div class="fg"><label>Days</label><input id="ap-days" type="number" value="${e?e.duration_days:''}"></div>
+    <div class="fg"><label>Image address (optional)</label><input id="ap-img" value="${esc(e&&e.image_url?e.image_url:'')}"></div></div>
+    <div class="fg"><label>Description (optional)</label><textarea id="ap-desc">${esc(e&&e.description?e.description:'')}</textarea></div>
+    <div class="adm-two">${e?'<button class="btn-s" onclick="ADM.editProd=null;admProducts()">Cancel</button>':'<span></span>'}<button class="btn-p" onclick="admSaveProd()">${e?'Save changes':'Add product'}</button></div></div>
+    <div class="adm-h">All products</div>`+(ADM.prods.length?ADM.prods.map(p=>`<div class="adm-card"><h4>${esc(p.name)} ${p.active?'':'<span class="adm-tag red">Hidden</span>'}</h4>
+      <div class="sub">${fmt(p.price)} ETB &middot; ${Number(p.daily_return_pct)}% daily &middot; ${p.duration_days} days</div>
+      <div class="adm-acts"><button onclick="ADM.editProd='${p.id}';admProducts();window.scrollTo(0,0)">Edit</button><button class="${p.active?'no':'ok'}" onclick="admToggleProd('${p.id}',${!p.active})">${p.active?'Hide':'Show'}</button></div></div>`).join(''):'<div class="adm-empty">No products yet</div>'));
+}
+async function admSaveProd(){
+  const g=id=>document.getElementById(id).value.trim();
+  const body={name:g('ap-name'),price:Number(g('ap-price')),daily_return_pct:Number(g('ap-pct')),duration_days:Number(g('ap-days'))};
+  if(g('ap-img'))body.image_url=g('ap-img');if(g('ap-desc'))body.description=g('ap-desc');
+  if(!body.name||!body.price||!body.duration_days||isNaN(body.daily_return_pct))return admMsg('Fill the name, price, daily return and days.');
+  try{
+    if(ADM.editProd)await admApi('/admin/products/'+ADM.editProd,'PUT',body);else await admApi('/admin/products','POST',body);
+    ADM.editProd=null;admMsg('Product saved.',true);admProducts();loadProds();
+  }catch(e){admMsg(e.message);}
+}
+async function admToggleProd(id,active){try{await admApi('/admin/products/'+id,'PUT',{active});admProducts();loadProds();}catch(e){admMsg(e.message);}}
+
+/* ---- deposits and withdrawals ---- */
+function admStatusTag(s){return `<span class="adm-tag ${s==='pending'?'gold':s==='approved'?'green':'red'}">${esc(s)}</span>`;}
+async function admDeposits(){
+  const d=await admApi('/admin/recharge');const all=d.requests||[];
+  const extra=r=>['bank_type','depositor_number','message'].filter(k=>r[k]).map(k=>`${k.replace(/_/g,' ')}: <b>${esc(String(r[k]).slice(0,220))}</b>`).join('<br>');
+  const row=r=>`<div class="adm-card"><h4>${fmt(r.amount)} ETB ${admStatusTag(r.status)}</h4>
+    <div class="sub">${esc(r.user_name||'')} ${esc(r.user_email||'')}<br>${extra(r)}${extra(r)?'<br>':''}${admDate(r.created_at)}</div>
+    ${r.status==='pending'?`<div class="adm-acts"><button class="ok" onclick="admRecharge('${r.id}','approve',${Number(r.amount)})">Approve</button><button class="no" onclick="admRecharge('${r.id}','reject',${Number(r.amount)})">Reject</button></div>`:''}</div>`;
+  const pend=all.filter(r=>r.status==='pending'),rest=all.filter(r=>r.status!=='pending').slice(0,25);
+  admBody(`<div class="adm-h">Waiting (${pend.length})</div>${pend.map(row).join('')||'<div class="adm-empty">Nothing waiting</div>'}<div class="adm-h">Recent</div>${rest.map(row).join('')||'<div class="adm-empty">No history yet</div>'}`);
+}
+async function admRecharge(id,act,amt){
+  if(!confirm(`${act==='approve'?'Approve':'Reject'} this deposit of ${fmt(amt)} ETB?`))return;
+  try{await admApi(`/admin/recharge/${id}/${act}`,'POST');admMsg('Done.',true);admDeposits();}catch(e){admMsg(e.message);}
+}
+async function admWithdrawals(){
+  const d=await admApi('/admin/withdraw');const all=d.requests||[];
+  const row=r=>`<div class="adm-card"><h4>${fmt(r.amount)} ETB ${admStatusTag(r.status)}</h4>
+    <div class="sub">${esc(r.user_name||'')} ${esc(r.user_email||'')}<br>Send to: <b>${esc(r.phone||'')}</b> &middot; fee ${fmt(r.fee)} &middot; taken from balance ${fmt(r.gross_amount)}<br>${admDate(r.created_at)}</div>
+    ${r.status==='pending'?`<div class="adm-acts"><button class="ok" onclick="admWithdraw('${r.id}','approve',${Number(r.amount)})">Approve (money sent)</button><button class="no" onclick="admWithdraw('${r.id}','reject',${Number(r.amount)})">Reject</button></div>`:''}</div>`;
+  const pend=all.filter(r=>r.status==='pending'),rest=all.filter(r=>r.status!=='pending').slice(0,25);
+  admBody(`<div class="adm-h">Waiting (${pend.length})</div>${pend.map(row).join('')||'<div class="adm-empty">Nothing waiting</div>'}<div class="adm-h">Recent</div>${rest.map(row).join('')||'<div class="adm-empty">No history yet</div>'}`);
+}
+async function admWithdraw(id,act,amt){
+  if(!confirm(`${act==='approve'?'Approve':'Reject'} this withdrawal of ${fmt(amt)} ETB?`))return;
+  try{await admApi(`/admin/withdraw/${id}/${act}`,'POST');admMsg('Done.',true);admWithdrawals();}catch(e){admMsg(e.message);}
+}
+
+/* ---- giveaway codes ---- */
+async function admCodes(){
+  const d=await admApi('/admin/giveaways');const c=d.codes||[];
+  admBody(`<div class="adm-card"><h4>Create a code</h4>
+    <div class="fg"><label>Code (4 to 20 letters or numbers)</label><input id="ac-code" maxlength="20" autocapitalize="characters"></div>
+    <div class="adm-two"><div class="fg"><label>Amount (ETB)</label><input id="ac-amt" type="number"></div><div class="fg"><label>People who can use it</label><input id="ac-uses" type="number" value="1"></div></div>
+    <button class="btn-p" onclick="admNewCode()">Create code</button></div><div class="adm-h">Codes</div>`+
+    (c.length?c.map(x=>`<div class="adm-card"><h4>${esc(x.code)} ${x.uses_left>0?'<span class="adm-tag green">On</span>':'<span class="adm-tag red">Off</span>'}</h4><div class="sub">${fmt(x.amount)} ETB &middot; ${x.uses_left} use(s) left</div>${x.uses_left>0?`<div class="adm-acts"><button class="no" onclick="admOffCode('${esc(x.code)}')">Switch off</button></div>`:''}</div>`).join(''):'<div class="adm-empty">No codes yet</div>'));
+}
+async function admNewCode(){
+  const g=id=>document.getElementById(id).value.trim();
+  try{await admApi('/admin/giveaways','POST',{code:g('ac-code'),amount:Number(g('ac-amt')),uses:Number(g('ac-uses'))});admMsg('Code created.',true);admCodes();}catch(e){admMsg(e.message);}
+}
+async function admOffCode(code){if(!confirm('Switch off '+code+'?'))return;try{await admApi('/admin/giveaways/'+encodeURIComponent(code),'DELETE');admCodes();}catch(e){admMsg(e.message);}}
+
+/* ---- settings ---- */
+async function admSettings(){
+  const v=k=>esc(SET[k]||'');
+  admBody(`<div class="adm-card"><h4>Platform name</h4>
+    <div class="sub" style="margin-bottom:10px">Shown at the top of the app, in the browser tab and in the Telegram bot greeting.</div>
+    <div class="fg"><label>Name (2 to 40 characters)</label><input id="adm-brand" maxlength="40" value="${esc(BRAND)}"></div></div>
+    <div class="adm-card"><h4>Deposit accounts</h4>
+    <div class="sub" style="margin-bottom:10px">Players see these when they deposit. Leave a pair empty to show "Not set yet".</div>
+    <div class="adm-two"><div class="fg"><label>TeleBirr number</label><input id="as-tn" value="${v('telebirr_number')}"></div><div class="fg"><label>Account name</label><input id="as-tm" value="${v('telebirr_name')}"></div></div>
+    <div class="adm-two"><div class="fg"><label>CBE Birr number</label><input id="as-bn" value="${v('cbebirr_number')}"></div><div class="fg"><label>Account name</label><input id="as-bm" value="${v('cbebirr_name')}"></div></div>
+    <div class="adm-two"><div class="fg"><label>CBE bank account</label><input id="as-cn" value="${v('cbe_number')}"></div><div class="fg"><label>Account name</label><input id="as-cm" value="${v('cbe_name')}"></div></div>
+    <div class="fg"><label>Support Telegram username</label><input id="as-sup" placeholder="@username" value="${v('support')}"></div>
+    <button class="btn-p" onclick="admSaveSettings()">Save settings</button></div>`);
+}
+async function admSaveSettings(){
+  const g=id=>document.getElementById(id).value.trim();
+  if(g('adm-brand').length<2)return admMsg('The name must be at least 2 characters.');
+  try{
+    const d=await admApi('/admin/settings','PUT',{brand_name:g('adm-brand'),telebirr_number:g('as-tn'),telebirr_name:g('as-tm'),cbebirr_number:g('as-bn'),cbebirr_name:g('as-bm'),cbe_number:g('as-cn'),cbe_name:g('as-cm'),support:g('as-sup')});
+    SET=d;applyBrand(d.brand_name);applySettings();admMsg('Settings saved.',true);
+  }catch(e){admMsg(e.message);}
+}
+
+function goSec(name,btn){
+  ['home','inbox','tasks','wallet','profile','admin'].forEach(s=>{
+    document.getElementById('sec-'+s).classList.remove('active');
+    const nb=document.getElementById('nb-'+s);if(nb)nb.classList.remove('active');
+  });
+  document.querySelectorAll('.topbar-nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  const nb=document.getElementById('nb-'+name);if(nb)nb.classList.add('active');
+  if(btn&&btn.classList)btn.classList.add('active');
+  if(name==='wallet')refreshWallet();
+  if(name==='profile')refreshProfile();
+  if(name==='inbox')loadConversations();
+  if(name==='admin')loadAdmin();
+}
+
+function switchTab(t){
+  ['market','mine'].forEach(x=>{
+    document.getElementById('t-'+x).classList.toggle('active',x===t);
+    document.getElementById('tc-'+x).style.display=x===t?'block':'none';
+  });
+  if(t==='mine')renderMyProds();
+}
+
+function toggleCollapse(toggleId,bodyId){
+  document.getElementById(toggleId).classList.toggle('open');
+  document.getElementById(bodyId).classList.toggle('open');
+}
+
+function selectBank(bank){
+  selectedBank=bank;
+  ['telebirr','cbebirr','cbe','awash'].forEach(b=>{
+    const card=document.getElementById('bank-'+b);
+    const info=document.getElementById('info-'+b);
+    if(card)card.classList.toggle('selected',b===bank);
+    if(info)info.classList.toggle('show',b===bank);
+  });
+}
+
+function selectWBank(bank){
+  selectedWBank=bank;
+  ['telebirr','cbebirr','cbe','awash','dashen','abyssinia'].forEach(b=>{
+    const card=document.getElementById('wbank-'+b);
+    if(card)card.classList.toggle('selected',b===bank);
+  });
+}
+
+async function loadNotifications(){
+  try{
+    const r=await api('/notifications/mine');const d=await r.json();
+    const notifs=d.notifications||[];
+    const unread=notifs.filter(n=>!n.is_read).length;
+    const dot=document.getElementById('notif-dot');
+    if(dot){dot.style.display=unread>0?'flex':'none';dot.textContent=unread>9?'9+':unread>0?String(unread):'';}
+    const nb=document.getElementById('nb-notif-badge');
+    if(nb){nb.style.display=unread>0?'flex':'none';nb.textContent=unread>9?'9+':String(unread);}
+    const list=document.getElementById('notif-list');
+    if(!notifs.length){list.innerHTML='<div class="empty">No notifications yet.</div>';return;}
+    list.innerHTML=notifs.map(n=>`
+      <div class="notif-item ${n.is_read?'':'unread'}">
+        <div class="notif-title">${esc(n.title||'Notification')}</div>
+        <div class="notif-msg">${esc(n.message||'')}</div>
+        <div style="font-size:9px;color:var(--muted);margin-top:4px">${fmtDate(n.created_at)}</div>
+      </div>`).join('');
+  }catch{}
+}
+
+function toggleNotifPanel(){
+  const panel=document.getElementById('notif-panel');
+  const overlay=document.getElementById('notif-overlay');
+  const open=panel.classList.toggle('open');
+  overlay.style.display=open?'block':'none';
+  if(open)loadNotifications();
+}
+
+async function markNotifsRead(){
+  try{await api('/notifications/read-all',{method:'PUT'});}catch{}
+  document.getElementById('notif-dot').style.display='none';
+  document.getElementById('notif-dot').textContent='';
+  const nb=document.getElementById('nb-notif-badge');
+  if(nb)nb.style.display='none';
+  document.getElementById('notif-panel').classList.remove('open');
+  document.getElementById('notif-overlay').style.display='none';
+}
+
+async function loadProds(){
+  try{const r=await api('/products');const d=await r.json();if(!r.ok)throw new Error();PRODS=d.products||[];renderProds();}
+  catch{document.getElementById('pgrid').innerHTML='<div class="empty">Failed to load products.</div>';}
+}
+
+function renderProds(){
+  const g=document.getElementById('pgrid');
+  if(!PRODS.length){g.innerHTML='<div class="empty">No products available.</div>';return;}
+  g.innerHTML=PRODS.map(p=>`<div class="pcard" onclick="openBuy('${p.id}')">
+    <img class="pcard-img" src="${esc(p.image_url||'')}" alt="${esc(p.name)}" onerror="this.src='';this.style.background='var(--surf3)'"/>
+    <div class="pcard-body">
+      <div class="pcard-name">${esc(p.name)}</div>
+      <div class="pcard-price">${fmt(p.price)} ETB</div>
+      <div class="pcard-yield">+${p.daily_return_pct}% daily · ${p.duration_days} days</div>
+      <div style="color:var(--green);font-size:10px;font-weight:600">Total: ${fmt(p.price*p.daily_return_pct/100*p.duration_days)} ETB</div>
+      <button class="buy-btn" onclick="event.stopPropagation();openBuy('${p.id}')">Buy Now</button>
+    </div></div>`).join('');
+}
+
+function openBuy(id){
+  const p=PRODS.find(x=>x.id===id);if(!p)return;selProd=p;
+  const daily=parseFloat((p.price*p.daily_return_pct/100).toFixed(2));
+  const totalReturn=parseFloat((daily*p.duration_days).toFixed(2));
+  document.getElementById('bm-name').textContent=p.name;
+  document.getElementById('bm-price').textContent=fmt(p.price)+' ETB';
+  document.getElementById('bm-daily').textContent=fmt(daily)+' ETB/day';
+  document.getElementById('bm-dur').textContent=p.duration_days+' days';
+  document.getElementById('bm-total').textContent=fmt(totalReturn)+' ETB';
+  document.getElementById('bm-bal').textContent=fmt(CU.balance||0);
+  document.getElementById('bm-info').innerHTML=`
+    <div style="background:rgba(0,196,140,0.08);border:1px solid rgba(0,196,140,0.2);border-radius:10px;padding:12px;margin:14px 0;font-size:11px;color:var(--green)">
+      💰 <strong>${fmt(daily)} ETB</strong> credited every day for ${p.duration_days} days<br>
+      📊 Total return: <strong>${fmt(totalReturn)} ETB</strong><br>
+      ⏰ Earnings credited daily at 2 AM 
+    </div>`;
+  clearAlert('buy-alert');openM('m-buy');
+}
+
+async function confirmBuy(){
+  if(!selProd)return;
+  const btn=document.getElementById('buy-btn');setLoad(btn,true);
+  try{
+    const r=await api('/orders',{method:'POST',body:JSON.stringify({product_id:selProd.id})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Purchase failed');
+    CU.balance=d.new_balance;updateBals();closeM('m-buy');
+    await Promise.all([loadOrders(),loadTxs()]);renderProds();updateQS();
+    showToast('Purchase successful! Earnings start tomorrow at 2 AM ✅');
+  }catch(e){showAlert('buy-alert',e.message,false);}
+  finally{setLoad(btn,false,'Confirm Purchase');}
+}
+
+async function loadOrders(){
+  try{const r=await api('/orders/mine');const d=await r.json();if(!r.ok)throw new Error();ORDERS=d.orders||[];updateQS();}catch{}
+}
+
+function renderMyProds(){
+  const el=document.getElementById('myprod-list');
+  if(!ORDERS.length){el.innerHTML='<div class="empty">No products yet. Buy one!</div>';return;}
+  el.innerHTML=ORDERS.map(o=>{
+    const p=PRODS.find(x=>x.id===o.product_id)||{};
+    const daysEarned=o.days_earned||0;
+    const totalDays=o.duration_days||1;
+    const pct=Math.min(100,Math.round((daysEarned/totalDays)*100));
+    const paused=o.earning_paused;
+    return`<div class="mpi">
+      <img class="mpi-img" src="${esc(p.image_url||o.products?.image_url||'')}" onerror="this.style.background='var(--surf3)'"/>
+      <div class="mpi-info">
+        <div class="mpi-name">${esc(o.product_name||p.name||'Product')}</div>
+        <div style="font-size:10px;color:${paused?'var(--red)':'var(--green)'};margin-bottom:4px">
+          ${paused?'⏸ Earning paused':'Day '+daysEarned+' of '+totalDays+' — Total earned: '+fmt(o.total_earned||0)+' ETB'}
+        </div>
+        <div class="mpi-bar-wrap"><div class="mpi-bar" style="width:${pct}%;background:${paused?'var(--red)':'var(--green)'}"></div></div>
+        <div class="mpi-meta"><span>${pct}% complete</span><span>${totalDays}d total</span></div>
+      </div>
+      <div class="mpi-earn" style="color:${paused?'var(--red)':'var(--green)'}">+${fmt(o.total_earned||0)}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateQS(){
+  const totalEarned=ORDERS.reduce((s,o)=>s+(parseFloat(o.total_earned)||0),0);
+  document.getElementById('qs-earn').textContent=fmt(totalEarned);
+  document.getElementById('qs-prod').textContent=ORDERS.filter(o=>o.status==='active').length;
+  const days=CU.created_at?Math.floor((Date.now()-new Date(CU.created_at).getTime())/86400000):0;
+  document.getElementById('qs-days').textContent=days;
+  document.getElementById('qs-wd').textContent=fmt(CU.balance||0);
+  document.getElementById('ps-prod').textContent=ORDERS.length;
+  document.getElementById('ps-earn').textContent=fmt(totalEarned);
+}
+
+async function loadTxs(){
+  try{const r=await api('/transactions/mine');const d=await r.json();if(!r.ok)throw new Error();TXS=d.transactions||[];renderTxs('w-tx-list');renderTxs('p-tx-list');}catch{}
+}
+
+/* GLITCH FIX: always sets Loading first, then fills or shows empty */
+function renderTxs(id){
+  const el=document.getElementById(id);if(!el)return;
+  el.innerHTML='<div class="empty">Loading...</div>';
+  if(!TXS.length){el.innerHTML='<div class="empty">No transactions yet.</div>';return;}
+  el.innerHTML=TXS.slice(0,20).map(t=>{
+    const pos=['bonus','recharge','daily_return','refund','giveaway','referral'].includes(t.type)||(t.amount>0);
+    const cls=t.type==='daily_return'||t.type==='bonus'||t.type==='giveaway'?'ea':pos?'cr':'db';
+    const icon=pos?`<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`:`<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>`;
+    return`<div class="tx-item"><div class="tx-icon ${cls}">${icon}</div>
+      <div class="tx-info"><div class="tx-name">${esc(t.description||t.type)}</div><div class="tx-date">${fmtDate(t.created_at)}</div></div>
+      <div class="tx-amt ${pos?'pos':'neg'}">${pos?'+':'-'}${fmt(Math.abs(t.amount))}</div></div>`;
+  }).join('');
+}
+</script><script>
+async function submitRecharge(){
+  const depositor=document.getElementById('rc-depositor').value.trim();
+  const msg=document.getElementById('rc-msg').value.trim();
+  const amt=parseFloat(document.getElementById('rc-amt').value);
+  clearAlert('rc-alert');
+  if(!msg)return showAlert('rc-alert','Please paste the transaction confirmation message.',false);
+  if(!amt||amt<=0)return showAlert('rc-alert','Please enter the amount sent.',false);
+  try{
+    const r=await api('/recharge',{method:'POST',body:JSON.stringify({message:msg,amount:amt,depositor_number:depositor||null,bank_type:selectedBank})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
+    showAlert('rc-alert','✅ Deposit request submitted! Admin will review within 24 hours.',true);
+    document.getElementById('rc-depositor').value='';
+    document.getElementById('rc-msg').value='';
+    document.getElementById('rc-amt').value='';
+  }catch(e){showAlert('rc-alert',e.message,false);}
+}
+
+async function submitWithdraw(){
+  const phone=document.getElementById('wd-phone').value.trim();
+  const acname=document.getElementById('wd-acname').value.trim();
+  const amt=parseFloat(document.getElementById('wd-amt').value);
+  clearAlert('wd-alert');
+  if(!phone||!amt)return showAlert('wd-alert','Please fill all fields.',false);
+  if(amt<500)return showAlert('wd-alert','Minimum withdrawal is 500 ETB.',false);
+  const fee=parseFloat((amt*0.10).toFixed(2));
+  const total=parseFloat((amt+fee).toFixed(2));
+  if(total>(CU.balance||0))return showAlert('wd-alert',`Insufficient balance. Amount + 10% fee = ${fmt(total)} ETB`,false);
+  try{
+    const r=await api('/withdraw',{method:'POST',body:JSON.stringify({phone,amount:amt,bank_type:selectedWBank,account_name:acname})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
+    showAlert('wd-alert','✅ Withdrawal request submitted! Processing within 24-48 hours.',true);
+    document.getElementById('wd-phone').value='';
+    document.getElementById('wd-acname').value='';
+    document.getElementById('wd-amt').value='';
+    CU.balance=Math.max(0,(CU.balance||0)-total);updateBals();
+  }catch(e){showAlert('wd-alert',e.message,false);}
+}
+
+async function claimGiveaway(inputId,alertId){
+  const code=document.getElementById(inputId).value.trim().toUpperCase();
+  clearAlert(alertId);
+  if(!code||code.length<4)return showAlert(alertId,'Please enter a valid giveaway code.',false);
+  try{
+    const r=await api('/giveaway/claim',{method:'POST',body:JSON.stringify({code})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
+    showAlert(alertId,`🎉 ${d.message}`,true);
+    document.getElementById(inputId).value='';
+    CU.balance=(CU.balance||0)+d.amount;updateBals();
+    await loadTxs();
+    showToast('🎁 Giveaway claimed! +'+fmt(d.amount)+' ETB');
+  }catch(e){showAlert(alertId,e.message,false);}
+}
+
+async function saveProfile(){
+  const name=document.getElementById('f-name').value.trim();
+  clearAlert('prof-alert');
+  if(name.length<2)return showAlert('prof-alert','Name is required (at least 2 characters).',false);
+  try{
+    const r=await api('/auth/profile',{method:'PUT',body:JSON.stringify({name})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);
+    CU.name=name;
+    document.getElementById('p-name').textContent=name;
+    document.getElementById('g-name').textContent=name;
+    const av=name[0].toUpperCase();
+    document.getElementById('p-av').childNodes[0].textContent=av;
+    document.getElementById('top-av').textContent=av;
+    showAlert('prof-alert','Profile updated.',true);
+  }catch(e){showAlert('prof-alert',e.message,false);}
+}
+
+async function refreshWallet(){
+  try{const r=await api('/auth/me');const d=await r.json();if(!r.ok)return;CU=d.user;updateBals();await loadTxs();}catch{}
+}
+async function refreshProfile(){await refreshWallet();document.getElementById('ps-bal').textContent=fmt(CU.balance||0);}
+
+function updateBals(){
+  const b=fmt(CU.balance||0);
+  ['w-bal','g-bal','ps-bal','qs-wd','wd-avail','bm-bal'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=b;});
+  document.getElementById('ac-dep').textContent=fmt(CU.total_deposited||0)+' ETB';
+  document.getElementById('ac-wd').textContent=fmt(CU.total_withdrawn||0)+' ETB';
+}
+
+async function loadReferral(){
+  try{
+    const r=await api('/referral/stats');const d=await r.json();if(!r.ok)return;
+    REF_LINK=d.link||'';
+    const code=d.referral_code||'——';
+    document.getElementById('ref-code').textContent=code;
+    document.getElementById('ref-total').textContent=d.total_referrals||0;
+    document.getElementById('ref-deposited').textContent=d.total_deposited||0;
+    document.getElementById('ref-earned').textContent=fmt(d.referral_earnings||0);
+    const link=(REF_LINK||code);
+    document.getElementById('ref-link-display').textContent=link;
+    const list=document.getElementById('ref-users-list');
+    if(!d.referred_users||!d.referred_users.length){list.innerHTML='<div class="empty">No referrals yet. Share your code!</div>';return;}
+    list.innerHTML=d.referred_users.map(u=>`
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0">${(u.name||'?')[0].toUpperCase()}</div>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:600">${esc(u.name||'User')}</div>
+          <div style="font-size:10px;color:var(--muted)">${fmtDate(u.created_at)}</div>
+        </div>
+        <span style="padding:3px 10px;border-radius:20px;font-size:9px;font-weight:700;background:${u.has_recharged?'rgba(0,196,140,0.12)':'rgba(255,77,109,0.1)'};color:${u.has_recharged?'var(--green)':'var(--red)'}">
+          ${u.has_recharged?'Deposited':'Not yet'}
+        </span>
+      </div>`).join('');
+  }catch(e){console.error(e);}
+}
+
+function copyRefCode(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;navigator.clipboard.writeText(code).then(()=>showToast('Referral code copied! 📋')).catch(()=>{});}
+function copyRefLink(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;const link=(REF_LINK||code);navigator.clipboard.writeText(link).then(()=>showToast('Referral link copied! 🔗')).catch(()=>{});}
+function shareRefLink(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;const link=(REF_LINK||code);if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(link)){tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Join '+BRAND));}else copyRefLink();}
+function copyText(text,msg){navigator.clipboard.writeText(text).then(()=>showToast(msg||'Copied!')).catch(()=>showToast(text));}
+
+function initSocket(){
+  try{
+    socket=io(SOCKET_URL,{auth:{token:getToken()},transports:['websocket','polling']});
+    socket.on('connect',()=>console.log('Socket connected'));
+    socket.on('new_message',(msg)=>{
+      if(chatPartnerId&&(msg.sender_id===chatPartnerId||msg.receiver_id===chatPartnerId)){
+        appendMessage(msg);if(socket)socket.emit('mark_read',{from:chatPartnerId});
+      }else{updateUnreadBadge();loadConversations();}
+    });
+    socket.on('message_sent',(msg)=>appendMessage(msg));
+    socket.on('user_typing',({from})=>{if(from===chatPartnerId)document.getElementById('typing-indicator').textContent=chatPartnerName+' is typing...';});
+    socket.on('user_stop_typing',({from})=>{if(from===chatPartnerId)document.getElementById('typing-indicator').textContent='';});
+    socket.on('notification',(notif)=>{
+      showToast((notif.title||'🔔 Notification')+': '+notif.message);
+      document.getElementById('notif-dot').style.display='block';
+      const nb=document.getElementById('nb-notif-badge');
+      if(nb){nb.style.display='flex';nb.textContent='!';}
+      loadNotifications();
+    });
+    socket.on('disconnect',()=>console.log('Socket disconnected'));
+  }catch(e){console.log('Socket error:',e);}
+}
+
+function emitTyping(){
+  if(!chatPartnerId||!socket)return;
+  socket.emit('typing',{to:chatPartnerId});
+  clearTimeout(typingTimer);
+  typingTimer=setTimeout(()=>{if(socket)socket.emit('stop_typing',{to:chatPartnerId});},1500);
+}
+
+function appendMessage(msg){
+  const wrap=document.getElementById('messages-wrap');if(!wrap)return;
+  const empty=wrap.querySelector('.empty');if(empty)empty.remove();
+  const div=document.createElement('div');
+  div.style.cssText='display:flex;flex-direction:column;align-items:'+(msg.sender_id===CU.id?'flex-end':'flex-start');
+  div.innerHTML=`<div class="msg-bubble ${msg.sender_id===CU.id?'mine':'theirs'}">${esc(msg.content)}</div>
+    <div style="font-size:9px;color:var(--muted);margin:2px 4px">${fmtTime(msg.created_at)}</div>`;
+  wrap.appendChild(div);wrap.scrollTop=wrap.scrollHeight;
+}
+
+let searchDebounce=null;
+function searchUsers(q){
+  clearTimeout(searchDebounce);
+  const el=document.getElementById('search-results');
+  if(!q.trim()){el.style.display='none';el.innerHTML='';return;}
+  searchDebounce=setTimeout(async()=>{
+    try{
+      const r=await api('/users/search?q='+encodeURIComponent(q));
+      const d=await r.json();if(!r.ok)return;
+      const users=d.users||[];
+      if(!users.length){el.innerHTML='<div class="empty" style="padding:14px">No users found</div>';el.style.display='block';return;}
+      el.innerHTML=users.map(u=>`<div class="search-result-item" data-id="${esc(u.id)}" data-name="${esc(u.name)}">
+        <div class="user-av">${(u.name||'?')[0].toUpperCase()}</div>
+        <div><div style="font-size:13px;font-weight:600">${esc(u.name)}</div><div style="font-size:10px;color:var(--muted)">Tap to message</div></div>
+      </div>`).join('');
+      el.querySelectorAll('.search-result-item').forEach(item=>{
+        item.addEventListener('click',()=>openChatWith(item.dataset.id,item.dataset.name));
+      });
+      el.style.display='block';
+    }catch{}
+  },300);
+}
+
+async function loadConversations(){
+  try{
+    const r=await api('/chats/conversations');const d=await r.json();if(!r.ok)return;
+    const convs=d.conversations||[];
+    const el=document.getElementById('conv-list');
+    if(!convs.length){el.innerHTML='<div class="empty">No conversations yet. Search for a user!</div>';return;}
+    el.innerHTML='';
+    convs.forEach(c=>{
+      const div=document.createElement('div');div.className='conv-item';
+      div.innerHTML=`<div class="user-av">${(c.partner_name||'?')[0].toUpperCase()}</div>
+        <div class="conv-info"><div class="conv-name">${esc(c.partner_name)}</div><div class="conv-preview">${esc(c.last_message||'')}</div></div>
+        <div class="conv-meta"><div class="conv-time">${fmtDate(c.last_time)}</div>${c.unread>0?`<div class="conv-unread">${c.unread}</div>`:''}</div>`;
+      div.addEventListener('click',()=>openChatWith(c.partner_id,c.partner_name));
+      el.appendChild(div);
+    });
+    updateUnreadBadge(convs.reduce((s,c)=>s+(c.unread||0),0));
+  }catch(e){console.error(e);}
+}
+
+async function openChatWith(partnerId,partnerName){
+  chatPartnerId=partnerId;chatPartnerName=partnerName;
+  document.getElementById('chat-partner-name').textContent=partnerName;
+  document.getElementById('chat-partner-av').textContent=(partnerName||'?')[0].toUpperCase();
+  document.getElementById('user-search-input').value='';
+  document.getElementById('search-results').style.display='none';
+  document.getElementById('inbox-list-view').style.display='none';
+  document.getElementById('chat-view').classList.add('open');
+  document.getElementById('messages-wrap').innerHTML='<div class="empty">Loading...</div>';
+  document.getElementById('typing-indicator').textContent='';
+  try{
+    const r=await api('/chats/'+partnerId);const d=await r.json();
+    const msgs=d.messages||[];
+    const wrap=document.getElementById('messages-wrap');
+    if(!msgs.length){wrap.innerHTML='<div class="empty">Say hello! 👋</div>';return;}
+    wrap.innerHTML='';msgs.forEach(m=>appendMessage(m));
+    wrap.scrollTop=wrap.scrollHeight;
+    if(socket)socket.emit('mark_read',{from:partnerId});
+  }catch(e){console.error(e);}
+  document.getElementById('chat-input').focus();
+}
+
+function closeChat(){
+  document.getElementById('chat-view').classList.remove('open');
+  document.getElementById('inbox-list-view').style.display='block';
+  chatPartnerId=null;chatPartnerName=null;
+  loadConversations();
+}
+
+function sendMessage(){
+  const input=document.getElementById('chat-input');
+  const content=input.value.trim();
+  if(!content||!chatPartnerId)return;
+  input.value='';
+  if(socket&&socket.connected){
+    socket.emit('send_message',{to:chatPartnerId,content});
+  }else{
+    api('/chats/'+chatPartnerId,{method:'POST',body:JSON.stringify({content})})
+      .then(r=>r.json()).then(d=>{if(d.message)appendMessage(d.message);}).catch(()=>{input.value=content;});
+  }
+  clearTimeout(typingTimer);
+  if(socket)socket.emit('stop_typing',{to:chatPartnerId});
+}
+
+function updateUnreadBadge(count){
+  const badge=document.getElementById('inbox-badge');if(!badge)return;
+  if(count===undefined){
+    api('/chats/conversations').then(r=>r.json()).then(d=>{
+      const total=(d.conversations||[]).reduce((s,c)=>s+(c.unread||0),0);
+      badge.style.display=total>0?'flex':'none';
+      if(total>0)badge.textContent=total>9?'9+':total;
+    }).catch(()=>{});return;
+  }
+  badge.style.display=count>0?'flex':'none';
+  if(count>0)badge.textContent=count>9?'9+':count;
+}
+
+async function viewUserProfile(userId,userName){
+  viewingUserId=userId;
+  document.getElementById('uprof-av').textContent=(userName||'?')[0].toUpperCase();
+  document.getElementById('uprof-name').textContent=userName||'—';
+  document.getElementById('uprof-joined').textContent='Loading...';
+  openM('m-uprof');
+  try{
+    const r=await api('/users/'+userId+'/profile');const d=await r.json();
+    if(r.ok&&d.user)document.getElementById('uprof-joined').textContent='Member since '+fmtDate(d.user.created_at);
+  }catch{}
+}
+function viewPartnerProfile(){if(chatPartnerId&&chatPartnerName)viewUserProfile(chatPartnerId,chatPartnerName);}
+function startChatFromProfile(){
+  closeM('m-uprof');
+  if(viewingUserId){const name=document.getElementById('uprof-name').textContent;openChatWith(viewingUserId,name);goSec('inbox');}
+}
+
+function openM(id){document.getElementById(id).classList.add('open');}
+function closeM(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+function fmt(n){return Number(n||0).toLocaleString('en-ET',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtDate(d){return d?new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';}
+function fmtTime(d){if(!d)return'';return new Date(d).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function showAlert(id,msg,ok){const el=document.getElementById(id);if(!el)return;el.innerHTML=`<div class="alert alert-${ok?'ok':'err'}">${esc(msg)}</div>`;if(ok)setTimeout(()=>{if(el)el.innerHTML='';},5000);}
+function clearAlert(id){const el=document.getElementById(id);if(el)el.innerHTML='';}
+function setLoad(btn,on,label=''){if(on){btn.disabled=true;btn._t=btn.textContent;btn.textContent='Please wait...';}else{btn.disabled=false;btn.textContent=label||btn._t;}}
+function showToast(msg){
+  const t=document.getElementById('toast-msg');if(!t)return;
+  t.textContent=msg;t.style.opacity='1';
+  setTimeout(()=>{t.style.opacity='0';},3000);
+}
+</script>
+</body>
+</html>
