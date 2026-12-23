@@ -294,7 +294,7 @@ function attachHandlers(entry) {
       // P2P bots have no registration bonus: they just open the Cross P2P Mini App.
       if (row().bot_type === 'bonuses') return;
       if (row().bot_type === 'p2p') return p2p.handleStart(bot, row(), msg);
-      if (row().bot_type === 'invest') return invest.handleStart(bot, row(), msg);
+      if (row().bot_type === 'invest') return invest.handleStart(bot, row(), msg, match && match[1]);
       if (row().bot_type === 'store') return store.handleStart(bot, row(), msg);
       const referredByCode = (match && match[1] || '').trim().toUpperCase() || null;
       const user = await upsertUser(row().id, msg.from, referredByCode);
@@ -337,7 +337,7 @@ function attachHandlers(entry) {
     if (r.bot_type === 'bingoonly' && bingoMenu.keyOf(msg.text) === 'start') return startHandler(msg, null);
     // Invest website bots only point people to the website.
     if (r.bot_type === 'invest') {
-      if (msg.text && !msg.text.startsWith('/')) invest.handleStart(bot, r, msg).catch(console.error);
+      if (msg.text && !msg.text.startsWith('/')) invest.handleStart(bot, r, msg, null).catch(console.error);
       return;
     }
     // P2P bots only point people to the Mini App.
@@ -625,9 +625,10 @@ const requireAdmin = (req, res, next) => {
 /* Bingo + wallet (deposit/withdraw) modules                           */
 /* ------------------------------------------------------------------ */
 const walletBot = require('./wallet-bot')(app, db, { requireAdmin, MINIAPP_BASE });
-const invest = require('./invest-bot');   // "Invest website" bots (Niko Invest): open the website as a Mini App
 const bingoMenu = require('./bingo-menu')(app, db, { MINIAPP_BASE }); // chat menu for Bingo only bots (needs bingo-only.sql)
 require('./bingo')(app, db, { requireAdmin, miniAuth, mainMenuFor: baseMenu, sendMessage: null });
+require('./invest')(app, db, { miniAuth, registry, MINIAPP_BASE });   // Niko Invest: products, orders, wallet, admin page (needs invest.sql)
+const invest = require('./invest-bot')({ db, MINIAPP_BASE });          // Niko Invest chat: /start opens the Mini App
 require('./payments')(app, db, { miniAuth });   // two wallets + auto-verified deposits
 require('./aviator')(app, db, { miniAuth, requireAdmin }); // Aviator game + admin earnings
 const avAssistant = require('./aviator-assistant')(app, db, { MINIAPP_BASE, getLang: walletBot.getLang }); // greeting, high-flight alerts and deposit/bet guide in bot chats (needs aviator-assistant.sql)
@@ -688,7 +689,6 @@ const publicBot = (b, stats = {}) => ({
   users: stats.users || 0, claimed: stats.claimed || 0,
   token_preview: '····' + b.token.slice(-6),
   bot_type: b.bot_type || 'bingo',
-  invest_url: b.invest_url || null,
   bonus_open: b.bonus_open !== false,
   weekly_prizes: Array.isArray(b.weekly_prizes) ? b.weekly_prizes : [],
   p2p_platform_id: b.p2p_platform_id || null,
@@ -791,6 +791,13 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
     const { data: have } = await db.from('bots').select('id').eq('bot_type', 'toto').limit(1);
     if (have && have.length) return res.status(409).json({ error: 'A Toto Trade bot already exists. Edit it or use Change token.' });
   }
+  // A Niko Invest bot is an investment platform inside the app. Its admin Telegram ID opens the Admin page. Several are allowed.
+  if (botType === 'invest') {
+    storeAdminId = Number(store_admin_telegram_id);
+    if (!Number.isSafeInteger(storeAdminId) || storeAdminId <= 0) {
+      return res.status(400).json({ error: 'Enter the admin\'s numeric Telegram ID' });
+    }
+  }
   // A Game Lobby bot may have its own admin (gets deposit / withdrawal alerts). Several lobbies are allowed.
   if (botType === 'lobby') {
     storeAdminId = store_admin_telegram_id ? Number(store_admin_telegram_id) : null;
@@ -800,13 +807,6 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
   }
   if (continue_url && !/^https:\/\/\S+$/i.test(continue_url)) {
     return res.status(400).json({ error: 'Continue redirect must be a valid https:// URL' });
-  }
-
-  // An Invest website bot needs the address of the website it opens.
-  let investUrl = null;
-  if (botType === 'invest') {
-    investUrl = String(req.body.invest_url || '').trim().replace(/\/+$/, '');
-    if (!/^https:\/\/\S+$/i.test(investUrl)) return res.status(400).json({ error: 'Enter the website address, starting with https://' });
   }
 
   let links;
@@ -835,7 +835,6 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
     bot_type: botType,
     p2p_platform_id: platformId,
     store_admin_telegram_id: storeAdminId,
-    ...(botType === 'invest' ? { invest_url: investUrl } : {}),   // column comes from invest-bot.sql
   }).select().single();
 
   if (error) {
@@ -905,7 +904,7 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     'name', 'channel', 'group_chat', 'bonus', 'verify', 'active', 'continue_url', 'continue_text',
     'referral_bonus', 'require_all_clicks',
     'bingo_name', 'bingo_enabled', 'bingo_stakes', 'bingo_payout_pct', 'deposit_phone', 'withdraw_min_deposit',
-    'bot_type', 'p2p_platform_id', 'store_admin_telegram_id', 'bonus_open', 'weekly_prizes', 'invest_url',
+    'bot_type', 'p2p_platform_id', 'store_admin_telegram_id', 'bonus_open', 'weekly_prizes',
   ];
   const patch = {};
   for (const k of allowed) if (k in req.body) patch[k] = req.body[k];
@@ -942,11 +941,6 @@ app.patch('/api/admin/bots/:id', requireAdmin, async (req, res) => {
     patch.bingo_name = String(patch.bingo_name || 'Bingo').trim().slice(0, 40) || 'Bingo';
   }
   if ('bingo_enabled' in patch) patch.bingo_enabled = patch.bingo_enabled !== false;
-  if ('invest_url' in patch) {   // website of an Invest bot: https only, no trailing slash
-    const u = String(patch.invest_url || '').trim().replace(/\/+$/, '');
-    if (u && !/^https:\/\/\S+$/i.test(u)) return res.status(400).json({ error: 'The website address must start with https://' });
-    patch.invest_url = u || null;
-  }
   if ('bonus_open' in patch) patch.bonus_open = patch.bonus_open !== false;   // registration bonus open / closed
   if ('weekly_prizes' in patch) {   // leaderboard prizes: 1st, 2nd, 3rd, 4th-10th
     patch.weekly_prizes = (Array.isArray(patch.weekly_prizes) ? patch.weekly_prizes : String(patch.weekly_prizes || '').split(','))
