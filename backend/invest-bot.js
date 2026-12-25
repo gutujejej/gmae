@@ -20,9 +20,13 @@ module.exports = function makeInvestBot({ db, MINIAPP_BASE }) {
       if (msg.from && !msg.from.is_bot) await ensureUser(db, row, msg.from, payload || null);
     } catch (e) { console.error('invest start error:', e.message); }
     const url = `${MINIAPP_BASE}/invest?b=${row.id}`;
+    // The button must be an INLINE web_app button. Mini Apps opened from a reply keyboard button get no sign-in data
+    // from Telegram, so the app could not tell who the player is.
+    // The first message also removes the old reply keyboard that earlier versions of this bot showed.
+    await bot.sendMessage(msg.chat.id, `Welcome to ${brand}.`, { reply_markup: { remove_keyboard: true } });
     await bot.sendMessage(msg.chat.id,
-      `Welcome to ${brand}.\nTap the button below to open your account, buy products and follow your daily earnings.`,
-      { reply_markup: { keyboard: [[{ text: `Open ${brand}`, web_app: { url } }]], resize_keyboard: true, is_persistent: true } });
+      'Tap the button below to open your account, buy products and follow your daily earnings.',
+      { reply_markup: { inline_keyboard: [[{ text: `Open ${brand}`, web_app: { url } }]] } });
   }
 
   return { handleStart };
