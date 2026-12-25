@@ -284,6 +284,7 @@
             <option value="bonuses">Ethio Bonuses</option>
             <option value="sales">Subscription sales bot</option>
             <option value="toto">Toto Trade</option>
+          <option value="lobby">Game Lobby</option>
         </select>
       </div>
       <div id="ePlatformWrap" class="hidden">
@@ -618,6 +619,7 @@
       if (b.bot_type === 'sales') return salesBotCard(b);
       if (b.bot_type === 'toto') return totoBotCard(b);
       if (b.bot_type === 'invest') return investBotCard(b);
+      if (b.bot_type === 'lobby') return lobbyBotCard(b);
       const joinInfo = (b.channel || b.group_chat)
         ? `${b.channel ? 'Channel ' + esc(b.channel) : ''}${b.channel && b.group_chat ? ' · ' : ''}${b.group_chat ? 'Group ' + esc(b.group_chat) : ''}<br/>`
         : 'No join requirement<br/>';
@@ -665,7 +667,7 @@
           referral_bonus: Number($('referralBonus').value) || 0,
           bot_type: $('botType').value,
           p2p_platform_id: $('botType').value === 'p2p' ? Number($('p2pPlatform').value) : null,
-          store_admin_telegram_id: ['store', 'bonuses', 'sales', 'toto', 'lobby', 'invest'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
+          store_admin_telegram_id: ['store', 'bonuses', 'sales', 'toto', 'lobby', 'invest', 'bingoonly'].includes($('botType').value) ? $('storeAdminId').value.trim() : null,
         });
         show($('addMsg'), 'Bot added and running.', 'success');
         ['name', 'token', 'channel', 'group', 'continueUrl', 'storeAdminId'].forEach((i) => ($(i).value = ''));
@@ -736,7 +738,7 @@
     $('eCancel').onclick = () => $('editDlg').close();
     $('eSave').onclick = async () => {
       hide($('editMsg'));
-      if (['store', 'bonuses', 'sales', 'toto', 'invest'].includes($('eType').value)) {
+      if (['store', 'bonuses', 'sales', 'toto', 'invest', 'lobby'].includes($('eType').value)) {
         try {
           await api(`/api/admin/bots/${editId}`, 'PATCH', { name: $('eName').value.trim(), bot_type: $('eType').value, store_admin_telegram_id: $('eStoreAdmin').value.trim() });
           $('editDlg').close();
@@ -776,7 +778,7 @@
           bingo_payout_pct: Number($('eBingoPayoutPct').value) || 80,
           deposit_phone: $('eDepositPhone').value.trim() || '0930008319',
           withdraw_min_deposit: Number($('eWithdrawMin').value) || 0,
-          ...($('eType').value === 'bingoonly' ? { bonus_open: $('eBonusOpen').checked, weekly_prizes: $('eWeeklyPrizes').value } : {}),
+          ...($('eType').value === 'bingoonly' ? { bonus_open: $('eBonusOpen').checked, weekly_prizes: $('eWeeklyPrizes').value, store_admin_telegram_id: $('eStoreAdmin').value.trim() } : {}),
         });
         $('editDlg').close();
         loadBots();
@@ -1084,8 +1086,8 @@
       const p2p = t === 'p2p';
       const noBingo = t !== 'bingo' && t !== 'bingoonly';
       $('platformWrap').classList.toggle('hidden', !p2p);
-      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby' && t !== 'invest');
-      $('storeAdminLabel').textContent = t === 'invest' ? 'Admin Telegram ID (opens the Admin page inside the platform)' : t === 'lobby' ? 'Lobby admin Telegram ID (gets deposit and withdrawal alerts)' : t === 'toto' ? 'Owner Telegram ID (becomes the Toto Trade superadmin)' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional, gets a ping when a customer asks for a person)' : 'Store admin Telegram ID';
+      $('storeAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby' && t !== 'invest' && t !== 'bingoonly');
+      $('storeAdminLabel').textContent = t === 'bingoonly' ? 'Admin Telegram ID (optional, opens the Admin page inside the app)' : t === 'invest' ? 'Admin Telegram ID (opens the Admin page inside the platform)' : t === 'lobby' ? 'Lobby admin Telegram ID (gets deposit and withdrawal alerts)' : t === 'toto' ? 'Owner Telegram ID (becomes the Toto Trade superadmin)' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional, gets a ping when a customer asks for a person)' : 'Store admin Telegram ID';
       $('bonusWrap').classList.toggle('hidden', noBingo);
       $('regFields').classList.toggle('hidden', noBingo);
       $('typeNote').textContent = t === 'invest' ? 'Niko Invest bots run an investment platform inside the app: products with daily returns, deposits, withdrawals, referrals and an Admin page. The Admin Telegram ID below opens the Admin page. The platform name can be changed there later.' : t === 'lobby' ? 'Game Lobby bots open the lobby page (lobby.html) with their own players, wallet, deposits and withdrawals. They play the same games as the Bingo bots, but the money and users stay separate.' : p2p
@@ -1103,8 +1105,8 @@
     function syncEditType() {
       const t = $('eType').value;
       $('ePlatformWrap').classList.toggle('hidden', t !== 'p2p');
-      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby' && t !== 'invest');
-      $('eStoreAdminLabel').textContent = t === 'invest' ? 'Admin Telegram ID' : t === 'toto' ? 'Owner Telegram ID' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional)' : 'Store admin Telegram ID';
+      $('eStoreAdminWrap').classList.toggle('hidden', t !== 'store' && t !== 'bonuses' && t !== 'sales' && t !== 'toto' && t !== 'lobby' && t !== 'invest' && t !== 'bingoonly');
+      $('eStoreAdminLabel').textContent = t === 'invest' || t === 'bingoonly' || t === 'lobby' ? 'Admin Telegram ID (opens the Admin page inside the app)' : t === 'toto' ? 'Owner Telegram ID' : t === 'bonuses' ? 'Controller Telegram ID' : t === 'sales' ? 'Controller Telegram ID (optional)' : 'Store admin Telegram ID';
       $('eRegBox').classList.toggle('hidden', t !== 'bingo' && t !== 'bingoonly');
       $('eOnlyBox').classList.toggle('hidden', t !== 'bingoonly');
     }
@@ -1149,6 +1151,30 @@
             </div>
           </div>
           <div class="actions">
+            <button class="btn ghost small" onclick="editBot(${b.id})">Edit</button>
+            <button class="btn ghost small" onclick="changeToken(${b.id})">Change token</button>
+            <button class="btn ghost small" onclick="toggle(${b.id}, ${!b.active})">${b.active ? 'Pause' : 'Resume'}</button>
+            <button class="btn danger small" onclick="removeBot(${b.id}, '${esc(b.name).replace(/'/g, "\\'")}')">Delete</button>
+          </div>
+        </div>`;
+    }
+
+    function lobbyBotCard(b) {
+      return `
+        <div class="card bot">
+          <div>
+            <h3>${esc(b.name)}
+              <span class="badge on" style="background:#1d3b2c;color:#7ee2a8">Game Lobby</span>
+              <span class="badge ${b.active ? 'on' : 'off'}">${b.active ? 'Active' : 'Paused'}</span>
+            </h3>
+            <div class="meta">
+              <a href="https://t.me/${b.bot_username}" target="_blank">@${b.bot_username}</a> · Token ${b.token_preview}<br/>
+              Lobby admin Telegram ID: <b>${b.store_admin_telegram_id || 'not set'}</b><br/>
+              The admin opens the lobby in Telegram, then Profile, then Admin. Or use the button below with your admin login.
+            </div>
+          </div>
+          <div class="actions">
+            <a class="btn small" href="lobby-admin.html" target="_blank" style="text-decoration:none">Lobby admin page</a>
             <button class="btn ghost small" onclick="editBot(${b.id})">Edit</button>
             <button class="btn ghost small" onclick="changeToken(${b.id})">Change token</button>
             <button class="btn ghost small" onclick="toggle(${b.id}, ${!b.active})">${b.active ? 'Pause' : 'Resume'}</button>

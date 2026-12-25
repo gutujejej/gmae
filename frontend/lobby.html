@@ -138,7 +138,7 @@ const DECOR=[['Chicken Coin',1,{rec:1}],['Hot Keno',4,{top:1}],['Squid',5,{rec:1
 const S={tab:'all',q:'',show:true,fav:new Set()};
 async function api(path,method,body){const r=await fetch(`${API_URL}/api/lobby/${BOT}${path}`,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:`tma ${TG&&TG.initData||''}`},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Request failed');return j}
 async function load(){if(!BOT||!TG||!TG.initData){ME.err='Open the lobby from Telegram.';return}
-try{const m=await api('/me');ME.ok=true;ME.bal=m.balance;ME.name=m.user.name;ME.cash=m.cashier;S.fav=new Set(m.favorites);
+try{const m=await api('/me');ME.ok=true;ME.bal=m.balance;ME.name=m.user.name;ME.cash=m.cashier;ME.admin=!!m.admin;S.fav=new Set(m.favorites);
 G=m.games.map((g,i)=>({id:g.key,n:g.name,url:g.url,m:0,pl:1,logo:m.logos&&m.logos[g.key],c:['#1a2736','#0b121b'],...(ART[g.key]||{})}));
 if(G.some(g=>g.logo))G.forEach(g=>{if(g.logo)delete g.im});
 G=G.concat(DECOR.map((d,i)=>({id:'x'+i,n:d[0],m:1,soon:1,c:['#111','#222'],im:d[1],...d[2]})))}catch(e){ME.err=e.message}}
@@ -167,7 +167,7 @@ const GamesPage=()=>WalletCard()+Shortcuts()+`<label class="se">${ic('search',18
 
 const FLAG='<svg width="22" height="15" viewBox="0 0 22 15"><rect width="22" height="5" fill="#078930"/><rect y="5" width="22" height="5" fill="#FCDD09"/><rect y="10" width="22" height="5" fill="#DA121A"/><circle cx="11" cy="7.500" r="3.200" fill="#0F47AF"/></svg>';
 const SMILE='<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="#f9c11a"/><circle cx="7.500" cy="9" r="1.400" fill="#3a2a00"/><circle cx="14.500" cy="9" r="1.400" fill="#3a2a00"/><path d="M6.500 13c2.500 3.500 6.500 3.500 9 0" stroke="#3a2a00" stroke-width="1.600" fill="none" stroke-linecap="round"/></svg>';
-function ProfileMenu(){const R=[['#f59e0b','wallet','Wallet / Withdraw',ic('chr',20)],['#3b82f6','star','ኩፖኖች',ic('chr',20)],['#ef4444','ticket','ትኬቶች','0'],['#22c55e','globe','ቋንቋ',`${FLAG}<span>አማርኛ</span>${ic('chr',20)}`]];
+function ProfileMenu(){const R=[['#f59e0b','wallet','Wallet / Withdraw',ic('chr',20)],['#3b82f6','star','ኩፖኖች',ic('chr',20)],['#ef4444','ticket','ትኬቶች','0'],['#22c55e','globe','ቋንቋ',`${FLAG}<span>አማርኛ</span>${ic('chr',20)}`]];if(ME.admin)R.push(['#8b5cf6','star','Admin',ic('chr',20)]);
 return `<div class="mc">${R.map(r=>`<button class="mr" data-row="${r[2]}"><span class="mi" style="background:${r[0]}">${ic(r[1],16,r[1]==='star'?'#fff':'none')}</span><span class="tx">${r[2]}</span><span class="vl">${r[3]}</span></button>`).join('')}</div>`}
 const ProfilePage=()=>`<div class="av">${(ME.name||'?')[0].toUpperCase()}<span class="sm">${SMILE}</span></div><div class="nm">${ME.name||''}</div>${ProfileMenu()}<div class="help"><small>እርዳታ ያግኙ</small><button class="hc" data-row="support" style="width:100%;text-align:left"><span style="width:40px;height:40px;border-radius:50%;background:#ef4a4a;display:grid;place-items:center"><span style="width:26px;height:26px;border-radius:50%;background:#f9c11a"></span></span><span>ያግኙን</span>${ic('arrow',22)}</button><p class="hd2">እባክዎን ማንኛውንም አይነት ጥያቄ ካሎት በነጻነት ያግኙን<br><a data-h="profile" role="button" tabindex="0">Support</a></p></div>`;
 const INV={first:0,total:0};
@@ -192,6 +192,7 @@ else if(t.dataset.dep!==undefined)location.href='lobby-wallet.html?b='+BOT
 else if(t.dataset.sc==='Rocket')openGame('aviator')
 else if(t.dataset.sc)toast(t.dataset.sc+' - coming soon')
 else if(t.dataset.row==='Wallet / Withdraw')location.href='lobby-wallet.html?b='+BOT
+else if(t.dataset.row==='Admin')location.href='lobby-admin.html?b='+BOT
 else if(t.dataset.row)toast('Coming soon')
 else if(t.dataset.copy!==undefined){toast('Invites are coming soon')}
 else if(t.dataset.back!==undefined){if(route()==='games'){if(TG)TG.close()}else location.hash='games'}});

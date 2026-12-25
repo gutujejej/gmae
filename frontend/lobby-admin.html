@@ -36,16 +36,17 @@ input,select{min-width:0}.tabs{display:flex;gap:6px;overflow-x:auto;margin:12px 
  <label><input type="checkbox" id="s_need"> Require a deposit before the first withdrawal</label><br><br>
  <div class="mu sm">Games shown in the lobby</div><div id="s_games" class="bar"></div><br><button class="y" id="save">Save settings</button></div></div>
 
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const API_URL='https://gmae-production-90b6f4b7.up.railway.app',$=i=>document.getElementById(i),KEYS=[['aviator','Aviator'],['keno','Keno'],['mines','Mines'],['coinflip','Coin Flip'],['jetx','JetX'],['chicken','Chicken Road'],['slots','77 Multi Hot']];
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(t,bad)=>{$('msg').style.color=bad?'#f87171':'#4ade80';$('msg').textContent=t;if(t)setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},4000)};
-async function raw(path,m,b){const r=await fetch(API_URL+path,{method:m||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('admin_token')},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status===401?'Admin session ended. Log in on the Bot Manager page.':j.error||'Failed');return j}
+async function raw(path,m,b){const r=await fetch(API_URL+path,{method:m||'GET',headers:{'Content-Type':'application/json',Authorization:(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData&&new URLSearchParams(location.search).get('b'))?'tma '+Telegram.WebApp.initData:'Bearer '+localStorage.getItem('admin_token')},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status===401?'Admin session ended. Log in on the Bot Manager page.':j.error||'Failed');return j}
 const api=(p,m,b)=>raw('/api/admin/lobby/'+$('bot').value+p,m,b);
 const dt=s=>s?new Date(s).toLocaleString():'';
 let tab='req',cur=null;
 
-async function boot(){try{const bots=(await raw('/api/admin/bots')).filter(b=>b.bot_type==='lobby');$('bot').innerHTML=bots.map(b=>`<option value="${b.id}">${E(b.name)} (#${b.id})</option>`).join('')||'<option value="">No lobby bot yet</option>';if(bots.length)show(tab)}catch(e){say(e.message,1)}}
+async function boot(){try{const tgd=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData,qb=new URLSearchParams(location.search).get('b');if(tgd&&qb){Telegram.WebApp.ready();Telegram.WebApp.expand();$('bot').innerHTML='<option value="'+E(qb)+'">Lobby #'+E(qb)+'</option>';$('bot').disabled=true;show(tab);return}const bots=(await raw('/api/admin/bots')).filter(b=>b.bot_type==='lobby');$('bot').innerHTML=bots.map(b=>`<option value="${b.id}">${E(b.name)} (#${b.id})</option>`).join('')||'<option value="">No lobby bot yet</option>';if(bots.length)show(tab)}catch(e){say(e.message,1)}}
 function show(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['req','users','recent','logos','set'].forEach(x=>$('t-'+x).classList.toggle('hide',x!==t));({req:loadReq,users:()=>searchUsers(),recent:loadRecent,logos:loadLogos,set:loadSet})[t]()}
 
 async function loadReq(){try{const r=await api('/requests');$('info').textContent=r.players+' players';
