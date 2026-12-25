@@ -96,6 +96,7 @@ module.exports = function attachLobby(app, db, { miniAuth, requireAdmin, MINIAPP
         user: { id: a.user.id, name: gl.name, username: gl.username, lang: gl.lang },
         balance: await balanceOf(row.id, a.user.id),
         favorites: gl.favorites || [],
+        admin: !!row.store_admin_telegram_id && String(row.store_admin_telegram_id) === String(a.user.id),
         logos: logosOf(S, row),
         games: CATALOG.filter((g) => on.has(g.key)).map((g) => ({ key: g.key, name: g.name, url: `/${g.page}?b=${row.id}${g.q ? '&' + g.q : ''}` })),
         cashier: { minDeposit: Number(S.min_deposit), minWithdraw: Number(S.min_withdraw), maxWithdraw: Number(S.max_withdraw),

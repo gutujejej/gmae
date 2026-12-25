@@ -59,6 +59,8 @@ module.exports = function attachGameAdmin(app, db, { miniAuth, MINIAPP_BASE, pre
   async function isGameAdmin(row, userId) {
     const main = Number(row.admin_telegram_id);
     if (main && main === userId) return true;
+    // Bingo only bots are not in the Aviator settings list, so their admin is the one set in the Bot Manager
+    if (row.bot_type === 'bingoonly' && Number(row.store_admin_telegram_id) === userId && userId) return true;
     try {
       const { data } = await db.from('game_admins').select('telegram_id').eq('bot_id', row.id).eq('telegram_id', userId).maybeSingle();
       return !!data;

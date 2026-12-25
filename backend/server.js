@@ -621,6 +621,19 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
+// Lobby admin routes accept the web admin password (Bot Manager) OR the lobby's own admin opening the app in Telegram.
+const lobbyOrOwnerAuth = (req, res, next) => {
+  const h = req.get('Authorization') || '';
+  if (/^tma\s+/i.test(h)) {
+    const entry = registry.get(Number(req.params.botId));
+    if (!entry || entry.row.bot_type !== 'lobby') return res.status(403).json({ error: 'Not allowed.' });
+    const user = verifyInitData(h.replace(/^tma\s+/i, ''), entry.row.token);
+    if (user && entry.row.store_admin_telegram_id && String(entry.row.store_admin_telegram_id) === String(user.id)) return next();
+    return res.status(403).json({ error: 'You are not the admin of this lobby.' });
+  }
+  return requireAdmin(req, res, next);
+};
+
 /* ------------------------------------------------------------------ */
 /* Bingo + wallet (deposit/withdraw) modules                           */
 /* ------------------------------------------------------------------ */
@@ -655,7 +668,7 @@ bonuses = packages.wrap(bonuses); // paid-package commands answer first, everyth
 require('./premium')(app, db, { packages }); // Premium mini-app page API (/api/premium/*) and the public groups/channels list
 sales = require('./sales-bot')(app, db, { packages, frontendUrl: MINIAPP_BASE }); // subscription sales bot (Telegram Business + normal chats)
 toto = require('./toto')(app, db, { miniAuth, frontendUrl: MINIAPP_BASE }); // Toto Trade bot type: marketplace mini app (own tables tt_*, run toto.sql once)
-lobby = require('./lobby')(app, db, { miniAuth, requireAdmin, MINIAPP_BASE }); // Game Lobby bot type: own users + cashier (gl_*), same game engines (run sql/lobby.sql once)
+lobby = require('./lobby')(app, db, { miniAuth, requireAdmin: lobbyOrOwnerAuth, MINIAPP_BASE }); // Game Lobby bot type: own users + cashier (gl_*), same game engines (run sql/lobby.sql once)
 channels = require('./channels')(app, db, {
   requireAdmin,
   getEntry: (id) => registry.get(Number(id)),
@@ -796,6 +809,13 @@ app.post('/api/admin/bots', requireAdmin, async (req, res) => {
     storeAdminId = Number(store_admin_telegram_id);
     if (!Number.isSafeInteger(storeAdminId) || storeAdminId <= 0) {
       return res.status(400).json({ error: 'Enter the admin\'s numeric Telegram ID' });
+    }
+  }
+  // A Bingo only bot may have an admin: that Telegram ID opens the Admin page inside the app.
+  if (botType === 'bingoonly' && store_admin_telegram_id) {
+    storeAdminId = Number(store_admin_telegram_id);
+    if (!Number.isSafeInteger(storeAdminId) || storeAdminId <= 0) {
+      return res.status(400).json({ error: 'The admin Telegram ID must be a number' });
     }
   }
   // A Game Lobby bot may have its own admin (gets deposit / withdrawal alerts). Several lobbies are allowed.
