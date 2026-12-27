@@ -63,13 +63,26 @@ module.exports = function attachScheduledPosts(app, db, { miniAuth, MINIAPP_BASE
     send_at: p.send_at, repeat: p.repeat, status: p.status, last_run_at: p.last_run_at, last_result: p.last_result,
   });
 
+  // Channels where this bot is an admin and may post. channels.js saves them when Telegram reports the change.
+  // This is separate from bots.channel, which is the channel players must JOIN to use the bot.
+  async function knownChannels(botId) {
+    const { data } = await db.from('bot_channels').select('chat_id,title,username')
+      .eq('bot_id', botId).eq('chat_type', 'channel').eq('is_admin', true).eq('can_post', true);
+    return data || [];
+  }
+
   /* ------------------------------ routes ------------------------------ */
   adminRoute('get', '', async (req, res) => {
     const { data, error } = await db.from('scheduled_posts')
       .select('id,target,text,image_b64,button,send_at,repeat,status,last_run_at,last_result')
       .eq('bot_id', req.g.botId).neq('status', 'cancelled').order('send_at', { ascending: false }).limit(60);
     if (error) throw error;
-    res.json({ posts: (data || []).map(publicRow), has_channel: !!req.g.row.channel });
+    const known = req.g.row.channel ? [] : await knownChannels(req.g.botId);
+    res.json({
+      posts: (data || []).map(publicRow),
+      has_channel: !!req.g.row.channel || known.length > 0,
+      channels: known.map((c) => c.title || c.username || String(c.chat_id)),
+    });
   });
 
   adminRoute('post', '', async (req, res) => {
@@ -78,7 +91,9 @@ module.exports = function attachScheduledPosts(app, db, { miniAuth, MINIAPP_BASE
     const img = b.image ? decodeImage(b.image) : null;
     if (!text && !img) throw new HttpError(400, 'Write a message or add a photo.');
     const target = b.target === 'channel' ? 'channel' : 'users';
-    if (target === 'channel' && !req.g.row.channel) throw new HttpError(400, 'This bot has no channel set. Ask the site owner to add one.');
+    if (target === 'channel' && !req.g.row.channel && !(await knownChannels(req.g.botId)).length) {
+      throw new HttpError(400, 'This bot is not an admin of any channel yet. Add the bot to your channel as an admin with the Post messages permission.');
+    }
     const repeat = ['daily', 'weekly'].includes(b.repeat) ? b.repeat : 'none';
     const when = new Date(b.send_at);
     if (isNaN(when.getTime())) throw new HttpError(400, 'Choose a date and time.');
@@ -131,14 +146,23 @@ module.exports = function attachScheduledPosts(app, db, { miniAuth, MINIAPP_BASE
     const state = { fileId: null };
 
     if (post.target === 'channel') {
-      const ch = entry.row.channel;
-      if (!ch) throw new Error('No channel set.');
       // a web_app button is not allowed in channels, so use a normal link to the bot instead
       const chMarkup = post.button && entry.row.bot_username
         ? { reply_markup: { inline_keyboard: [[{ text: '✈️ Play now', url: `https://t.me/${String(entry.row.bot_username).replace(/^@/, '')}` }]] } } : {};
-      result.total = 1;
-      await sendOne(bot, ch, post, chMarkup, state);
-      result.sent = 1;
+      // The bot's saved channel if there is one, otherwise every channel the bot is an admin of
+      const dest = entry.row.channel
+        ? [{ id: entry.row.channel, name: String(entry.row.channel) }]
+        : (await knownChannels(post.bot_id)).map((c) => ({ id: c.chat_id, name: c.title || c.username || String(c.chat_id) }));
+      if (!dest.length) throw new Error('The bot is not an admin of any channel.');
+      result.total = dest.length; result.sent = 0;
+      let firstError = null;
+      for (const d of dest) {
+        try { await sendOne(bot, d.id, post, chMarkup, state); result.sent++; }
+        catch (e) { result.failed = (result.failed || 0) + 1; if (!firstError) firstError = `${d.name}: ${e.message}`; }
+        await sleep(300);
+      }
+      if (!result.sent) throw new Error(firstError || 'Could not post to the channel.');
+      if (firstError) result.note = firstError;
       return result;
     }
 
