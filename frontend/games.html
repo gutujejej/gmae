@@ -1611,6 +1611,7 @@ function aPosts() {
     <img class="imgprev" id="pPrev" hidden alt="">
     <label>Send to</label>
     <select id="pTarget"><option value="users">All users of this bot</option><option value="channel">The bot's channel</option></select>
+    <div id="pChNote" style="font-size:12px;opacity:.7;margin-top:6px"></div>
     <div class="field2"><div><label>Date &amp; time</label><input type="datetime-local" id="pWhen" value="${local(soon)}" min="${local(new Date())}"></div>
     <div><label>Repeat</label><select id="pRepeat"><option value="none">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></div></div>
     <div class="sw2"><span>Add a “Play now” button</span><span class="tgl on" id="pBtn"></span></div>
@@ -1628,6 +1629,7 @@ function aPosts() {
     try {
       const r = await adm('/posts');
       if (!r.has_channel) { const o = $('pTarget').querySelector('[value=channel]'); if (o) o.disabled = true; }
+      if (r.channels && r.channels.length) $('pChNote').textContent = 'The channel option posts to: ' + r.channels.join(', ');
       $('pList').innerHTML = r.posts.length ? r.posts.map((p) => {
         const res = p.last_result || {};
         const detail = res.error ? `Error: ${esc(res.error)}` : (res.total != null ? `Last run: ${res.sent} sent${res.blocked ? ` · ${res.blocked} blocked` : ''}${res.failed ? ` · ${res.failed} failed` : ''}` : '');
