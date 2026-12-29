@@ -294,6 +294,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
       <button data-t="overview" onclick="admTab('overview')">Overview</button>
       <button data-t="users" onclick="admTab('users')">Users</button>
       <button data-t="products" onclick="admTab('products')">Products</button>
+      <button data-t="earnings" onclick="admTab('earnings')">Earnings</button>
       <button data-t="deposits" onclick="admTab('deposits')">Deposits</button>
       <button data-t="withdrawals" onclick="admTab('withdrawals')">Withdrawals</button>
       <button data-t="codes" onclick="admTab('codes')">Codes</button>
@@ -347,8 +348,8 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
         <button class="copy-btn" onclick="copyRefCode()">Copy Code</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <button onclick="copyRefLink()" style="flex:1;padding:10px;background:var(--accent);border:none;border-radius:10px;color:#fff;font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer">📋 Copy Link</button>
-        <button onclick="shareRefLink()" style="flex:1;padding:10px;background:rgba(0,196,140,0.12);border:1px solid rgba(0,196,140,0.2);border-radius:10px;color:var(--green);font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer">🔗 Share</button>
+        <button onclick="copyRefLink()" style="flex:1;padding:10px;background:var(--accent);border:none;border-radius:10px;color:#fff;font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer">Copy Link</button>
+        <button onclick="shareRefLink()" style="flex:1;padding:10px;background:rgba(0,196,140,0.12);border:1px solid rgba(0,196,140,0.2);border-radius:10px;color:var(--green);font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer">Share</button>
       </div>
       <div style="background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:10px;color:var(--muted);word-break:break-all" id="ref-link-display">—</div>
       <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:10px">Earn <span style="color:var(--gold);font-weight:700">20%</span> of your referrals' first deposit!</div>
@@ -415,7 +416,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
     </div>
     <div class="fcard">
       <button class="collapse-toggle" id="edit-toggle" onclick="toggleCollapse('edit-toggle','edit-body')">
-        ✏️ Edit Profile
+        Edit Profile
         <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div class="collapse-body" id="edit-body">
@@ -427,12 +428,12 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
     </div>
     <div class="fcard">
       <button class="collapse-toggle" id="gw-toggle" onclick="toggleCollapse('gw-toggle','gw-body')">
-        🎁 Claim Giveaway
+        Claim Giveaway
         <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div class="collapse-body" id="gw-body" style="padding-top:12px">
         <div class="giveaway-box">
-          <div style="font-size:28px;margin-bottom:8px">🎁</div>
+          <div style="font-size:28px;margin-bottom:8px">Gift</div>
           <div style="font-size:13px;font-weight:600;margin-bottom:4px">Enter Giveaway Code</div>
           <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Get codes from our Telegram channel</div>
           <input class="giveaway-input" id="gw-code-inline" placeholder="Enter code" maxlength="20"/>
@@ -443,7 +444,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
     </div>
     <div class="fcard">
       <button class="collapse-toggle" id="tx-toggle" onclick="toggleCollapse('tx-toggle','tx-body')">
-        📋 Transaction History
+        Transaction History
         <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div class="collapse-body" id="tx-body" style="padding-top:12px">
@@ -589,7 +590,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
     <div class="fg"><label>Your Phone / Account Number</label><input type="text" id="rc-depositor" placeholder="Your number/account you sent from"/></div>
     <div class="fg"><label>Transaction Message / Reference</label><textarea id="rc-msg" placeholder="Paste the full SMS/confirmation message you received after sending..."></textarea></div>
     <div class="fg"><label>Amount Sent (ETB)</label><input type="number" id="rc-amt" placeholder="Enter amount" min="100"/></div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:12px">⚠️ Each transaction message can only be used once.</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Each transaction message can only be used once.</div>
     <button class="btn-p" onclick="submitRecharge()">Submit Deposit Request</button>
   </div>
 </div><!-- WITHDRAW MODAL — real bank logos -->
@@ -640,15 +641,15 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
   <div class="msheet">
     <div class="mhandle"></div>
     <button class="mclose" onclick="closeM('m-giveaway')">✕</button>
-    <div class="mtitle">🎁 Claim Giveaway</div>
+    <div class="mtitle">Claim Giveaway</div>
     <div id="gw-alert"></div>
     <div class="giveaway-box">
-      <div style="font-size:36px;margin-bottom:8px">🎁</div>
+      <div style="font-size:36px;margin-bottom:8px">Gift</div>
       <div style="font-size:14px;font-weight:600;margin-bottom:4px">Enter your giveaway code</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Get codes from our official Telegram channel<br><a href="https://t.me/niko_invest_channel" target="_blank" style="color:var(--accent2)">@niko_invest_channel</a></div>
       <input class="giveaway-input" id="gw-code" placeholder="ENTER CODE" maxlength="20"/>
     </div>
-    <button class="btn-p" onclick="claimGiveaway('gw-code','gw-alert')">Claim Reward 🎉</button>
+    <button class="btn-p" onclick="claimGiveaway('gw-code','gw-alert')">Claim Reward</button>
   </div>
 </div>
 
@@ -783,7 +784,7 @@ function admTab(name){
   ADM.tab=name;admMsg('');
   document.querySelectorAll('.adm-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.t===name));
   admBody('<div class="adm-empty">Loading...</div>');
-  const f={overview:admOverview,users:admUsers,products:admProducts,deposits:admDeposits,withdrawals:admWithdrawals,codes:admCodes,settings:admSettings}[name];
+  const f={overview:admOverview,users:admUsers,products:admProducts,earnings:admEarnings,deposits:admDeposits,withdrawals:admWithdrawals,codes:admCodes,settings:admSettings}[name];
   if(f)f().catch(e=>{admBody('');admMsg(e.message);});
 }
 const admDate=d=>d?new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
@@ -798,16 +799,36 @@ async function admOverview(){
     ${st('Total deposited',fmt(s.total_deposited)+' ETB')}${st('Total withdrawn',fmt(s.total_withdrawn)+' ETB')}
     ${st('Deposits waiting',fmtInt(s.pending_recharge),s.pending_recharge>0,'deposits')}${st('Withdrawals waiting',fmtInt(s.pending_withdraw),s.pending_withdraw>0,'withdrawals')}
   </div>
-  <div class="adm-card"><h4>Daily earnings</h4>
-    <div class="sub">Active orders: <b>${fmtInt(e.active_orders)}</b><br>Paid out today: <b>${fmt(e.total_earned_today)} ETB</b><br>Automatic payout: ${esc(e.next_distribution)}</div>
-    <div class="adm-acts"><button class="pri" onclick="admRunEarnings()">Pay today's earnings now</button></div>
+  <div class="adm-card"><h4>Earnings</h4>
+    <div class="sub">Daily plans active: <b>${fmtInt(e.active_orders.daily)}</b> &middot; Monthly: <b>${fmtInt(e.active_orders.monthly)}</b> &middot; Yearly: <b>${fmtInt(e.active_orders.yearly)}</b></div>
+    <div class="sub" style="margin-top:6px">Products are only paid when you enter the company's real revenue for a period. No entry means no payout for that period.</div>
+    <div class="adm-acts"><button class="pri" onclick="admTab('earnings')">Enter revenue / pay earnings</button></div>
   </div>`);
 }
 const fmtInt=n=>Number(n||0).toLocaleString('en-US');
-async function admRunEarnings(){
-  if(!confirm("Pay today's daily earnings to all active orders now? Each order is paid only once per day."))return;
-  try{const d=await admApi('/admin/earnings/distribute-now','POST');admMsg(`Paid ${d.processed} orders, ${fmt(d.total)} ETB in total.`,true);admOverview();}catch(e){admMsg(e.message);}
+
+/* ---- revenue-based earnings ---- */
+async function admEarnings(){
+  const e=await admApi('/admin/earnings/status');
+  const dueRow=d=>`<div class="adm-card"><h4>${d.payout_period} &middot; ${esc(d.period_key)}</h4>
+    <div class="sub">${d.orders} order(s) waiting &middot; full payout needs <b>${fmt(d.total_due)} ETB</b> of revenue</div>
+    <div class="fg" style="margin-top:8px"><label>Revenue actually earned for this period (ETB)</label><input id="rev-${d.payout_period}-${esc(d.period_key)}" type="number" min="0" placeholder="0"></div>
+    <div class="adm-acts"><button class="pri" onclick="admEnterRevenue('${d.payout_period}','${esc(d.period_key)}')">Pay from this revenue</button></div></div>`;
+  const histRow=h=>`<div class="adm-card"><h4>${h.payout_period} &middot; ${esc(h.period_key)} <span class="adm-tag ${h.distributed?'green':'gold'}">${h.distributed?'Paid':'Entered'}</span></h4><div class="sub">Revenue entered: ${fmt(h.amount)} ETB &middot; ${admDate(h.entered_at)}${h.note?' &middot; '+esc(h.note):''}</div></div>`;
+  admBody(`<div class="adm-h">Waiting for revenue</div>${e.due.length?e.due.map(dueRow).join(''):'<div class="adm-empty">No active orders are waiting on a period right now.</div>'}
+    <div class="adm-h">History</div>${e.history.length?e.history.map(histRow).join(''):'<div class="adm-empty">No revenue entered yet</div>'}`);
 }
+async function admEnterRevenue(period,key){
+  const amount=Number(document.getElementById(`rev-${period}-${key}`).value);
+  if(!(amount>=0))return admMsg('Enter the revenue amount (0 or more).');
+  if(!confirm(`Pay ${period} orders due ${key} using ${amount} ETB of real revenue? This can only be done once for this period.`))return;
+  try{
+    const d=await admApi('/admin/earnings/enter','POST',{payout_period:period,period_key:key,amount});
+    admMsg(`Paid ${fmt(d.total_paid)} ETB to ${d.orders_due} order(s) (${Math.round(d.scale*100)}% of the full plan).`,true);
+    admEarnings();
+  }catch(e){admMsg(e.message);}
+}
+
 
 /* ---- users ---- */
 async function admUsers(){
@@ -877,17 +898,23 @@ async function admProducts(){
     <div class="fg"><label>Name</label><input id="ap-name" value="${esc(e?e.name:'')}"></div>
     <div class="adm-two"><div class="fg"><label>Price (ETB, min 1000)</label><input id="ap-price" type="number" value="${e?e.price:''}"></div>
     <div class="fg"><label>Daily return (%)</label><input id="ap-pct" type="number" step="0.01" value="${e?e.daily_return_pct:''}"></div></div>
-    <div class="adm-two"><div class="fg"><label>Days</label><input id="ap-days" type="number" value="${e?e.duration_days:''}"></div>
+    <div class="fg"><label>Pays out</label><select id="ap-period">
+      <option value="daily" ${(!e||e.payout_period==='daily')?'selected':''}>Every day</option>
+      <option value="monthly" ${e&&e.payout_period==='monthly'?'selected':''}>Every month</option>
+      <option value="yearly" ${e&&e.payout_period==='yearly'?'selected':''}>Every year</option>
+    </select></div>
+    <div class="adm-two"><div class="fg"><label id="ap-days-lbl">Number of payouts</label><input id="ap-days" type="number" value="${e?e.duration_days:''}"></div>
     <div class="fg"><label>Image address (optional)</label><input id="ap-img" value="${esc(e&&e.image_url?e.image_url:'')}"></div></div>
+    <div class="note" style="font-size:12px;color:var(--muted);margin:4px 0 8px">The return is only paid out when you enter the company's real revenue for that period, on the Earnings tab. It is never paid automatically.</div>
     <div class="fg"><label>Description (optional)</label><textarea id="ap-desc">${esc(e&&e.description?e.description:'')}</textarea></div>
     <div class="adm-two">${e?'<button class="btn-s" onclick="ADM.editProd=null;admProducts()">Cancel</button>':'<span></span>'}<button class="btn-p" onclick="admSaveProd()">${e?'Save changes':'Add product'}</button></div></div>
     <div class="adm-h">All products</div>`+(ADM.prods.length?ADM.prods.map(p=>`<div class="adm-card"><h4>${esc(p.name)} ${p.active?'':'<span class="adm-tag red">Hidden</span>'}</h4>
-      <div class="sub">${fmt(p.price)} ETB &middot; ${Number(p.daily_return_pct)}% daily &middot; ${p.duration_days} days</div>
+      <div class="sub">${fmt(p.price)} ETB &middot; ${Number(p.daily_return_pct)}% per ${p.payout_period==='monthly'?'month':p.payout_period==='yearly'?'year':'day'} &middot; ${p.duration_days} payout(s)</div>
       <div class="adm-acts"><button onclick="ADM.editProd='${p.id}';admProducts();window.scrollTo(0,0)">Edit</button><button class="${p.active?'no':'ok'}" onclick="admToggleProd('${p.id}',${!p.active})">${p.active?'Hide':'Show'}</button></div></div>`).join(''):'<div class="adm-empty">No products yet</div>'));
 }
 async function admSaveProd(){
   const g=id=>document.getElementById(id).value.trim();
-  const body={name:g('ap-name'),price:Number(g('ap-price')),daily_return_pct:Number(g('ap-pct')),duration_days:Number(g('ap-days'))};
+  const body={name:g('ap-name'),price:Number(g('ap-price')),daily_return_pct:Number(g('ap-pct')),duration_days:Number(g('ap-days')),payout_period:document.getElementById('ap-period').value};
   if(g('ap-img'))body.image_url=g('ap-img');if(g('ap-desc'))body.description=g('ap-desc');
   if(!body.name||!body.price||!body.duration_days||isNaN(body.daily_return_pct))return admMsg('Fill the name, price, daily return and days.');
   try{
@@ -1060,27 +1087,27 @@ function renderProds(){
     <div class="pcard-body">
       <div class="pcard-name">${esc(p.name)}</div>
       <div class="pcard-price">${fmt(p.price)} ETB</div>
-      <div class="pcard-yield">+${p.daily_return_pct}% daily · ${p.duration_days} days</div>
-      <div style="color:var(--green);font-size:10px;font-weight:600">Total: ${fmt(p.price*p.daily_return_pct/100*p.duration_days)} ETB</div>
+      <div class="pcard-yield">${p.daily_return_pct}% target per ${p.payout_period==='monthly'?'month':p.payout_period==='yearly'?'year':'day'} &middot; ${p.duration_days} payout(s)</div>
+      <div style="color:var(--green);font-size:10px;font-weight:600">Up to ${fmt(p.price*p.daily_return_pct/100*p.duration_days)} ETB if fully paid</div>
       <button class="buy-btn" onclick="event.stopPropagation();openBuy('${p.id}')">Buy Now</button>
     </div></div>`).join('');
 }
 
 function openBuy(id){
   const p=PRODS.find(x=>x.id===id);if(!p)return;selProd=p;
-  const daily=parseFloat((p.price*p.daily_return_pct/100).toFixed(2));
-  const totalReturn=parseFloat((daily*p.duration_days).toFixed(2));
+  const per=parseFloat((p.price*p.daily_return_pct/100).toFixed(2));
+  const totalReturn=parseFloat((per*p.duration_days).toFixed(2));
+  const unit=p.payout_period==='monthly'?'month':p.payout_period==='yearly'?'year':'day';
   document.getElementById('bm-name').textContent=p.name;
   document.getElementById('bm-price').textContent=fmt(p.price)+' ETB';
-  document.getElementById('bm-daily').textContent=fmt(daily)+' ETB/day';
-  document.getElementById('bm-dur').textContent=p.duration_days+' days';
-  document.getElementById('bm-total').textContent=fmt(totalReturn)+' ETB';
+  document.getElementById('bm-daily').textContent=fmt(per)+' ETB/'+unit+' (target)';
+  document.getElementById('bm-dur').textContent=p.duration_days+' payout(s)';
+  document.getElementById('bm-total').textContent='Up to '+fmt(totalReturn)+' ETB';
   document.getElementById('bm-bal').textContent=fmt(CU.balance||0);
   document.getElementById('bm-info').innerHTML=`
     <div style="background:rgba(0,196,140,0.08);border:1px solid rgba(0,196,140,0.2);border-radius:10px;padding:12px;margin:14px 0;font-size:11px;color:var(--green)">
-      💰 <strong>${fmt(daily)} ETB</strong> credited every day for ${p.duration_days} days<br>
-      📊 Total return: <strong>${fmt(totalReturn)} ETB</strong><br>
-      ⏰ Earnings credited daily at 2 AM 
+      Target: <strong>${fmt(per)} ETB</strong> per ${unit}, for ${p.duration_days} payout(s)<br>
+      This is only paid out of the company's real earnings for that period. If the company earns less than planned, every holder of this product is paid the same smaller share; a period with no revenue entered pays nothing.
     </div>`;
   clearAlert('buy-alert');openM('m-buy');
 }
@@ -1093,7 +1120,7 @@ async function confirmBuy(){
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Purchase failed');
     CU.balance=d.new_balance;updateBals();closeM('m-buy');
     await Promise.all([loadOrders(),loadTxs()]);renderProds();updateQS();
-    showToast('Purchase successful! Earnings start tomorrow at 2 AM ✅');
+    showToast('Purchase successful! Earnings start tomorrow at 2 AM.');
   }catch(e){showAlert('buy-alert',e.message,false);}
   finally{setLoad(btn,false,'Confirm Purchase');}
 }
@@ -1116,7 +1143,7 @@ function renderMyProds(){
       <div class="mpi-info">
         <div class="mpi-name">${esc(o.product_name||p.name||'Product')}</div>
         <div style="font-size:10px;color:${paused?'var(--red)':'var(--green)'};margin-bottom:4px">
-          ${paused?'⏸ Earning paused':'Day '+daysEarned+' of '+totalDays+' — Total earned: '+fmt(o.total_earned||0)+' ETB'}
+          ${paused?'Earning paused':'Day '+daysEarned+' of '+totalDays+' — Total earned: '+fmt(o.total_earned||0)+' ETB'}
         </div>
         <div class="mpi-bar-wrap"><div class="mpi-bar" style="width:${pct}%;background:${paused?'var(--red)':'var(--green)'}"></div></div>
         <div class="mpi-meta"><span>${pct}% complete</span><span>${totalDays}d total</span></div>
@@ -1166,7 +1193,7 @@ async function submitRecharge(){
   try{
     const r=await api('/recharge',{method:'POST',body:JSON.stringify({message:msg,amount:amt,depositor_number:depositor||null,bank_type:selectedBank})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
-    showAlert('rc-alert','✅ Deposit request submitted! Admin will review within 24 hours.',true);
+    showAlert('rc-alert','Deposit request submitted! Admin will review within 24 hours.',true);
     document.getElementById('rc-depositor').value='';
     document.getElementById('rc-msg').value='';
     document.getElementById('rc-amt').value='';
@@ -1186,7 +1213,7 @@ async function submitWithdraw(){
   try{
     const r=await api('/withdraw',{method:'POST',body:JSON.stringify({phone,amount:amt,bank_type:selectedWBank,account_name:acname})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
-    showAlert('wd-alert','✅ Withdrawal request submitted! Processing within 24-48 hours.',true);
+    showAlert('wd-alert','Withdrawal request submitted! Processing within 24-48 hours.',true);
     document.getElementById('wd-phone').value='';
     document.getElementById('wd-acname').value='';
     document.getElementById('wd-amt').value='';
@@ -1201,11 +1228,11 @@ async function claimGiveaway(inputId,alertId){
   try{
     const r=await api('/giveaway/claim',{method:'POST',body:JSON.stringify({code})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
-    showAlert(alertId,`🎉 ${d.message}`,true);
+    showAlert(alertId,`${d.message}`,true);
     document.getElementById(inputId).value='';
     CU.balance=(CU.balance||0)+d.amount;updateBals();
     await loadTxs();
-    showToast('🎁 Giveaway claimed! +'+fmt(d.amount)+' ETB');
+    showToast('Giveaway claimed! +'+fmt(d.amount)+' ETB');
   }catch(e){showAlert(alertId,e.message,false);}
 }
 
@@ -1265,8 +1292,8 @@ async function loadReferral(){
   }catch(e){console.error(e);}
 }
 
-function copyRefCode(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;navigator.clipboard.writeText(code).then(()=>showToast('Referral code copied! 📋')).catch(()=>{});}
-function copyRefLink(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;const link=(REF_LINK||code);navigator.clipboard.writeText(link).then(()=>showToast('Referral link copied! 🔗')).catch(()=>{});}
+function copyRefCode(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;navigator.clipboard.writeText(code).then(()=>showToast('Referral code copied!')).catch(()=>{});}
+function copyRefLink(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;const link=(REF_LINK||code);navigator.clipboard.writeText(link).then(()=>showToast('Referral link copied!')).catch(()=>{});}
 function shareRefLink(){const code=document.getElementById('ref-code').textContent;if(code==='——')return;const link=(REF_LINK||code);if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(link)){tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Join '+BRAND));}else copyRefLink();}
 function copyText(text,msg){navigator.clipboard.writeText(text).then(()=>showToast(msg||'Copied!')).catch(()=>showToast(text));}
 
@@ -1283,7 +1310,7 @@ function initSocket(){
     socket.on('user_typing',({from})=>{if(from===chatPartnerId)document.getElementById('typing-indicator').textContent=chatPartnerName+' is typing...';});
     socket.on('user_stop_typing',({from})=>{if(from===chatPartnerId)document.getElementById('typing-indicator').textContent='';});
     socket.on('notification',(notif)=>{
-      showToast((notif.title||'🔔 Notification')+': '+notif.message);
+      showToast((notif.title||'Notification')+': '+notif.message);
       document.getElementById('notif-dot').style.display='block';
       const nb=document.getElementById('nb-notif-badge');
       if(nb){nb.style.display='flex';nb.textContent='!';}
@@ -1366,7 +1393,7 @@ async function openChatWith(partnerId,partnerName){
     const r=await api('/chats/'+partnerId);const d=await r.json();
     const msgs=d.messages||[];
     const wrap=document.getElementById('messages-wrap');
-    if(!msgs.length){wrap.innerHTML='<div class="empty">Say hello! 👋</div>';return;}
+    if(!msgs.length){wrap.innerHTML='<div class="empty">Say hello!</div>';return;}
     wrap.innerHTML='';msgs.forEach(m=>appendMessage(m));
     wrap.scrollTop=wrap.scrollHeight;
     if(socket)socket.emit('mark_read',{from:partnerId});
