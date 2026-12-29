@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mercedes-Benz Investment Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f6fa;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+            min-height: 100vh;
+            line-height: 1.4;
+        }
+        body { display: flex; flex-direction: column; }
+        main {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 14px 14px 96px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .hidden { display: none !important; }
+        .mercedes-hero { background: radial-gradient(circle at 50% 15%, #2d3440 0%, #14171c 62%, #0b0d10 100%); }
+        .mercedes-wordmark { font-family: 'Cinzel', serif; letter-spacing: 0.14em; }
+        .card-shadow, .car-shadow { box-shadow: 0 2px 14px rgba(20, 23, 28, 0.06); }
+        .bank-card-active { border-color: #1d6ff2 !important; background-color: #f0f6ff !important; }
+        .chip-active { background-color: #1d6ff2 !important; color: #ffffff !important; border-color: #1d6ff2 !important; }
+        .adm-tab-active { background-color: #14171c !important; color: #ffffff !important; }
+        .bank-option.selected { border-color: #1d6ff2 !important; background-color: rgba(255,255,255,0.08) !important; }
+        .bank-radio-ring {
+            width: 18px; height: 18px; border-radius: 9999px;
+            border: 2px solid #64748b; display: inline-flex;
+            align-items: center; justify-content: center;
+        }
+        .bank-option.selected .bank-radio-ring { border-color: #1d6ff2; }
+        .bank-radio-dot { width: 9px; height: 9px; border-radius: 9999px; background: transparent; }
+        .bank-option.selected .bank-radio-dot { background: #1d6ff2; }
+        #bottomNav { background: #ffffff; border-top: 1px solid #f1f5f9; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+    <svg class="hidden">
+        <symbol id="mb-star" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" stroke-width="8"/>
+            <polygon points="100,16 100,100 88,93" fill="currentColor"/>
+            <polygon points="100,16 112,93 100,100" fill="currentColor" opacity="0.65"/>
+            <polygon points="27,142 100,100 88,93" fill="currentColor" opacity="0.65"/>
+            <polygon points="27,142 100,114 100,100" fill="currentColor"/>
+            <polygon points="173,142 100,100 100,114" fill="currentColor" opacity="0.65"/>
+            <polygon points="173,142 112,93 100,100" fill="currentColor"/>
+        </symbol>
+    </svg>
+
+    <main class="w-full max-w-[480px] mx-auto px-3.5 pt-3.5 pb-24 flex-1 flex flex-col gap-3.5">
+
+        <!-- HOME -->
+        <section id="page-home" class="page-view flex flex-col gap-3.5">
+            <div class="relative w-full h-52 sm:h-56 rounded-2xl overflow-hidden card-shadow bg-[#14171c] border border-slate-800">
+                <div id="carouselTrack" class="flex h-full transition-transform duration-500 ease-out">
+                    <div class="mercedes-hero min-w-full flex flex-col items-center justify-center p-6 text-center h-full">
+                        <svg class="w-16 h-16 text-[#c8d0d8] mb-1.5" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                        <span id="heroBrand" class="mercedes-wordmark text-xs font-bold text-white tracking-widest">MERCEDES-BENZ</span>
+                        <span class="text-[10px] text-sky-300 mt-0.5">Precision Earning Fleet</span>
+                    </div>
+                    <div class="mercedes-hero min-w-full flex flex-col items-center justify-center p-6 text-center h-full">
+                        <svg class="w-14 h-14 text-[#c8d0d8] mb-1.5" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                        <span class="mercedes-wordmark text-xs font-bold text-white">DAILY RETURNS</span>
+                        <span class="text-[10px] text-sky-300 mt-0.5">Automated Fleet Payouts</span>
+                    </div>
+                    <div class="mercedes-hero min-w-full flex flex-col items-center justify-center p-6 text-center h-full">
+                        <svg class="w-14 h-14 text-[#c8d0d8] mb-1.5" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                        <span class="mercedes-wordmark text-xs font-bold text-white">REFERRAL PROGRAM</span>
+                        <span class="text-[10px] text-sky-300 mt-0.5">Earn Multi-Level Commissions</span>
+                    </div>
+                    <div class="mercedes-hero min-w-full flex flex-col items-center justify-center p-6 text-center h-full">
+                        <svg class="w-14 h-14 text-[#c8d0d8] mb-1.5" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                        <span class="mercedes-wordmark text-xs font-bold text-white">FAST WITHDRAWALS</span>
+                        <span class="text-[10px] text-sky-300 mt-0.5">TeleBirr · CBE Birr · CBE Bank</span>
+                    </div>
+                    <div class="mercedes-hero min-w-full flex flex-col items-center justify-center p-6 text-center h-full">
+                        <svg class="w-14 h-14 text-[#c8d0d8] mb-1.5" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                        <span class="mercedes-wordmark text-xs font-bold text-white">24/7 SUPPORT</span>
+                        <span class="text-[10px] text-sky-300 mt-0.5">Official Telegram Desk</span>
+                    </div>
+                </div>
+                <div id="carouselDots" class="absolute bottom-2.5 left-0 right-0 flex items-center justify-center gap-1.5">
+                    <span data-slide="0" class="dot w-2.5 h-2.5 rounded-full bg-white shadow cursor-pointer"></span>
+                    <span data-slide="1" class="dot w-2 h-2 rounded-full bg-white/50 cursor-pointer"></span>
+                    <span data-slide="2" class="dot w-2 h-2 rounded-full bg-white/50 cursor-pointer"></span>
+                    <span data-slide="3" class="dot w-2 h-2 rounded-full bg-white/50 cursor-pointer"></span>
+                    <span data-slide="4" class="dot w-2 h-2 rounded-full bg-white/50 cursor-pointer"></span>
+                </div>
+            </div>
+
+            <!-- Countdown -->
+            <div class="bg-white rounded-2xl card-shadow px-4 py-3 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-slate-800">Daily Reset (EAT)</div>
+                    <div class="text-[10px] text-slate-400">Next payout cycle countdown</div>
+                </div>
+                <div class="flex items-center gap-1 font-mono text-xs font-bold text-white">
+                    <span id="cd-h1" class="w-6 h-7 rounded-md bg-[#14171c] flex items-center justify-center">0</span>
+                    <span id="cd-h2" class="w-6 h-7 rounded-md bg-[#14171c] flex items-center justify-center">0</span>
+                    <span class="text-slate-500">:</span>
+                    <span id="cd-m1" class="w-6 h-7 rounded-md bg-[#14171c] flex items-center justify-center">0</span>
+                    <span id="cd-m2" class="w-6 h-7 rounded-md bg-[#14171c] flex items-center justify-center">0</span>
+                    <span class="text-slate-500">:</span>
+                    <span id="cd-s1" class="w-6 h-7 rounded-md bg-[#14171c] flex items-center justify-center">0</span>
+                    <span id="cd-s2" class="w-6 h-7 rounded-md bg-[#14171c] flex items-center justify-center">0</span>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="bg-white rounded-2xl card-shadow py-4 px-2 grid grid-cols-4 gap-1">
+                <button type="button" data-qa="recharge" class="qa-btn flex flex-col items-center justify-center gap-2 py-1 cursor-pointer">
+                    <div class="w-12 h-12 rounded-2xl bg-[#eaf2ff] flex items-center justify-center text-[#1d6ff2]"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12l4 6-10 12L2 9l4-6z"/></svg></div>
+                    <span class="text-xs font-medium text-slate-700">Recharge</span>
+                </button>
+                <button type="button" data-qa="withdraw" class="qa-btn flex flex-col items-center justify-center gap-2 py-1 cursor-pointer">
+                    <div class="w-12 h-12 rounded-2xl bg-[#fff4e5] flex items-center justify-center text-[#f59e0b]"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg></div>
+                    <span class="text-xs font-medium text-slate-700">Withdraw</span>
+                </button>
+                <button type="button" data-qa="support" class="qa-btn flex flex-col items-center justify-center gap-2 py-1 cursor-pointer">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg></div>
+                    <span class="text-xs font-medium text-slate-700">Support</span>
+                </button>
+                <button type="button" id="reopenNoticeBtn" class="flex flex-col items-center justify-center gap-2 py-1 cursor-pointer">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-700"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg></div>
+                    <span class="text-xs font-medium text-slate-700">Notice</span>
+                </button>
+            </div>
+
+            <!-- Products List -->
+            <div id="homeProductsList" class="flex flex-col gap-3"></div>
+        </section>
+
+        <!-- PRODUCTS (PURCHASED) -->
+        <section id="page-products" class="page-view hidden flex-col gap-3.5">
+            <div class="mercedes-hero rounded-2xl p-5 text-white card-shadow grid grid-cols-2 gap-3 text-center">
+                <div>
+                    <div class="text-[11px] text-slate-300">Active Orders</div>
+                    <div id="productsTodayIncome" class="text-xl font-extrabold mt-1">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-300">Total Income</div>
+                    <div id="productsTotalIncome" class="text-xl font-extrabold mt-1">ETB 0.00</div>
+                </div>
+            </div>
+            <div id="purchasedProductsList" class="flex flex-col gap-3"></div>
+        </section>
+
+        <!-- TEAM -->
+        <section id="page-team" class="page-view hidden flex-col gap-3.5">
+            <div class="mercedes-hero rounded-2xl p-5 text-white card-shadow flex justify-between items-center">
+                <div>
+                    <div class="text-[11px] text-slate-300">Total Team</div>
+                    <div id="teamTotalCount" class="text-2xl font-extrabold">0</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[11px] text-slate-300">Total Commission</div>
+                    <div id="teamTotalComm" class="text-lg font-extrabold text-sky-300">ETB 0.00</div>
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-team-lv="1" data-rate="25%" class="team-tab py-3 rounded-xl text-sm font-semibold bg-[#14171c] text-white cursor-pointer">Lv1</button>
+                <button type="button" data-team-lv="2" data-rate="3%" class="team-tab py-3 rounded-xl text-sm font-semibold bg-[#f4f6fa] text-slate-600 cursor-pointer">Lv2</button>
+                <button type="button" data-team-lv="3" data-rate="2%" class="team-tab py-3 rounded-xl text-sm font-semibold bg-[#f4f6fa] text-slate-600 cursor-pointer">Lv3</button>
+            </div>
+            <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span id="teamBadge" class="px-2.5 py-1 rounded-full bg-[#eaf2ff] text-[#1d6ff2] text-xs font-bold">Lv1</span>
+                        <span id="teamLevelTitle" class="text-sm font-bold text-slate-800">Level 1</span>
+                    </div>
+                    <span id="teamRate" class="text-sm font-extrabold text-emerald-600">25%</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-slate-400">Members</div><div id="teamMembersVal" class="font-bold text-slate-800 mt-0.5">0</div></div>
+                    <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-slate-400">Deposited</div><div id="teamDepositedVal" class="font-bold text-slate-800 mt-0.5">0</div></div>
+                    <div class="bg-slate-50 rounded-xl p-2.5"><div class="text-slate-400">Earned</div><div id="teamEarnedVal" class="font-bold text-slate-800 mt-0.5">ETB 0.00</div></div>
+                </div>
+            </div>
+            <div id="teamUsersList" class="flex flex-col gap-2"></div>
+        </section>
+
+        <!-- SHARE -->
+        <section id="page-share" class="page-view hidden flex-col gap-3.5">
+            <div class="mercedes-hero rounded-2xl p-5 text-white card-shadow text-center">
+                <svg class="w-12 h-12 text-[#c8d0d8] mx-auto mb-2" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                <div class="text-xs text-slate-300">Your Referral Code</div>
+                <div id="shareCodeText" class="text-2xl font-extrabold tracking-widest mt-1">——</div>
+            </div>
+            <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-3">
+                <div class="text-xs font-bold text-slate-700">Invitation Link</div>
+                <div id="shareUrlText" class="p-3 rounded-xl bg-slate-50 text-xs text-slate-600 break-all">—</div>
+                <button type="button" id="copyShareUrlBtn" class="w-full py-3 rounded-xl bg-[#1d6ff2] text-white text-sm font-bold cursor-pointer">Copy Link</button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="shareTelegramBtn" class="py-2.5 rounded-xl bg-[#14171c] text-white text-xs font-bold cursor-pointer">Telegram</button>
+                    <button type="button" id="shareWhatsappBtn" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">WhatsApp</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ACCOUNT -->
+        <section id="page-account" class="page-view hidden flex-col gap-3.5">
+            <div class="mercedes-hero rounded-2xl p-5 text-white card-shadow">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <div id="accountUserId" class="text-base font-bold">—</div>
+                        <span id="accountBadge" class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">MEMBER</span>
+                    </div>
+                    <svg class="w-10 h-10 text-[#c8d0d8]" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="bg-white/10 rounded-xl p-3">
+                        <div class="text-[11px] text-slate-300">Balance (ETB)</div>
+                        <div id="accountBalanceVal" class="text-lg font-extrabold mt-0.5">0.00</div>
+                    </div>
+                    <div class="bg-white/10 rounded-xl p-3">
+                        <div class="text-[11px] text-slate-300">Total Earned (ETB)</div>
+                        <div id="accountIncomeVal" class="text-lg font-extrabold mt-0.5">0.00</div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl card-shadow divide-y divide-slate-100 overflow-hidden">
+                <button type="button" data-acc="bankCard" class="acc-item w-full px-4 py-3.5 flex items-center justify-between text-sm font-medium text-slate-700 cursor-pointer"><span>Bind Bank Card</span><span class="text-slate-400">›</span></button>
+                <button type="button" data-acc="ledger" class="acc-item w-full px-4 py-3.5 flex items-center justify-between text-sm font-medium text-slate-700 cursor-pointer"><span>Balance Detail</span><span class="text-slate-400">›</span></button>
+                <button type="button" data-acc="giftCode" class="acc-item w-full px-4 py-3.5 flex items-center justify-between text-sm font-medium text-slate-700 cursor-pointer"><span>Gift Code</span><span class="text-slate-400">›</span></button>
+                <button type="button" data-acc="messages" class="acc-item w-full px-4 py-3.5 flex items-center justify-between text-sm font-medium text-slate-700 cursor-pointer">
+                    <span>Notifications</span>
+                    <span class="flex items-center gap-2"><span id="notifBadge" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">0</span><span class="text-slate-400">›</span></span>
+                </button>
+                <button type="button" data-acc="register" class="acc-item w-full px-4 py-3.5 flex items-center justify-between text-sm font-medium text-slate-700 cursor-pointer"><span>Profile Settings</span><span class="text-slate-400">›</span></button>
+                <button type="button" data-acc="about" class="acc-item w-full px-4 py-3.5 flex items-center justify-between text-sm font-medium text-slate-700 cursor-pointer"><span>Customer Support</span><span class="text-slate-400">›</span></button>
+                <button type="button" id="accAdminBtn" data-acc="admin" class="acc-item hidden w-full px-4 py-3.5 flex items-center justify-between text-sm font-bold text-[#1d6ff2] cursor-pointer"><span>Admin Console</span><span>›</span></button>
+            </div>
+            <button type="button" id="logoutBtn" class="w-full py-3 rounded-2xl bg-white card-shadow text-rose-600 text-sm font-bold cursor-pointer">Close App</button>
+        </section>
+
+        <!-- DEPOSIT (3-STEP) -->
+        <section id="page-deposit" class="page-view hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+                <button type="button" data-back="page-home" class="back-nav px-3 py-1.5 rounded-xl bg-white card-shadow text-xs font-bold cursor-pointer">← Back</button>
+                <span class="text-sm font-bold text-slate-800">Deposit</span>
+                <span class="text-[10px] text-slate-400">Min: <span id="depMinHint">1,000</span></span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 bg-[#eaf2ff] p-1 rounded-full text-xs font-bold">
+                <div id="depPill1" class="py-2 rounded-full bg-[#1d6ff2] text-white text-center">1. Amount</div>
+                <div id="depPill2" class="py-2 rounded-full text-[#1d6ff2] text-center">2. Transfer</div>
+                <div id="depPill3" class="py-2 rounded-full text-[#1d6ff2] text-center">3. Done</div>
+            </div>
+            <div id="depStep1" class="flex flex-col gap-3">
+                <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-3">
+                    <div class="flex justify-between text-[11px] text-slate-400"><span>Order No</span><span id="depOrderNo" class="font-mono text-slate-700">—</span></div>
+                    <input id="depAmountInput" type="number" placeholder="Enter amount (ETB)" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold"/>
+                    <div class="grid grid-cols-4 gap-2 text-xs font-bold">
+                        <button type="button" data-preset="1000" class="dep-chip py-2 rounded-xl border border-slate-200 cursor-pointer">1,000</button>
+                        <button type="button" data-preset="3000" class="dep-chip py-2 rounded-xl border border-slate-200 cursor-pointer">3,000</button>
+                        <button type="button" data-preset="5000" class="dep-chip py-2 rounded-xl border border-slate-200 cursor-pointer">5,000</button>
+                        <button type="button" data-preset="10000" class="dep-chip py-2 rounded-xl border border-slate-200 cursor-pointer">10,000</button>
+                    </div>
+                </div>
+                <div id="depBankList" class="flex flex-col gap-2"></div>
+                <button type="button" id="depToStep2Btn" class="w-full py-3 rounded-2xl bg-[#1d6ff2] text-white text-sm font-bold cursor-pointer">Continue · ETB <span id="depCtaAmt">0.00</span></button>
+            </div>
+            <div id="depStep2" class="hidden flex-col gap-3">
+                <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-2.5 text-xs">
+                    <div class="flex justify-between"><span class="text-slate-400">Method</span><span id="depStep2BankLabel" class="font-bold text-slate-800">—</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Amount</span><span class="font-bold text-[#1d6ff2]">ETB <span id="depStep2Amt">0.00</span></span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Expires In</span><span id="depTimer" class="font-mono font-bold text-rose-600">15:00</span></div>
+                    <hr class="border-slate-100"/>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">Account Name</span><span class="flex items-center gap-2"><span id="depHolder" class="font-bold">—</span><button type="button" data-copy="depHolder" class="copy-el text-[#1d6ff2] font-bold cursor-pointer">Copy</button></span></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-400">Account Number</span><span class="flex items-center gap-2"><span id="depAccount" class="font-mono font-bold">—</span><button type="button" data-copy="depAccount" class="copy-el text-[#1d6ff2] font-bold cursor-pointer">Copy</button></span></div>
+                </div>
+                <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-2.5">
+                    <input id="depSender" type="text" placeholder="Your sender phone / account" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"/>
+                    <textarea id="depTxId" rows="3" placeholder="Paste payment confirmation SMS or Tx ID" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"></textarea>
+                    <button type="button" id="depSubmitProofBtn" class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold cursor-pointer">Submit Deposit Proof</button>
+                </div>
+            </div>
+            <div id="depStep3" class="hidden flex-col gap-3">
+                <div class="bg-white rounded-2xl card-shadow p-6 text-center flex flex-col gap-2">
+                    <div class="text-lg font-extrabold text-emerald-600">Deposit Submitted</div>
+                    <div class="text-xs text-slate-500">Order: <span id="depDoneOrder" class="font-mono font-bold">—</span></div>
+                    <div id="depDoneAmt" class="text-xl font-extrabold text-slate-900">ETB 0.00</div>
+                    <button type="button" id="depNewBtn" class="mt-2 py-2.5 rounded-xl bg-[#1d6ff2] text-white text-xs font-bold cursor-pointer">New Deposit</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- WITHDRAW -->
+        <section id="page-withdraw" class="page-view hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+                <button type="button" data-back="page-home" class="back-nav px-3 py-1.5 rounded-xl bg-white card-shadow text-xs font-bold cursor-pointer">← Back</button>
+                <span class="text-sm font-bold text-slate-800">Withdraw</span>
+                <button type="button" id="openWithdrawHistoryBtn" class="text-xs font-bold text-[#1d6ff2] cursor-pointer">History</button>
+            </div>
+            <div class="mercedes-hero rounded-2xl p-4 text-white card-shadow flex justify-between items-center">
+                <div><div class="text-[11px] text-slate-300">Available Balance</div><div id="wdBalanceText" class="text-xl font-extrabold">ETB 0.00</div></div>
+                <div class="text-[11px] text-slate-300">Min: <span id="wdMinHint">500</span> ETB</div>
+            </div>
+            <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-2 text-xs">
+                <div class="flex justify-between"><span class="text-slate-400">Name</span><span id="wdBoundName" class="font-bold">Not set</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Bank</span><span id="wdBoundBank" class="font-bold uppercase">telebirr</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Account</span><span id="wdBoundAccount" class="font-mono font-bold">Not set</span></div>
+                <button type="button" id="openBankSheetBtn" class="mt-1 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Change Bank Account</button>
+            </div>
+            <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-3">
+                <input id="wdAmountInput" type="number" placeholder="Enter withdrawal amount (ETB)" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold"/>
+                <div id="wdFeeText" class="text-xs text-slate-500">Total deducted (incl. 10% fee): <span class="font-bold text-slate-800">ETB 0.00</span></div>
+                <button type="button" id="wdSubmitBtn" class="w-full py-3 rounded-xl bg-[#1d6ff2] text-white text-sm font-bold cursor-pointer">Withdraw ETB <span id="wdBtnAmt">0.00</span></button>
+            </div>
+        </section>
+
+        <!-- WITHDRAW RECORDS -->
+        <section id="page-withdraw-record" class="page-view hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+                <button type="button" data-back="page-withdraw" class="back-nav px-3 py-1.5 rounded-xl bg-white card-shadow text-xs font-bold cursor-pointer">← Back</button>
+                <span class="text-sm font-bold text-slate-800">Records (<span id="wrCount">0</span>)</span>
+                <span class="text-xs font-bold text-[#1d6ff2]">ETB <span id="wrBalance">0.00</span></span>
+            </div>
+            <div id="withdrawRecordsList" class="flex flex-col gap-2.5"></div>
+        </section>
+
+        <!-- GIFT CODE -->
+        <section id="page-gift" class="page-view hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+                <button type="button" data-back="page-account" class="back-nav px-3 py-1.5 rounded-xl bg-white card-shadow text-xs font-bold cursor-pointer">← Back</button>
+                <span class="text-sm font-bold text-slate-800">Gift Code</span>
+                <span class="w-10"></span>
+            </div>
+            <div class="bg-white rounded-2xl card-shadow p-5 flex flex-col gap-3">
+                <input id="giftCodeInput" type="text" placeholder="Enter gift code" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold uppercase"/>
+                <button type="button" id="redeemGiftBtn" class="w-full py-3 rounded-xl bg-[#1d6ff2] text-white text-sm font-bold cursor-pointer">Redeem Code</button>
+                <div id="giftResultText" class="text-xs text-center text-slate-500"></div>
+            </div>
+        </section>
+
+        <!-- PROFILE / REGISTER -->
+        <section id="page-register" class="page-view hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+                <button type="button" data-back="page-account" class="back-nav px-3 py-1.5 rounded-xl bg-white card-shadow text-xs font-bold cursor-pointer">← Back</button>
+                <span class="text-sm font-bold text-slate-800">Profile Settings</span>
+                <span class="w-10"></span>
+            </div>
+            <form id="registerForm" class="bg-white rounded-2xl card-shadow p-5 flex flex-col gap-3">
+                <input id="regName" type="text" placeholder="Full Name" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"/>
+                <input id="regPhone" type="tel" placeholder="Phone Number" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"/>
+                <button type="submit" class="w-full py-3 rounded-xl bg-[#1d6ff2] text-white text-sm font-bold cursor-pointer">Save Profile</button>
+            </form>
+        </section>
+
+        <!-- ADMIN CONSOLE -->
+        <section id="page-admin" class="page-view hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+                <button type="button" data-back="page-account" class="back-nav px-3 py-1.5 rounded-xl bg-white card-shadow text-xs font-bold cursor-pointer">← Back</button>
+                <span class="text-sm font-bold text-slate-800">Admin Console</span>
+                <span class="w-10"></span>
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+                <button type="button" data-at="overview" onclick="admTab('overview')" class="adm-tab adm-tab-active px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Overview</button>
+                <button type="button" data-at="deposits" onclick="admTab('deposits')" class="adm-tab px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Deposits</button>
+                <button type="button" data-at="withdrawals" onclick="admTab('withdrawals')" class="adm-tab px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Withdrawals</button>
+                <button type="button" data-at="users" onclick="admTab('users')" class="adm-tab px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Users</button>
+                <button type="button" data-at="products" onclick="admTab('products')" class="adm-tab px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Products</button>
+                <button type="button" data-at="codes" onclick="admTab('codes')" class="adm-tab px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Codes</button>
+                <button type="button" data-at="settings" onclick="admTab('settings')" class="adm-tab px-3 py-1.5 rounded-xl bg-white text-xs font-bold cursor-pointer">Settings</button>
+            </div>
+            <div id="admBody" class="flex flex-col gap-2.5"></div>
+        </section>
+
+    </main>
+
+    <!-- BOTTOM NAV -->
+    <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 z-40">
+        <div class="max-w-[480px] mx-auto grid grid-cols-5 h-16">
+            <button type="button" data-page="page-home" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-[#1d6ff2] cursor-pointer"><span class="text-[11px] font-semibold">Home</span></button>
+            <button type="button" data-page="page-products" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-400 cursor-pointer"><span class="text-[11px] font-semibold">Orders</span></button>
+            <button type="button" data-page="page-team" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-400 cursor-pointer"><span class="text-[11px] font-semibold">Team</span></button>
+            <button type="button" data-page="page-share" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-400 cursor-pointer"><span class="text-[11px] font-semibold">Share</span></button>
+            <button type="button" data-page="page-account" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-400 cursor-pointer"><span class="text-[11px] font-semibold">Account</span></button>
+        </div>
+    </nav>
+
+    <!-- WELCOME MODAL -->
+    <div id="welcomeModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
+        <div id="welcomeBackdrop" class="absolute inset-0 bg-black/65 opacity-0 transition-opacity"></div>
+        <div id="welcomePanel" class="relative bg-white rounded-3xl p-5 w-full max-w-sm opacity-0 scale-95 transition-all text-center flex flex-col gap-3">
+            <div id="welcomeBrand" class="mercedes-wordmark text-base font-bold text-[#14171c]">MERCEDES-BENZ</div>
+            <p class="text-xs text-slate-500">Welcome to the Mercedes-Benz investment Mini App.</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="welcomeTelegramBtn" class="py-2.5 rounded-xl bg-[#1d6ff2] text-white text-xs font-bold cursor-pointer">Support</button>
+                <button type="button" id="welcomeCloseBtn" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INFO MODAL -->
+    <div id="infoModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
+        <div id="infoBackdrop" class="absolute inset-0 bg-black/65 opacity-0 transition-opacity"></div>
+        <div id="infoPanel" class="relative bg-white rounded-3xl p-5 w-full max-w-sm max-h-[80vh] flex flex-col gap-3 opacity-0 scale-95 transition-all">
+            <div class="flex justify-between items-center">
+                <h3 id="infoModalTitle" class="text-sm font-bold text-slate-900">Info</h3>
+                <button type="button" id="infoCloseBtn" class="text-xs font-bold text-slate-500 cursor-pointer">Close</button>
+            </div>
+            <div id="infoModalBody" class="overflow-y-auto text-xs text-slate-600 flex flex-col gap-1"></div>
+        </div>
+    </div>
+
+    <!-- BUY MODAL -->
+    <div id="buyModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
+        <div id="buyBackdrop" class="absolute inset-0 bg-black/65 opacity-0 transition-opacity"></div>
+        <div id="buyPanel" class="relative bg-white rounded-3xl p-5 w-full max-w-sm opacity-0 scale-95 transition-all flex flex-col gap-3 text-center">
+            <h3 id="buyTitle" class="text-base font-bold text-slate-900">Confirm Purchase</h3>
+            <p id="buyDesc" class="text-xs text-slate-500"></p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="buyCancelBtn" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">Cancel</button>
+                <button type="button" id="buyConfirmBtn" class="py-2.5 rounded-xl bg-[#1d6ff2] text-white text-xs font-bold cursor-pointer">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BANK BOTTOM SHEET -->
+    <div id="bankSheet" class="hidden fixed inset-0 z-50 items-end justify-center">
+        <div id="bankSheetBackdrop" class="absolute inset-0 bg-black/65 opacity-0 transition-opacity"></div>
+        <div id="bankSheetPanel" class="relative w-full max-w-[480px] bg-[#14171c] text-white rounded-t-3xl p-5 translate-y-full transition-transform flex flex-col gap-3">
+            <div class="text-sm font-bold">Bind Bank Account</div>
+            <input id="sheetNameInput" type="text" placeholder="Account Holder Name" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs text-white"/>
+            <input id="sheetAccountInput" type="text" placeholder="Account / Phone Number" class="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs text-white"/>
+            <div id="bankSheetList" class="flex flex-col divide-y divide-white/10 rounded-xl overflow-hidden border border-white/10"></div>
+            <button type="button" id="saveBankSheetBtn" class="w-full py-3 rounded-xl bg-[#1d6ff2] text-white text-sm font-bold cursor-pointer">Save Bank Card</button>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-[#14171c] text-white text-xs font-semibold shadow-lg opacity-0 pointer-events-none transition-opacity"></div>
+
+    <script>
+
+        const tg = window.Telegram && window.Telegram.WebApp;
+        const BOT = new URLSearchParams(location.search).get('b') || new URLSearchParams(location.search).get('bot');
+        const API_BASE = 'https://gmae-production-90b6f4b7.up.railway.app';
+        const API = API_BASE + '/api/mini/' + BOT + '/invest';
+
+        let CU = null, SET = {}, LIMITS = { min_deposit: 1000, min_withdraw: 500, fee_rate: 0.1 };
+        let PRODS = [], ORDERS = [], TXS = [], REF_LINK = '', REF_STATS = null, NOTIFS = [];
+        let boundBank = localStorage.getItem('mb_bank') || 'telebirr';
+        let boundName = localStorage.getItem('mb_bname') || '';
+        let boundAccount = localStorage.getItem('mb_bacc') || '';
+        let pendingBuy = null, toastTimer = null, depOrder = 'ET' + Date.now(), depBank = 'telebirr', depTimerSec = 900, depInterval = null;
+
+        async function api(path, opts = {}) {
+            const h = { 'Content-Type': 'application/json', 'Authorization': 'tma ' + (tg ? tg.initData : '') };
+            return fetch(API + path, { ...opts, headers: { ...h, ...(opts.headers || {}) } });
+        }
+        function fmt(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'; }
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 2400);
+        }
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => showToast('Copied!')).catch(() => showToast(text));
+        }
+        function openSupport() {
+            const sup = String(SET.support || '').trim().replace(/^https?:\/\/t\.me\//, '').replace(/^@/, '');
+            if (!sup) return showToast('Support link not configured');
+            const url = 'https://t.me/' + sup;
+            if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+        }
+
+        // --- Init Telegram & Backend ---
+        window.addEventListener('DOMContentLoaded', async () => {
+            if (!tg || !tg.initData || !BOT) {
+                showToast('Open inside Telegram bot (?b=BOT_ID)');
+                return;
+            }
+            tg.ready(); tg.expand();
+            try {
+                const sp = (tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+                const r = await api('/me' + (sp ? '?ref=' + encodeURIComponent(sp) : ''));
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.error || 'Auth failed');
+                CU = d.user; SET = d.settings || {}; if (d.limits) LIMITS = d.limits;
+                if (!boundName) boundName = CU.name || '';
+                if (!boundAccount) boundAccount = CU.phone_number || '';
+                if (SET.brand_name) {
+                    document.title = SET.brand_name;
+                    document.getElementById('heroBrand').textContent = SET.brand_name.toUpperCase();
+                    document.getElementById('welcomeBrand').textContent = SET.brand_name;
+                }
+                document.getElementById('depMinHint').textContent = LIMITS.min_deposit.toLocaleString();
+                document.getElementById('wdMinHint').textContent = LIMITS.min_withdraw.toLocaleString();
+                document.getElementById('regName').value = CU.name || '';
+                document.getElementById('regPhone').value = CU.phone_number || '';
+                if (CU.role === 'admin') document.getElementById('accAdminBtn').classList.remove('hidden');
+                await Promise.all([loadProds(), loadOrders(), loadTxs(), loadReferral(), loadNotifications()]);
+                renderAll();
+                renderDepBanks();
+            } catch (e) { showToast(e.message); }
+        });
+
+        async function refreshMe() {
+            try {
+                const r = await api('/me'); const d = await r.json();
+                if (r.ok && d.user) { CU = d.user; renderAll(); }
+            } catch {}
+        }
+        async function loadProds() { try { const d = await (await api('/products')).json(); PRODS = d.products || []; } catch {} }
+        async function loadOrders() { try { const d = await (await api('/orders/mine')).json(); ORDERS = d.orders || []; } catch {} }
+        async function loadTxs() { try { const d = await (await api('/transactions/mine')).json(); TXS = d.transactions || []; } catch {} }
+        async function loadReferral() {
+            try {
+                const d = await (await api('/referral/stats')).json();
+                REF_STATS = d; REF_LINK = d.link || '';
+            } catch {}
+        }
+        async function loadNotifications() {
+            try {
+                const d = await (await api('/notifications/mine')).json();
+                NOTIFS = d.notifications || [];
+                const unread = NOTIFS.filter(n => !n.is_read).length;
+                const b = document.getElementById('notifBadge');
+                b.textContent = unread; b.classList.toggle('hidden', unread === 0);
+            } catch {}
+        }
+
+        // --- Routing ---
+        const mainTabs = ['page-home', 'page-products', 'page-team', 'page-share', 'page-account'];
+        function showPage(pageId) {
+            document.querySelectorAll('.page-view').forEach(v => {
+                const on = v.id === pageId;
+                v.classList.toggle('hidden', !on);
+                v.classList.toggle('flex', on);
+            });
+            document.getElementById('bottomNav').classList.toggle('hidden', !mainTabs.includes(pageId));
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const on = btn.getAttribute('data-page') === pageId;
+                btn.classList.toggle('text-[#1d6ff2]', on);
+                btn.classList.toggle('text-slate-400', !on);
+            });
+            if (pageId === 'page-admin') admTab('overview');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            renderAll();
+        }
+        document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => showPage(b.getAttribute('data-page'))));
+        document.querySelectorAll('.back-nav').forEach(b => b.addEventListener('click', () => showPage(b.getAttribute('data-back'))));
+
+        // --- Render UI from Live Server State ---
+        function renderAll() {
+            const hl = document.getElementById('homeProductsList');
+            if (!PRODS.length) {
+                hl.innerHTML = '<div class="bg-white rounded-2xl card-shadow p-6 text-center text-xs text-slate-400">No products available.</div>';
+            } else {
+                hl.innerHTML = PRODS.map(p => {
+                    const per = +(p.price * p.daily_return_pct / 100).toFixed(2);
+                    const total = +(per * p.duration_days).toFixed(2);
+                    return `<article class="bg-white rounded-2xl card-shadow p-3.5 grid grid-cols-12 gap-3.5 items-stretch">
+                        <div class="col-span-5 relative rounded-xl overflow-hidden mercedes-hero min-h-[155px] flex flex-col items-center justify-center p-2">
+                            <svg class="w-12 h-12 text-[#c8d0d8] mb-1.5" viewBox="0 0 200 200"><use href="#mb-star"/></svg>
+                            <span class="mercedes-wordmark text-[9px] text-amber-200 font-bold text-center">${esc(p.payout_period || 'DAILY').toUpperCase()}</span>
+                        </div>
+                        <div class="col-span-7 flex flex-col justify-between">
+                            <h3 class="text-[15px] font-bold text-[#1d6ff2] text-center leading-tight mb-2">${esc(p.name)}</h3>
+                            <div class="grid grid-cols-2 gap-y-2 gap-x-2 text-center mb-3">
+                                <div><div class="text-[11px] text-slate-400">Price</div><div class="text-sm font-bold text-slate-800">ETB ${fmt(p.price)}</div></div>
+                                <div><div class="text-[11px] text-slate-400">Return</div><div class="text-sm font-bold text-slate-800">${p.daily_return_pct}%</div></div>
+                                <div><div class="text-[11px] text-slate-400">Payouts</div><div class="text-sm font-bold text-slate-800">${p.duration_days}x</div></div>
+                                <div><div class="text-[11px] text-slate-400">Total</div><div class="text-sm font-bold text-slate-800">ETB ${fmt(total)}</div></div>
+                            </div>
+                            <button type="button" onclick="openBuy('${p.id}')" class="w-full py-2.5 rounded-full bg-gradient-to-r from-[#14171c] to-[#1d6ff2] text-white text-sm font-bold shadow cursor-pointer active:scale-95">BUY</button>
+                        </div>
+                    </article>`;
+                }).join('');
+            }
+
+            const earn = ORDERS.reduce((s, o) => s + Number(o.total_earned || 0), 0);
+            document.getElementById('productsTodayIncome').textContent = ORDERS.filter(o => o.status === 'active').length;
+            document.getElementById('productsTotalIncome').textContent = `ETB ${fmt(earn)}`;
+            const pl = document.getElementById('purchasedProductsList');
+            pl.innerHTML = ORDERS.length ? ORDERS.map(o => `
+                <div class="bg-white rounded-2xl card-shadow p-4 flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-bold text-slate-900">${esc(o.product_name || 'Product')}</div>
+                        <div class="text-[11px] text-slate-400">${o.days_earned || 0}/${o.duration_days || 1} payouts · Earned ETB ${fmt(o.total_earned || 0)}</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">${esc(o.status || 'active')}</span>
+                </div>`).join('') : '<div class="bg-white rounded-2xl card-shadow p-6 text-center"><div class="text-base font-bold text-[#1d6ff2]">No records</div><div class="text-xs text-slate-400 mt-1">Buy your first product to start earning</div></div>';
+
+            if (CU) {
+                document.getElementById('accountUserId').textContent = CU.name || CU.phone || '—';
+                document.getElementById('accountBadge').textContent = CU.role === 'admin' ? 'ADMIN' : 'MEMBER';
+                document.getElementById('accountBalanceVal').textContent = fmt(CU.balance || 0);
+                document.getElementById('accountIncomeVal').textContent = fmt(earn);
+                document.getElementById('wdBalanceText').textContent = `ETB ${fmt(CU.balance || 0)}`;
+                document.getElementById('wrBalance').textContent = fmt(CU.balance || 0);
+            }
+            document.getElementById('wdBoundName').textContent = boundName || 'Not set';
+            document.getElementById('wdBoundBank').textContent = boundBank;
+            document.getElementById('wdBoundAccount').textContent = boundAccount || 'Not set';
+
+            if (REF_STATS) {
+                document.getElementById('teamTotalCount').textContent = REF_STATS.total_referrals || 0;
+                document.getElementById('teamTotalComm').textContent = `ETB ${fmt(REF_STATS.referral_earnings || 0)}`;
+                document.getElementById('teamMembersVal').textContent = REF_STATS.total_referrals || 0;
+                document.getElementById('teamDepositedVal').textContent = REF_STATS.total_deposited || 0;
+                document.getElementById('teamEarnedVal').textContent = `ETB ${fmt(REF_STATS.referral_earnings || 0)}`;
+                document.getElementById('shareCodeText').textContent = REF_STATS.referral_code || '——';
+                document.getElementById('shareUrlText').textContent = REF_LINK || REF_STATS.referral_code || '—';
+                const u = REF_STATS.referred_users || [];
+                document.getElementById('teamUsersList').innerHTML = u.map(x => `<div class="bg-white rounded-2xl card-shadow px-4 py-3 flex justify-between text-xs"><span class="font-bold text-slate-800">${esc(x.name)}</span><span class="${x.has_recharged ? 'text-emerald-600' : 'text-amber-600'} font-bold">${x.has_recharged ? 'Deposited' : 'Pending'}</span></div>`).join('');
+            }
+
+            document.getElementById('wrCount').textContent = String(TXS.length);
+            const wl = document.getElementById('withdrawRecordsList');
+            wl.innerHTML = TXS.length ? TXS.map(t => {
+                const pos = Number(t.amount) >= 0;
+                return `<article class="relative bg-white rounded-2xl card-shadow overflow-hidden pl-1.5">
+                    <span class="absolute left-0 top-0 bottom-0 w-1.5 ${pos ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                    <div class="p-4 flex justify-between items-center text-xs">
+                        <div><div class="font-bold text-slate-800">${esc(t.description || t.type)}</div><div class="text-slate-400">${fmtDate(t.created_at)}</div></div>
+                        <span class="text-base font-extrabold ${pos ? 'text-emerald-600' : 'text-rose-600'}">${pos ? '+' : '-'}${fmt(Math.abs(t.amount))}</span>
+                    </div></article>`;
+            }).join('') : '<div class="bg-white rounded-2xl card-shadow p-6 text-center text-xs text-slate-400">No transactions yet.</div>';
+        }
+
+        // --- Carousel & Countdown ---
+        let slideIdx = 0;
+        const track = document.getElementById('carouselTrack'), dots = document.querySelectorAll('#carouselDots .dot');
+        function setSlide(i) {
+            slideIdx = (i + 5) % 5;
+            track.style.transform = `translateX(-${slideIdx * 100}%)`;
+            dots.forEach((d, idx) => d.className = idx === slideIdx ? 'dot w-2.5 h-2.5 rounded-full bg-white shadow cursor-pointer' : 'dot w-2 h-2 rounded-full bg-white/50 cursor-pointer');
+        }
+        dots.forEach(d => d.addEventListener('click', () => setSlide(Number(d.getAttribute('data-slide')))));
+        setInterval(() => setSlide(slideIdx + 1), 4500);
+
+        setInterval(() => {
+            const now = new Date(), eth = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 3 * 3600000);
+            const mid = new Date(eth); mid.setHours(24, 0, 0, 0);
+            const diff = Math.max(0, Math.floor((mid - eth) / 1000));
+            const s = String(Math.floor(diff / 3600)).padStart(2, '0') + String(Math.floor((diff % 3600) / 60)).padStart(2, '0') + String(diff % 60).padStart(2, '0');
+            ['h1', 'h2', 'm1', 'm2', 's1', 's2'].forEach((k, i) => document.getElementById('cd-' + k).textContent = s[i]);
+        }, 1000);
+
+        // --- Modals ---
+        function openModal(m, b, p) {
+            const mel = document.getElementById(m); mel.classList.remove('hidden'); mel.classList.add('flex');
+            requestAnimationFrame(() => {
+                document.getElementById(b).classList.replace('opacity-0', 'opacity-100');
+                document.getElementById(p).classList.remove('opacity-0', 'scale-95');
+                document.getElementById(p).classList.add('opacity-100', 'scale-100');
+            });
+        }
+        function closeModal(m, b, p) {
+            document.getElementById(b).classList.replace('opacity-100', 'opacity-0');
+            document.getElementById(p).classList.replace('opacity-100', 'opacity-0');
+            setTimeout(() => { const mel = document.getElementById(m); mel.classList.add('hidden'); mel.classList.remove('flex'); }, 220);
+        }
+        document.getElementById('welcomeCloseBtn').addEventListener('click', () => closeModal('welcomeModal', 'welcomeBackdrop', 'welcomePanel'));
+        document.getElementById('welcomeBackdrop').addEventListener('click', () => closeModal('welcomeModal', 'welcomeBackdrop', 'welcomePanel'));
+        document.getElementById('welcomeTelegramBtn').addEventListener('click', openSupport);
+        document.getElementById('reopenNoticeBtn').addEventListener('click', () => openModal('welcomeModal', 'welcomeBackdrop', 'welcomePanel'));
+        document.getElementById('infoCloseBtn').addEventListener('click', () => closeModal('infoModal', 'infoBackdrop', 'infoPanel'));
+        document.getElementById('infoBackdrop').addEventListener('click', () => closeModal('infoModal', 'infoBackdrop', 'infoPanel'));
+
+        // --- Quick Actions ---
+        document.querySelectorAll('.qa-btn').forEach(btn => btn.addEventListener('click', () => {
+            const qa = btn.getAttribute('data-qa');
+            if (qa === 'recharge') showPage('page-deposit');
+            else if (qa === 'withdraw') showPage('page-withdraw');
+            else openSupport();
+        }));
+
+        // --- Buy Product ---
+        function openBuy(id) {
+            const p = PRODS.find(x => x.id === id); if (!p) return; pendingBuy = p;
+            document.getElementById('buyTitle').textContent = p.name;
+            document.getElementById('buyDesc').textContent = `Price: ETB ${fmt(p.price)} · Balance: ETB ${fmt(CU ? CU.balance : 0)}`;
+            openModal('buyModal', 'buyBackdrop', 'buyPanel');
+        }
+        document.getElementById('buyCancelBtn').addEventListener('click', () => closeModal('buyModal', 'buyBackdrop', 'buyPanel'));
+        document.getElementById('buyConfirmBtn').addEventListener('click', async () => {
+            if (!pendingBuy) return;
+            try {
+                const r = await api('/orders', { method: 'POST', body: JSON.stringify({ product_id: pendingBuy.id }) });
+                const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Purchase failed');
+                closeModal('buyModal', 'buyBackdrop', 'buyPanel');
+                await Promise.all([refreshMe(), loadOrders(), loadTxs()]);
+                renderAll(); showToast('Product purchased!');
+            } catch (e) { showToast(e.message); }
+        });
+
+        // --- Team & Share ---
+        document.querySelectorAll('.team-tab').forEach(tab => tab.addEventListener('click', () => {
+            document.getElementById('teamBadge').textContent = 'Lv' + tab.getAttribute('data-team-lv');
+            document.getElementById('teamLevelTitle').textContent = 'Level ' + tab.getAttribute('data-team-lv');
+            document.getElementById('teamRate').textContent = tab.getAttribute('data-rate');
+            document.querySelectorAll('.team-tab').forEach(t => t.className = t === tab ? 'team-tab py-3 rounded-xl text-sm font-semibold bg-[#14171c] text-white cursor-pointer' : 'team-tab py-3 rounded-xl text-sm font-semibold bg-[#f4f6fa] text-slate-600 cursor-pointer');
+        }));
+        document.getElementById('copyShareUrlBtn').addEventListener('click', () => copyToClipboard(document.getElementById('shareUrlText').textContent));
+        document.getElementById('shareTelegramBtn').addEventListener('click', () => {
+            if (tg && tg.openTelegramLink && REF_LINK) tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(REF_LINK));
+            else copyToClipboard(REF_LINK);
+        });
+        document.getElementById('shareWhatsappBtn').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(REF_LINK || ''), '_blank'));
+
+        // --- Account Menu ---
+        document.querySelectorAll('.acc-item').forEach(btn => btn.addEventListener('click', async () => {
+            const act = btn.getAttribute('data-acc');
+            if (act === 'bankCard') openBankSheet();
+            else if (act === 'giftCode') showPage('page-gift');
+            else if (act === 'register') showPage('page-register');
+            else if (act === 'admin') showPage('page-admin');
+            else if (act === 'about') openSupport();
+            else if (act === 'ledger') {
+                document.getElementById('infoModalTitle').textContent = 'Balance Detail';
+                document.getElementById('infoModalBody').innerHTML = TXS.length ? TXS.map(t => `<div class="flex justify-between py-2 border-b border-slate-100"><div><div class="font-semibold text-slate-800">${esc(t.description || t.type)}</div><div class="text-[10px] text-slate-400">${fmtDate(t.created_at)}</div></div><span class="font-bold ${Number(t.amount) >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmt(t.amount)}</span></div>`).join('') : '<p>No transactions yet.</p>';
+                openModal('infoModal', 'infoBackdrop', 'infoPanel');
+            } else if (act === 'messages') {
+                document.getElementById('infoModalTitle').textContent = 'Notifications';
+                document.getElementById('infoModalBody').innerHTML = NOTIFS.length ? NOTIFS.map(n => `<div class="py-2 border-b border-slate-100"><div class="font-bold text-slate-800">${esc(n.title || 'Notice')}</div><div>${esc(n.message || '')}</div></div>`).join('') : '<p>No notifications.</p>';
+                openModal('infoModal', 'infoBackdrop', 'infoPanel');
+                try { await api('/notifications/read-all', { method: 'PUT' }); document.getElementById('notifBadge').classList.add('hidden'); } catch {}
+            }
+        }));
+        document.getElementById('logoutBtn').addEventListener('click', () => { if (tg && tg.close) tg.close(); });
+
+        // --- Profile Update ---
+        document.getElementById('registerForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value.trim();
+            const phone = document.getElementById('regPhone').value.trim();
+            if (!name || !phone) return showToast('Enter name and phone');
+            try {
+                const r = await api('/auth/profile', { method: 'PUT', body: JSON.stringify({ name, phone }) });
+                const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Failed');
+                CU.name = name; CU.phone_number = phone; renderAll();
+                showToast('Profile saved'); showPage('page-account');
+            } catch (err) { showToast(err.message); }
+        });
+
+        // --- Deposit 3-Step ---
+        const depBanks = [
+            { id: 'telebirr', label: 'TeleBirr' },
+            { id: 'cbebirr', label: 'CBE Birr' },
+            { id: 'cbe', label: 'CBE Bank' },
+            { id: 'awash', label: 'Awash Bank' }
+        ];
+        function renderDepBanks() {
+            document.getElementById('depOrderNo').textContent = depOrder;
+            document.getElementById('depBankList').innerHTML = depBanks.map(b => {
+                const active = b.id === depBank;
+                return `<button type="button" onclick="depBank='${b.id}';renderDepBanks()" class="${active ? 'bank-card-active' : 'bg-white border-transparent card-shadow'} w-full rounded-2xl border-2 p-3.5 flex items-center justify-between text-left cursor-pointer">
+                    <div><div class="text-sm font-bold text-slate-900">${b.label}</div><div class="text-[11px] text-slate-400">Manual transfer via ${b.label}</div></div>
+                    <span class="w-5 h-5 rounded-full border-2 ${active ? 'border-[#1d6ff2]' : 'border-slate-300'} flex items-center justify-center">${active ? '<span class="w-2.5 h-2.5 rounded-full bg-[#1d6ff2]"></span>' : ''}</span>
+                </button>`;
+            }).join('');
+        }
+        document.querySelectorAll('.dep-chip').forEach(ch => ch.addEventListener('click', () => {
+            document.getElementById('depAmountInput').value = ch.getAttribute('data-preset');
+            document.querySelectorAll('.dep-chip').forEach(c => c.classList.remove('chip-active'));
+            ch.classList.add('chip-active');
+            document.getElementById('depCtaAmt').textContent = fmt(ch.getAttribute('data-preset'));
+        }));
+        document.getElementById('depAmountInput').addEventListener('input', e => document.getElementById('depCtaAmt').textContent = fmt(e.target.value));
+        function setDepStep(step) {
+            [1, 2, 3].forEach(i => {
+                const s = document.getElementById('depStep' + i);
+                s.classList.toggle('hidden', i !== step); s.classList.toggle('flex', i === step);
+                document.getElementById('depPill' + i).className = i === step ? 'py-2 rounded-full bg-[#1d6ff2] text-white text-center' : 'py-2 rounded-full text-[#1d6ff2] text-center';
+            });
+        }
+        document.getElementById('depToStep2Btn').addEventListener('click', () => {
+            const amt = Number(document.getElementById('depAmountInput').value);
+            if (!(amt >= LIMITS.min_deposit)) return showToast(`Minimum deposit is ${LIMITS.min_deposit} ETB`);
+            document.getElementById('depStep2Amt').textContent = fmt(amt);
+            document.getElementById('depStep2BankLabel').textContent = depBank.toUpperCase();
+            const map = {
+                telebirr: [SET.telebirr_name, SET.telebirr_number],
+                cbebirr: [SET.cbebirr_name, SET.cbebirr_number],
+                cbe: [SET.cbe_name, SET.cbe_number],
+                awash: ['Contact Support', SET.support || '—']
+            };
+            const info = map[depBank] || ['—', '—'];
+            document.getElementById('depHolder').textContent = info[0] || 'Not set';
+            document.getElementById('depAccount').textContent = info[1] || 'Not set';
+            setDepStep(2);
+            depTimerSec = 900; clearInterval(depInterval);
+            depInterval = setInterval(() => {
+                depTimerSec = Math.max(0, depTimerSec - 1);
+                document.getElementById('depTimer').textContent = `${String(Math.floor(depTimerSec / 60)).padStart(2, '0')}:${String(depTimerSec % 60).padStart(2, '0')}`;
+            }, 1000);
+        });
+        document.querySelectorAll('.copy-el').forEach(b => b.addEventListener('click', () => copyToClipboard(document.getElementById(b.getAttribute('data-copy')).textContent)));
+        document.getElementById('depSubmitProofBtn').addEventListener('click', async () => {
+            const message = document.getElementById('depTxId').value.trim();
+            const depositor_number = document.getElementById('depSender').value.trim();
+            const amount = Number(document.getElementById('depAmountInput').value);
+            if (!message) return showToast('Paste payment confirmation SMS or Tx ID');
+            try {
+                const r = await api('/recharge', { method: 'POST', body: JSON.stringify({ message, amount, depositor_number, bank_type: depBank }) });
+                const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Failed');
+                document.getElementById('depDoneOrder').textContent = depOrder;
+                document.getElementById('depDoneAmt').textContent = `ETB ${fmt(amount)}`;
+                clearInterval(depInterval); setDepStep(3); showToast('Deposit submitted!');
+            } catch (e) { showToast(e.message); }
+        });
+        document.getElementById('depNewBtn').addEventListener('click', () => {
+            depOrder = 'ET' + Date.now(); document.getElementById('depTxId').value = ''; setDepStep(1);
+        });
+
+        // --- Withdraw ---
+        document.getElementById('wdAmountInput').addEventListener('input', e => {
+            const amt = Math.max(0, Number(e.target.value) || 0), fee = +(amt * LIMITS.fee_rate).toFixed(2);
+            document.getElementById('wdBtnAmt').textContent = fmt(amt);
+            document.getElementById('wdFeeText').innerHTML = `Total deducted (incl. 10% fee): <span class="font-bold text-slate-800">ETB ${fmt(amt + fee)}</span>`;
+        });
+        document.getElementById('openWithdrawHistoryBtn').addEventListener('click', () => showPage('page-withdraw-record'));
+        document.getElementById('wdSubmitBtn').addEventListener('click', async () => {
+            const amount = Number(document.getElementById('wdAmountInput').value);
+            if (!boundAccount) return showToast('Bind your bank account first');
+            if (!(amount >= LIMITS.min_withdraw)) return showToast(`Minimum withdrawal is ${LIMITS.min_withdraw} ETB`);
+            try {
+                const r = await api('/withdraw', { method: 'POST', body: JSON.stringify({ phone: boundAccount, account_name: boundName, bank_type: boundBank, amount }) });
+                const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Failed');
+                document.getElementById('wdAmountInput').value = '';
+                await Promise.all([refreshMe(), loadTxs()]);
+                renderAll(); showToast('Withdrawal requested!'); showPage('page-withdraw-record');
+            } catch (e) { showToast(e.message); }
+        });
+
+        // --- Bank Bottom Sheet ---
+        const sheetBanks = ['telebirr', 'cbebirr', 'cbe', 'awash', 'dashen', 'abyssinia'];
+        let sheetSelected = boundBank;
+        function renderBankSheet() {
+            document.getElementById('sheetNameInput').value = boundName;
+            document.getElementById('sheetAccountInput').value = boundAccount;
+            document.getElementById('bankSheetList').innerHTML = sheetBanks.map(b => `<button type="button" onclick="sheetSelected='${b}';renderBankSheet()" class="bank-option ${b === sheetSelected ? 'selected bg-white/5' : ''} w-full px-3 py-3 flex items-center justify-between text-left cursor-pointer"><span class="text-sm text-[#f3f4f6] uppercase">${b}</span><span class="bank-radio-ring"><span class="bank-radio-dot"></span></span></button>`).join('');
+        }
+        function openBankSheet() {
+            sheetSelected = boundBank; renderBankSheet();
+            const s = document.getElementById('bankSheet'); s.classList.remove('hidden'); s.classList.add('flex');
+            requestAnimationFrame(() => { document.getElementById('bankSheetBackdrop').classList.add('opacity-100'); document.getElementById('bankSheetPanel').classList.remove('translate-y-full'); });
+        }
+        function closeBankSheet() {
+            document.getElementById('bankSheetBackdrop').classList.remove('opacity-100'); document.getElementById('bankSheetPanel').classList.add('translate-y-full');
+            setTimeout(() => { const s = document.getElementById('bankSheet'); s.classList.add('hidden'); s.classList.remove('flex'); }, 260);
+        }
+        document.getElementById('openBankSheetBtn').addEventListener('click', openBankSheet);
+        document.getElementById('bankSheetBackdrop').addEventListener('click', closeBankSheet);
+        document.getElementById('saveBankSheetBtn').addEventListener('click', () => {
+            boundName = document.getElementById('sheetNameInput').value.trim();
+            boundAccount = document.getElementById('sheetAccountInput').value.trim();
+            boundBank = sheetSelected;
+            localStorage.setItem('mb_bank', boundBank); localStorage.setItem('mb_bname', boundName); localStorage.setItem('mb_bacc', boundAccount);
+            renderAll(); closeBankSheet(); showToast('Bank card bound');
+        });
+
+        // --- Gift Code ---
+        document.getElementById('redeemGiftBtn').addEventListener('click', async () => {
+            const code = document.getElementById('giftCodeInput').value.trim().toUpperCase();
+            if (code.length < 4) return showToast('Enter a valid code');
+            try {
+                const r = await api('/giveaway/claim', { method: 'POST', body: JSON.stringify({ code }) });
+                const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Failed');
+                document.getElementById('giftCodeInput').value = '';
+                document.getElementById('giftResultText').innerHTML = `<span class="text-emerald-600 font-bold">${esc(d.message)}</span>`;
+                await Promise.all([refreshMe(), loadTxs()]); renderAll(); showToast(d.message);
+            } catch (e) { showToast(e.message); }
+        });
+
+        // --- Admin Console ---
+        async function admApi(path, method, body) {
+            const r = await api(path, { method: method || 'GET', body: body ? JSON.stringify(body) : undefined });
+            const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Error'); return d;
+        }
+        async function admTab(t) {
+            document.querySelectorAll('.adm-tab').forEach(b => b.classList.toggle('adm-tab-active', b.getAttribute('data-at') === t));
+            const el = document.getElementById('admBody'); el.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Loading...</div>';
+            try {
+                if (t === 'overview') {
+                    const s = await admApi('/admin/stats');
+                    el.innerHTML = `<div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-white rounded-2xl card-shadow p-4"><div class="text-[10px] text-slate-400 uppercase">Users</div><div class="text-xl font-extrabold text-slate-900">${s.total}</div></div>
+                        <div class="bg-white rounded-2xl card-shadow p-4"><div class="text-[10px] text-slate-400 uppercase">Active Orders</div><div class="text-xl font-extrabold text-[#1d6ff2]">${s.active}</div></div>
+                        <div class="bg-white rounded-2xl card-shadow p-4"><div class="text-[10px] text-slate-400 uppercase">Pending Deposits</div><div class="text-xl font-extrabold text-amber-600">${s.pending_recharge}</div></div>
+                        <div class="bg-white rounded-2xl card-shadow p-4"><div class="text-[10px] text-slate-400 uppercase">Pending Withdraws</div><div class="text-xl font-extrabold text-rose-600">${s.pending_withdraw}</div></div>
+                    </div>`;
+                } else if (t === 'deposits') {
+                    const d = await admApi('/admin/recharge');
+                    el.innerHTML = (d.requests || []).map(r => `<div class="bg-white rounded-2xl card-shadow p-4 text-xs flex flex-col gap-1.5">
+                        <div class="flex justify-between font-bold"><span>${fmt(r.amount)} ETB</span><span class="uppercase text-amber-600">${r.status}</span></div>
+                        <div class="text-slate-500">${esc(r.user_name)} · ${esc(r.bank_type)} · ${esc(r.message)}</div>
+                        ${r.status === 'pending' ? `<div class="flex gap-2 mt-1"><button onclick="admAct('recharge','${r.id}','approve')" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">Approve</button><button onclick="admAct('recharge','${r.id}','reject')" class="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">Reject</button></div>` : ''}
+                    </div>`).join('') || '<div class="text-center text-xs text-slate-400 py-6">No deposits.</div>';
+                } else if (t === 'withdrawals') {
+                    const d = await admApi('/admin/withdraw');
+                    el.innerHTML = (d.requests || []).map(r => `<div class="bg-white rounded-2xl card-shadow p-4 text-xs flex flex-col gap-1.5">
+                        <div class="flex justify-between font-bold"><span>${fmt(r.amount)} ETB</span><span class="uppercase text-amber-600">${r.status}</span></div>
+                        <div class="text-slate-500">${esc(r.user_name)} · To: ${esc(r.phone)}</div>
+                        ${r.status === 'pending' ? `<div class="flex gap-2 mt-1"><button onclick="admAct('withdraw','${r.id}','approve')" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">Approve</button><button onclick="admAct('withdraw','${r.id}','reject')" class="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">Reject</button></div>` : ''}
+                    </div>`).join('') || '<div class="text-center text-xs text-slate-400 py-6">No withdrawals.</div>';
+                } else if (t === 'users') {
+                    const d = await admApi('/admin/users');
+                    el.innerHTML = (d.users || []).slice(0, 50).map(u => `<div class="bg-white rounded-2xl card-shadow p-4 text-xs flex justify-between items-center">
+                        <div><div class="font-bold text-slate-800">${esc(u.name || 'No name')}</div><div class="text-slate-400">${esc(u.phone_number || u.phone || '')} · ${fmt(u.balance)} ETB</div></div>
+                        <button onclick="admBal('${u.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold cursor-pointer">Balance</button>
+                    </div>`).join('');
+                } else if (t === 'products') {
+                    const d = await admApi('/admin/products');
+                    el.innerHTML = (d.products || []).map(p => `<div class="bg-white rounded-2xl card-shadow p-4 text-xs"><b>${esc(p.name)}</b> — ${fmt(p.price)} ETB · ${p.daily_return_pct}% / ${p.payout_period} · ${p.duration_days}x</div>`).join('');
+                } else if (t === 'codes') {
+                    const d = await admApi('/admin/giveaways');
+                    el.innerHTML = `<div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-2 text-xs">
+                        <input id="acCode" placeholder="CODE" class="rounded-xl border px-3 py-2"/>
+                        <div class="grid grid-cols-2 gap-2"><input id="acAmt" type="number" placeholder="ETB" class="rounded-xl border px-3 py-2"/><input id="acUses" type="number" value="10" placeholder="Uses" class="rounded-xl border px-3 py-2"/></div>
+                        <button onclick="admNewCode()" class="py-2 rounded-xl bg-[#1d6ff2] text-white font-bold cursor-pointer">Create Code</button>
+                    </div>` + (d.codes || []).map(c => `<div class="bg-white rounded-2xl card-shadow p-3 text-xs flex justify-between"><b>${esc(c.code)}</b><span>${fmt(c.amount)} ETB · ${c.uses_left} left</span></div>`).join('');
+                } else if (t === 'settings') {
+                    el.innerHTML = `<div class="bg-white rounded-2xl card-shadow p-4 flex flex-col gap-2 text-xs">
+                        <input id="asBrand" value="${esc(SET.brand_name || '')}" placeholder="Brand Name" class="rounded-xl border px-3 py-2"/>
+                        <input id="asTn" value="${esc(SET.telebirr_number || '')}" placeholder="TeleBirr Number" class="rounded-xl border px-3 py-2"/>
+                        <input id="asTm" value="${esc(SET.telebirr_name || '')}" placeholder="TeleBirr Name" class="rounded-xl border px-3 py-2"/>
+                        <input id="asCn" value="${esc(SET.cbe_number || '')}" placeholder="CBE Account" class="rounded-xl border px-3 py-2"/>
+                        <input id="asCm" value="${esc(SET.cbe_name || '')}" placeholder="CBE Name" class="rounded-xl border px-3 py-2"/>
+                        <input id="asSup" value="${esc(SET.support || '')}" placeholder="Support @username" class="rounded-xl border px-3 py-2"/>
+                        <button onclick="admSaveSet()" class="py-2.5 rounded-xl bg-[#1d6ff2] text-white font-bold cursor-pointer">Save Settings</button>
+                    </div>`;
+                }
+            } catch (e) { el.innerHTML = `<div class="text-center text-xs text-rose-600 py-6">${esc(e.message)}</div>`; }
+        }
+        async function admAct(kind, id, act) { try { await admApi(`/admin/${kind}/${id}/${act}`, 'POST'); admTab(kind === 'recharge' ? 'deposits' : 'withdrawals'); showToast('Updated'); } catch (e) { showToast(e.message); } }
+        async function admBal(id) { const v = prompt('New balance (ETB):'); if (v === null) return; try { await admApi('/admin/users/' + id, 'PUT', { balance: Number(v) }); admTab('users'); showToast('Balance updated'); } catch (e) { showToast(e.message); } }
+        async function admNewCode() { try { await admApi('/admin/giveaways', 'POST', { code: document.getElementById('acCode').value.trim(), amount: Number(document.getElementById('acAmt').value), uses: Number(document.getElementById('acUses').value) }); admTab('codes'); showToast('Code created'); } catch (e) { showToast(e.message); } }
+        async function admSaveSet() {
+            try {
+                SET = await admApi('/admin/settings', 'PUT', {
+                    brand_name: document.getElementById('asBrand').value.trim(),
+                    telebirr_number: document.getElementById('asTn').value.trim(),
+                    telebirr_name: document.getElementById('asTm').value.trim(),
+                    cbe_number: document.getElementById('asCn').value.trim(),
+                    cbe_name: document.getElementById('asCm').value.trim(),
+                    support: document.getElementById('asSup').value.trim()
+                });
+                showToast('Settings saved');
+            } catch (e) { showToast(e.message); }
+        }
+    
+    </script>
+</body>
+</html>
