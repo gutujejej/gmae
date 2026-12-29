@@ -29,7 +29,7 @@ function newCode() {
 
 // Creates the player the first time they open the app (or press /start). Returns the row.
 async function ensureUser(db, bot, tg, refCode) {
-  const sel = 'bot_id,telegram_id,name,username,balance,total_deposited,total_withdrawn,has_recharged,referral_code,referred_by,referral_earnings,banned,created_at';
+  const sel = 'bot_id,telegram_id,name,username,phone_number,balance,total_deposited,total_withdrawn,has_recharged,referral_code,referred_by,referral_earnings,banned,created_at';
   const { data: have } = await db.from('inv_users').select(sel).eq('bot_id', bot.id).eq('telegram_id', tg.id).maybeSingle();
   if (have) {
     const name = displayName(tg);
@@ -130,7 +130,7 @@ module.exports = function attachInvest(app, db, { miniAuth, registry, MINIAPP_BA
     res.set('Cache-Control', 'no-store');
     res.json({
       user: {
-        id: u.telegram_id, name: u.name, phone: u.username ? '@' + u.username : String(u.telegram_id),
+        id: u.telegram_id, name: u.name, phone: u.username ? '@' + u.username : String(u.telegram_id), phone_number: u.phone_number || null,
         role: p.isAdmin ? 'admin' : 'user', balance: Number(u.balance), total_deposited: Number(u.total_deposited),
         total_withdrawn: Number(u.total_withdrawn), has_recharged: u.has_recharged, referral_code: u.referral_code,
         banned: u.banned, created_at: u.created_at,
@@ -145,7 +145,17 @@ module.exports = function attachInvest(app, db, { miniAuth, registry, MINIAPP_BA
     const p = await player(req, res); if (!p) return;
     const name = String((req.body || {}).name || '').trim().slice(0, 40);
     if (name.length < 2) return res.status(400).json({ error: 'The name must be at least 2 characters.' });
-    await db.from('inv_users').update({ name }).eq('bot_id', p.bot.id).eq('telegram_id', p.tg.id);
+    const update = { name };
+    if ((req.body || {}).phone !== undefined) {
+      const phone = String(req.body.phone || '').trim();
+      if (phone && !/^\+?\d{7,15}$/.test(phone)) return res.status(400).json({ error: 'Enter a valid phone number (digits only, 7 to 15 of them).' });
+      if (phone) {
+        const { data: taken } = await db.from('inv_users').select('telegram_id').eq('bot_id', p.bot.id).eq('phone_number', phone).neq('telegram_id', p.tg.id).maybeSingle();
+        if (taken) return res.status(409).json({ error: 'This phone number is already used by another account.' });
+      }
+      update.phone_number = phone || null;
+    }
+    await db.from('inv_users').update(update).eq('bot_id', p.bot.id).eq('telegram_id', p.tg.id);
     res.json({ message: 'Profile updated' });
   }));
 
@@ -298,7 +308,7 @@ module.exports = function attachInvest(app, db, { miniAuth, registry, MINIAPP_BA
     if (error) throw error;
     res.json({
       users: (data || []).map((u) => ({
-        id: String(u.telegram_id), name: u.name, phone: u.username ? '@' + u.username : String(u.telegram_id),
+        id: String(u.telegram_id), name: u.name, phone: u.username ? '@' + u.username : String(u.telegram_id), phone_number: u.phone_number || null,
         role: String(u.telegram_id) === String(a.bot.store_admin_telegram_id) ? 'admin' : 'user',
         balance: Number(u.balance), total_deposited: Number(u.total_deposited), total_withdrawn: Number(u.total_withdrawn),
         banned: u.banned, created_at: u.created_at,
