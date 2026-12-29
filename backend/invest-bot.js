@@ -25,7 +25,7 @@ module.exports = function makeInvestBot({ db, MINIAPP_BASE }) {
     // The first message also removes the old reply keyboard that earlier versions of this bot showed.
     await bot.sendMessage(msg.chat.id, `Welcome to ${brand}.`, { reply_markup: { remove_keyboard: true } });
     await bot.sendMessage(msg.chat.id,
-      'Tap the button below to open your account, buy products and follow your daily earnings.',
+      'Tap the button below to open your account, buy products and follow your earnings.',
       { reply_markup: { inline_keyboard: [[{ text: `Open ${brand}`, web_app: { url } }]] } });
   }
 

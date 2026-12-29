@@ -151,7 +151,7 @@ module.exports = function attachInvest(app, db, { miniAuth, registry, MINIAPP_BA
 
   app.get(`${base}/products`, wrap(async (req, res) => {
     const p = await player(req, res); if (!p) return;
-    const { data, error } = await db.from('inv_products').select('*').eq('bot_id', p.bot.id).eq('active', true).order('price', { ascending: true });
+    const { data, error } = await db.from('inv_products').select('id,bot_id,name,price,daily_return_pct,duration_days,payout_period,image_url,description,active').eq('bot_id', p.bot.id).eq('active', true).order('price', { ascending: true });
     if (error) throw error;
     res.json({ products: data });
   }));
@@ -371,6 +371,10 @@ module.exports = function attachInvest(app, db, { miniAuth, registry, MINIAPP_BA
     if (b.image_url !== undefined) { const u = String(b.image_url || '').trim(); if (u && !/^https?:\/\/\S+$/i.test(u)) return { error: 'The image address must start with https://' }; out.image_url = u || null; }
     if (b.description !== undefined) out.description = String(b.description || '').trim().slice(0, 500) || null;
     if (b.active !== undefined) out.active = b.active === true;
+    if (!partial || b.payout_period !== undefined) {
+      out.payout_period = String(b.payout_period || 'daily');
+      if (!['daily', 'monthly', 'yearly'].includes(out.payout_period)) return { error: 'Choose how often this product pays: daily, monthly or yearly.' };
+    }
     return { out };
   }
   app.post(`${base}/admin/products`, wrap(async (req, res) => {
@@ -475,22 +479,45 @@ module.exports = function attachInvest(app, db, { miniAuth, registry, MINIAPP_BA
     res.json({ message: 'Code switched off' });
   }));
 
-  // daily earnings
+  // revenue-based earnings: the admin enters the company's real revenue for a period, and only
+  // that period's due orders are paid from it (see invest-revenue.sql). No revenue entered = no payout.
+  const PERIOD_KEY_RE = { daily: /^\d{4}-\d{2}-\d{2}$/, monthly: /^\d{4}-\d{2}$/, yearly: /^\d{4}$/ };
   app.get(`${base}/admin/earnings/status`, wrap(async (req, res) => {
     const a = await admin(req, res); if (!a) return;
-    const today = new Date().toISOString().slice(0, 10);
-    const { count } = await db.from('inv_orders').select('id', { count: 'exact', head: true }).eq('bot_id', a.bot.id).eq('status', 'active');
-    const { data: paid } = await db.from('inv_transactions').select('amount').eq('bot_id', a.bot.id).eq('type', 'daily_return').gte('created_at', today + 'T00:00:00Z').limit(100000);
-    res.json({
-      active_orders: count || 0, total_earned_today: (paid || []).reduce((s, t) => s + Number(t.amount), 0),
-      next_distribution: 'automatic, checked every 30 minutes (each order is paid once per day, from the day after purchase)',
-    });
+    const counts = {};
+    for (const per of ['daily', 'monthly', 'yearly']) {
+      const { count } = await db.from('inv_orders').select('id', { count: 'exact', head: true }).eq('bot_id', a.bot.id).eq('status', 'active').eq('payout_period', per);
+      counts[per] = count || 0;
+    }
+    const { data: history } = await db.from('inv_revenue_periods').select('*').eq('bot_id', a.bot.id).order('entered_at', { ascending: false }).limit(30);
+    const done = new Set((history || []).filter((h) => h.distributed).map((h) => h.payout_period + '|' + h.period_key));
+    const { data: orders } = await db.from('inv_orders').select('payout_period,next_payout_key,price,daily_return_pct').eq('bot_id', a.bot.id).eq('status', 'active');
+    const due = {};
+    for (const o of orders || []) {
+      const k = o.payout_period + '|' + o.next_payout_key;
+      if (done.has(k)) continue;
+      if (!due[k]) due[k] = { payout_period: o.payout_period, period_key: o.next_payout_key, orders: 0, total_due: 0 };
+      due[k].orders++; due[k].total_due = r2(due[k].total_due + r2((o.price * o.daily_return_pct) / 100));
+    }
+    res.json({ active_orders: counts, due: Object.values(due).sort((x, y) => x.period_key < y.period_key ? -1 : 1), history: history || [] });
   }));
-  app.post(`${base}/admin/earnings/distribute-now`, wrap(async (req, res) => {
+  app.post(`${base}/admin/earnings/enter`, wrap(async (req, res) => {
     const a = await admin(req, res); if (!a) return;
-    const { data, error } = await db.rpc('inv_distribute_daily');
-    if (error) throw error;
-    res.json({ processed: data.processed, total: data.total });
+    const b = req.body || {};
+    const period = String(b.payout_period || '').trim();
+    if (!['daily', 'monthly', 'yearly'].includes(period)) return res.status(400).json({ error: 'Choose daily, monthly or yearly.' });
+    const key = String(b.period_key || '').trim() || undefined;
+    const { data: k } = key ? { data: key } : await db.rpc('inv_period_key', { p_period: period });
+    const periodKey = key || k;
+    if (!PERIOD_KEY_RE[period].test(periodKey)) return res.status(400).json({ error: `Invalid period: use the format ${period === 'daily' ? 'YYYY-MM-DD' : period === 'monthly' ? 'YYYY-MM' : 'YYYY'}.` });
+    const amount = r2(b.amount);
+    if (!(amount >= 0)) return res.status(400).json({ error: 'Enter the revenue amount (0 or more).' });
+    const { data, error } = await db.rpc('inv_enter_revenue', { p_bot: a.bot.id, p_period: period, p_period_key: periodKey, p_amount: amount, p_note: String(b.note || '').trim().slice(0, 200) || null });
+    if (error) {
+      if (/ALREADY_DISTRIBUTED/.test(error.message)) return res.status(409).json({ error: `Revenue for ${periodKey} was already entered and paid out. Each period can only be entered once.` });
+      throw error;
+    }
+    res.status(201).json({ period_key: periodKey, ...data });
   }));
 
   // platform settings: name, deposit accounts, support
